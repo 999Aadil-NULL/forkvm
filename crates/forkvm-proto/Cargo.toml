@@ -1,0 +1,10 @@
+[package]
+name = "forkvm-proto"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Wire protocol between the ForkVM host and the in-guest agent"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

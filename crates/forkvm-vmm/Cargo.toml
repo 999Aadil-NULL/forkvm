@@ -1,0 +1,10 @@
+[package]
+name = "forkvm-vmm"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Firecracker process control, snapshot, restore and fork for ForkVM"
+
+[dependencies]
+forkvm-pager = { path = "../forkvm-pager" }
+forkvm-proto = { path = "../forkvm-proto" }
