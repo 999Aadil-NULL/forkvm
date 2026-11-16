@@ -1,0 +1,10 @@
+[package]
+name = "forkvm-agent"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "In-guest ForkVM agent: serves the forkvm-proto protocol over AF_VSOCK"
+
+[dependencies]
+forkvm-proto = { path = "../forkvm-proto" }
+libc = "0.2.191"

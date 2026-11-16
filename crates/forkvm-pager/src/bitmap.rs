@@ -66,7 +66,7 @@ impl Bitmap {
         if bytes.len() != nwords * 8 {
             return None;
         }
-        let words: Vec<u64> = bytes.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect();
+        let words: Vec<u64> = bytes.as_chunks::<8>().0.iter().map(|c| u64::from_le_bytes(*c)).collect();
         // Bits beyond `len` must be clear so count_ones() is exact.
         if !len.is_multiple_of(64) {
             if let Some(last) = words.last() {

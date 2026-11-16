@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "forkvm-agent"
+version = "0.1.0"
+dependencies = [
+ "forkvm-proto",
+ "libc",
+]
+
+[[package]]
 name = "forkvm-pager"
 version = "0.1.0"
 dependencies = [
@@ -25,6 +33,8 @@ version = "0.1.0"
 dependencies = [
  "forkvm-pager",
  "forkvm-proto",
+ "libc",
+ "serde_json",
 ]
 
 [[package]]
