@@ -49,7 +49,20 @@ Why a udev rule and not just `setfacl`: KVM emits a udev `change` event every
 time a VM is created or destroyed, and udev then re-applies the device's
 permissions, **erasing a manually added ACL on `/dev/kvm` after the first VM
 exits** (observed 2026-11-16). The rule re-adds the ACL on every event and at
-boot. Membership of the `kvm` group also works, but only after a fresh login.
+boot.
+
+**The ACL rule is not enough for parallel VM creation.** udev resets the
+permissions first and runs `setfacl` afterwards, so there is a short window
+without the ACL; with 8 concurrent spawns an `open("/dev/kvm")` hit it
+(observed 2026-11-16). Group access is never removed, so run KVM tests and
+anything that forks VMs with the `kvm` group:
+
+```bash
+sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm --test m3_fork -- --nocapture"
+```
+
+After the next `wsl --shutdown` your login session has the group already and
+plain `cargo test` works.
 
 ## 3. Project scripts
 

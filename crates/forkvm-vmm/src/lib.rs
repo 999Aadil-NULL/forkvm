@@ -58,6 +58,10 @@ pub struct Ctx {
     /// Template for the pager session of every Uffd-backed env (read-ahead,
     /// resolver, fault tracing). `kill_on_failure` is filled in per session.
     pub pager: forkvm_pager::SessionConfig,
+    /// Send `PostFork` at the end of `Node::spawn` (default). Only experiments
+    /// that observe a clone *before* the fix-ups turn this off; the spawn then
+    /// waits for a `Ping` instead.
+    pub post_fork_on_spawn: bool,
 }
 
 impl Ctx {
@@ -68,6 +72,7 @@ impl Ctx {
             firecracker,
             max_parallel_spawns: 8,
             pager: forkvm_pager::SessionConfig::default(),
+            post_fork_on_spawn: true,
         }
     }
 
@@ -93,8 +98,9 @@ impl Ctx {
         Ok(())
     }
 
-    /// `$FORKVM_DATA` (default `~/forkvm-data`) and `$FORKVM_FIRECRACKER`
-    /// (default: `firecracker` on `PATH`, then `~/.local/bin/firecracker`).
+    /// `$FORKVM_DATA` (default `~/forkvm-data`), `$FORKVM_FIRECRACKER`
+    /// (default: `firecracker` on `PATH`, then `~/.local/bin/firecracker`)
+    /// and `$FORKVM_MAX_PARALLEL_SPAWNS` (default 8).
     pub fn from_env() -> io::Result<Self> {
         let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))?;
         let data = std::env::var_os("FORKVM_DATA").map(PathBuf::from).unwrap_or_else(|| home.join("forkvm-data"));
@@ -110,6 +116,10 @@ impl Ctx {
                 format!("firecracker binary not found at {}", fc.display()),
             ));
         }
-        Ok(Ctx::new(data, fc))
+        let mut ctx = Ctx::new(data, fc);
+        if let Some(n) = std::env::var("FORKVM_MAX_PARALLEL_SPAWNS").ok().and_then(|v| v.parse().ok()) {
+            ctx.max_parallel_spawns = n;
+        }
+        Ok(ctx)
     }
 }

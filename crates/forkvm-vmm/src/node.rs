@@ -195,7 +195,11 @@ impl Node {
         timings.snapshot_load = t.elapsed();
 
         let t = Instant::now();
-        env.post_fork()?;
+        if ctx.post_fork_on_spawn {
+            env.post_fork()?;
+        } else {
+            env.ping()?;
+        }
         timings.first_reply = t.elapsed();
         env.timings = timings;
         Ok(())
