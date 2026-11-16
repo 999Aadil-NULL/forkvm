@@ -11,8 +11,8 @@ Status legend: ✅ done · 🟡 partly done · ⬜ not started
 
 | # | Milestone | Owner | Status |
 |---|---|---|---|
-| M0 | Environment, storage, images | LABOR | 🟡 (`check_env.sh` exists) |
-| M1 | Boot a microVM, guest agent, exec over vsock | LABOR | 🟡 (protocol crate exists) |
+| M0 | Environment, storage, images | LABOR | ✅ |
+| M1 | Boot a microVM, guest agent, exec over vsock | LABOR | ✅ |
 | M2 | Snapshot → restore (depth 1, File backend) | CORE | ⬜ (skeleton + call sequence) |
 | M3 | N-way fork with disk reflink and identity fix-ups | CORE | ⬜ (skeleton) |
 | M4 | Fork-of-fork: layer chain + uffd pager + GC | CORE | 🟡 (pager library done and tested standalone; Firecracker integration open) |

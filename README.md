@@ -2,7 +2,7 @@
 
 Millisecond `fork()` for AI-agent sandboxes on Firecracker microVMs, with deep fork trees and a tree-search agent that branches over full machine states.
 
-**Status:** design complete; layered-memory page server implemented and tested standalone; Firecracker integration not started. See `HANDOFF.md`.
+**Status:** design complete; layered-memory page server implemented and tested standalone; microVM boot + guest agent + exec over vsock working on WSL2 (M0–M1). Snapshot/fork (M2–M4) next. See `HANDOFF.md`.
 
 | Read this | For |
 |---|---|
