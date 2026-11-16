@@ -428,6 +428,14 @@ impl Env {
         Ok((node, envs))
     }
 
+    /// True once the Firecracker process has exited (reaps it if so).
+    pub fn has_exited(&mut self) -> bool {
+        match self.process.as_mut() {
+            Some(child) => !matches!(child.try_wait(), Ok(None)),
+            None => true,
+        }
+    }
+
     /// SIGKILL and reap the Firecracker process. Idempotent.
     fn kill(&mut self) -> io::Result<()> {
         if let Some(mut child) = self.process.take() {

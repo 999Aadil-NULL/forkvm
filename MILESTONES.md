@@ -15,7 +15,7 @@ Status legend: ✅ done · 🟡 partly done · ⬜ not started
 | M1 | Boot a microVM, guest agent, exec over vsock | LABOR | ✅ |
 | M2 | Snapshot → restore (depth 1, File backend) | CORE | ✅ |
 | M3 | N-way fork with disk reflink and identity fix-ups | CORE | ✅ |
-| M4 | Fork-of-fork: layer chain + uffd pager + GC | CORE | 🟡 (pager library done and tested standalone; Firecracker integration open) |
+| M4 | Fork-of-fork: layer chain + uffd pager + GC | CORE | ✅ (optional task 5, compaction, not done) |
 | M5 | Orchestrator daemon, HTTP API, Python SDK | LABOR | ⬜ |
 | M6 | Benchmark harness, baselines, plots (RQ1, RQ2) | LABOR | ⬜ |
 | M7 | Task suite + independent-rollout baseline | LABOR | ⬜ |

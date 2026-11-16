@@ -2,21 +2,30 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-11-16, session 3: M0–M3 done; M4 in progress)
+## Current state (2026-11-16, end of session 3: M0–M4 done)
 
 Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
 
-- **M0, M1** ✅ (session 2).
-- **M2** ✅ `tests/m2_snapshot.rs` passed 4/4 runs: Full checkpoint of a cold-booted 512 MiB env, File-backed spawn; marker / counter loop / 64 MiB Python heap sha256 identical in the child; child clock skew −0.04 s after PostFork; child opened only its own `envs/<child>/rootfs.ext4`; parent keeps running; destroy + `drop_node` reclaim layer files and node dir. Observed once (not benchmark numbers, no `results/` run): checkpoint ≈ 0.59 s of which snapshot write 0.52 s (Full, 512 MiB), spawn ≈ 95 ms.
-- **M3** ✅ `tests/m3_fork.rs` passed 3/3 runs with parallel spawns (plus 1 serial run): fork n = 8 from a 512 MiB guest; all children answer Ping; disk and tmpfs writes isolated; env ids and `/dev/urandom` unique, `boot_id` shared (documented); children PSS sum 187–273 MiB against a 2048 MiB limit; exclusive disk per child ≈ 0.8 MiB against a 16 MiB limit. Fork wall time in those runs ranged 0.86–2.4 s, dominated by the Full snapshot write (≈ 0.5 s) and noisy first replies; these are test printouts, not benchmark results.
-- **KVM tests must run under the kvm group**: `sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm --test <name> -- --nocapture"` (or from a fresh login after `wsl --shutdown`). See gotchas.
-- Code state: `Env::checkpoint` (Full **and** Diff paths written), `Node::spawn` (File **and** Uffd paths written), `Env::fork`, `Node::drop_node`, pin accounting in `Env::destroy` are all implemented in `crates/forkvm-vmm/src/{env.rs,node.rs}`. **Only the Full/File path and depth-1 `fork` have been exercised**; the Diff/Uffd path is untested until M4.
-- `cargo test --workspace` → 24 passed, 0 failed, 1 ignored. clippy/fmt clean.
+- **M0, M1** ✅ (session 2). **M2, M3, M4** ✅ (session 3).
+- **M2** `tests/m2_snapshot.rs` (4/4 runs): Full checkpoint of a cold-booted 512 MiB env, File-backed spawn; marker / counter loop / 64 MiB Python heap sha256 identical in the child; clock skew −0.04 s after PostFork; per-env disk paths; parent keeps running; full reclamation.
+- **M3** `tests/m3_fork.rs` (3/3 parallel runs + 1 serial): fork n = 8, 512 MiB; isolation, identity, PSS sum 187–273 MiB (limit 2048), ≈ 0.8 MiB exclusive disk per child (limit 16).
+- **M4** `tests/m4_deep.rs` (3 tests, 4/4 runs of the file):
+  - *rebase oracle*: base + 4 diff layers (the chain crosses a restore-of-restore); `Chain::materialize` is byte-identical to `snapshot-editor edit-memory rebase` applied in order; cached incremental owner table == table rebuilt from scratch; a spawn through the chain sees identical tmpfs checksums.
+  - *deep chain*: d = 1…8 with fork(2) at every level, continuing in one child and destroying the other and the previous env; at depth 8 all eight values are present in a long-lived process's memory and on disk; sibling isolation at depth 5 (disk, tmpfs, process memory); flatten (direct and via the background `Flattener`) then File-backed spawn and a new short chain below it; GC leaves exactly the base layer's two files, then none.
+  - *pager failure*: `Session::abort` makes the session end as failed and Firecracker is killed (no hung VM).
+  - `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager` green (12 passed, 1 ignored).
+- `cargo test --workspace` → 27 passed, 0 failed, 1 ignored (`compaction_preserves_resolution`). With `FORKVM_KVM_TESTS=1` under `sg kvm` all 7 KVM tests pass. clippy/fmt clean.
+- **KVM tests must run under the kvm group**: `sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm -- --nocapture"` (or from a fresh login after `wsl --shutdown`).
+
+Not done: M4 task 5 (compaction, optional: `LayerStore::compact_into_child` is still `todo!()` with its ignored test), M5–M10.
+
+All latency figures in this file are single test printouts on a noisy 7 GiB WSL2 box. **None is a benchmark result**; nothing here may be quoted in README/paper/résumé (project rule "Numbers are measured").
 
 ## Next exact step
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **M4**: first experiments A3, A4, A9; then `tests/m4_deep.rs`; flattener (`Chain::materialize` → new base layer for the node, D5); pager-failure test.
+2. **M5** `[LABOR]`: `crates/forkvm-orch` (tokio + axum) + `python/forkvm_sdk` per ARCHITECTURE §8 and MILESTONES M5. Building blocks ready in `forkvm-vmm`: `Ctx` (owns the `LayerStore`), `Env::{create, exec_full, checkpoint, fork, destroy}`, `Node::{spawn, drop_node, needs_flatten}`, `Flattener` (takes `Arc<RwLock<Node>>`), `node.json` written at checkpoint (id, top_layer, parent, depth, flat_mem, config) for rebuilding the tree at startup. All VMM calls block: use `spawn_blocking`. The orchestrator must (a) serialise exec/fork per env (D4) and return 409 for a fork during an exec, (b) kill stray firecracker processes and rebuild `LayerStore` from `layers/*.fvl` (`Chain::open` / `Layer::open`) + `nodes/*/node.json` at startup, (c) always `destroy` envs (a dropped `Env` leaks its layer pins).
+3. Before or during M6, look at the extent-scan cost (Y4 below): it is the largest part of a Diff checkpoint's parent stall.
 
 ## Verified facts
 
@@ -66,6 +75,18 @@ Observed on the target machine, session 3 (`cargo run -p forkvm-vmm --example pr
 | X10 | Depth-1 fork of 8 idle 512 MiB clones (File backend): PSS 24–35 MiB per clone; exclusive disk ≈ 0.8 MiB per clone after boot-idle. |
 | X7 | Creating a snapshot does not disturb a detached guest process or its memory: a 64 MiB Python heap hashes identically before the snapshot, in the parent afterwards, and in the child. |
 
+Observed on the target machine, session 3, M4 (`examples/probe_m4.rs`, `tests/m4_deep.rs`; 2 vCPU / 512 MiB guest):
+
+| # | Fact |
+|---|---|
+| Y1 (A9 ✓) | Uffd-backed `snapshot/load` touches little memory: by the time the agent answered its first request, 766–894 faults had installed 7.7k–9.0k of 131 072 pages (5.9–6.8 %) with 16-page read-ahead; ≈ 18k pages after 2 s idle. Uffd spawn end-to-end 63–91 ms in those runs, similar to File. Firecracker's cross-process uffd handshake (V2's open half) works. |
+| Y2 (A3 partly ✗) | A Diff of a **Uffd-restored** VM does *not* contain every page the pager installed (11.8k present vs 19.8k installed), **but it over-approximates**: under the same idle workload a File-restored clone's diff had 8 061 pages (10 % byte-identical to the base) and a Uffd-restored clone's 11 846 (37 % identical). Likely cause (not verified in KVM source): anonymous pages installed by `UFFDIO_COPY` are host-writable, so KVM maps them writable on a guest *read* and logs them dirty, whereas MAP_PRIVATE file pages are mapped read-only first. Correctness is unaffected (extra pages hold the right content); fork size is inflated by roughly the read-touched set. Measure in M6 (bytes written per fork, Uffd vs File parent). |
+| Y3 (A4 ✓) | On the btrfs data fs, Firecracker Diff files ingest cleanly (I1–I3 hold; extents page-aligned) and the materialised chain equals `snapshot-editor edit-memory rebase` output byte for byte at depth 1 (probe) and depth 4 (acceptance test), 5/5 runs. |
+| Y4 | **Extent scan is slow on fresh diff files.** `Layer::ingest_sparse` spent 140–980 ms in the `SEEK_DATA/SEEK_HOLE` loop for ≈ 8k-page diffs just written by Firecracker (index write + fsync 12–70 ms, mmap negligible). The same shape of file written by a script scanned in ≈ 70–90 ms, so the cost is probably tied to writeback/ordered extents of the just-written file, not to the syscall count alone. It sits inside the pause window (§3.2 step 4), so it dominates the parent stall of a Diff checkpoint (snapshot write itself: 20–110 ms). Candidate remedies, none tried: one `FIEMAP` call instead of ~16k lseeks (same extent map; must pass the rebase oracle and handle delalloc/unwritten flags), or resuming the parent before ingest (changes the §3.2 order → needs an ADR). |
+| Y5 | An idle Ubuntu guest dirties ≈ 8k pages (≈ 31 MiB) within a few seconds of a restore plus one trivial exec; diff layers in the depth test were 1.6k–8.5k pages per level. |
+| Y6 | Flattening a depth-8 chain of a 512 MiB guest (`Chain::materialize` + ingest as a new base) took ≈ 0.9–1.0 s (3 runs). An env spawned before its node was flattened keeps working from the old chain (I6), and the old layers are reclaimed once it is destroyed. |
+| Y7 | When a pager session ends with an error, the session thread SIGKILLs the Firecracker pid from the handshake's `SO_PEERCRED`; the process is gone within the 5 s the test allows (typically immediately). |
+
 Observed by running code in the sandbox (kernel 6.18, ext4):
 
 | # | Fact |
@@ -76,17 +97,19 @@ Observed by running code in the sandbox (kernel 6.18, ext4):
 
 ## To verify by experiment (M2/M4) — do not assume
 
-A1, A2, A5, A8, A10 confirmed and A6 refuted in session 3 (see X1–X8); A7 resolved in session 2 (W5).
+A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in session 3 (see X1–X8, Y1–Y3); A7 resolved in session 2 (W5).
 
 | # | Assumption | Where it matters | How to check |
 |---|---|---|---|
-| A3 | A `Diff` snapshot of a **Uffd-restored** VM with `track_dirty_pages: true` contains only guest-written pages, not pages the pager installed. | M4 fork cost | compare `present_pages` of the ingested layer with a known write pattern |
-| A4 | On the btrfs (or XFS) data filesystem, Firecracker's diff file has page-aligned extents and no spurious data (I1/I2). | M4 correctness | the rebase-oracle acceptance test |
-| A9 | With the Uffd backend, snapshot load does not touch most guest memory (faults during load are few). | fork latency | pager stats right after load |
 | A11 | CRIU works under WSL2 for the Docker baseline. | M6 | try; report "not runnable" with the error if not |
 
 ## Known gaps and gotchas
 
+- **Flattening (D5) as implemented:** `Node::prepare_flat` materialises the chain into a *new FULL base layer* (`layers/<new id>.mem`), `Node::adopt_flat` swaps the node's `top_layer` to it (depth 1, `flat_mem` set) and releases the node's pin on the old chain. Envs spawned earlier keep the old chain alive through their pins. `Flattener` runs this on a worker thread for `Arc<RwLock<Node>>`. Nobody calls the policy automatically yet: the orchestrator (M5) should call `Flattener::maybe_submit` after forks.
+- `Session::abort` (new, pager) ends a session as failed, which kills Firecracker; `Session::stop` is the clean path used by `Env::destroy` (which kills Firecracker first).
+- `Env::fork` picks the backend with `Node::default_backend()` (File iff the node has a flat file). The first fork of a cold-booted env is Full + File; every later fork is Diff + Uffd until a node is flattened.
+- Uffd spawn failure after `snapshot/load` errors leaves the accept thread to end by itself (10 s accept timeout); harmless but it holds a chain reference until then.
+- `examples/probe_m2.rs` and `probe_m4.rs` re-run the experiments behind X1–X6 and Y1–Y3.
 - **Pins (I5/I6) as implemented:** a node holds 1 pin on its `top_layer` (from `store.insert`). A spawned env holds 2: one on its spawn node's top (`spawn_pin`, for life, I6) and one on its current `chain_top` (moves at each checkpoint). A cold-booted env holds only the chain-top pin, from its first checkpoint on. `Env::destroy` releases them; **dropping an `Env` without `destroy` kills Firecracker but leaks its pins** (no `Ctx` in `Drop`).
 - `Node` gained fields `depth`, `timings`, `spawns`; `Env` gained `timings` and private chain state; `Ctx` gained `max_parallel_spawns` (8) and `pager` (session template). `MemBackend` is `Copy`.
 - After a checkpoint, `Env::node` becomes the new node's id (so the next node's `parent` is right).
@@ -113,6 +136,7 @@ A1, A2, A5, A8, A10 confirmed and A6 refuted in session 3 (see X1–X8); A7 reso
 
 ## Session log
 
+- **2026-11-16, session 3 (cont.):** experiments A3/A4/A9 (`examples/probe_m4.rs`); M4 complete except optional compaction (Diff checkpoint, Uffd spawn, flattener, `Session::abort`, `tests/m4_deep.rs`); found the extent-scan cost (Y4) and the Uffd dirty-set over-approximation (Y2).
 - **2026-11-16, session 3 (cont.):** M3 complete (`tests/m3_fork.rs`); found the udev ACL race (X9).
 - **2026-11-16, session 3:** experiments A1/A2/A6/A8/A10 (`examples/probe_m2.rs`); M2 complete (`Env::checkpoint`, `Node::spawn`, `Node::drop_node`, `tests/m2_snapshot.rs`).
 - **2026-11-16, session 2:** confirmed sandbox test results on WSL2; fixed new clippy lint; M0 (scripts, btrfs storage, `base` image) and M1 (guest agent, Firecracker API client, agent client, `Env::create/request/destroy`, `m1_boot` test) complete.

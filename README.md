@@ -2,7 +2,7 @@
 
 Millisecond `fork()` for AI-agent sandboxes on Firecracker microVMs, with deep fork trees and a tree-search agent that branches over full machine states.
 
-**Status:** design complete; layered-memory page server implemented and tested standalone; microVM boot + guest agent + exec over vsock working on WSL2 (M0–M1). Snapshot/fork (M2–M4) next. See `HANDOFF.md`.
+**Status:** M0–M4 done on WSL2: microVM boot, guest agent, snapshot/restore, N-way fork, and fork-of-fork through the layered memory chain with the userfaultfd page server (acceptance tests in `crates/forkvm-vmm/tests/`). Orchestrator, benchmarks and the agent layer (M5–M10) are next. See `HANDOFF.md`.
 
 | Read this | For |
 |---|---|
@@ -13,5 +13,6 @@ Millisecond `fork()` for AI-agent sandboxes on Firecracker microVMs, with deep f
 | `scripts/README.md` | Windows + WSL2 setup |
 
 ```bash
-cargo test --workspace
+cargo test --workspace                                                   # no KVM needed
+sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm -- --nocapture"   # boots real microVMs
 ```

@@ -17,7 +17,7 @@ pub mod util;
 
 pub use agent_client::ExecResult;
 pub use env::{Env, SpawnTimings};
-pub use node::{CheckpointTimings, MemBackend, Node};
+pub use node::{CheckpointTimings, FlatLayer, FlattenPolicy, Flattener, MemBackend, Node};
 
 use forkvm_pager::{layer::id_hex, Layer, LayerId, LayerStore};
 use std::io;

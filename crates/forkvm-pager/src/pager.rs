@@ -79,6 +79,8 @@ struct Inner {
     // One lock for all installs: it orders REMOVE events against prefetch so a
     // late prefetch can never resurrect old content in a removed range.
     state: Mutex<State>,
+    /// Set by [`Session::abort`]: the serving thread must end as *failed*.
+    aborted: std::sync::atomic::AtomicBool,
 }
 
 impl Inner {
@@ -195,6 +197,9 @@ impl Inner {
                 return Err(e);
             }
             if fds[1].revents != 0 {
+                if self.aborted.load(std::sync::atomic::Ordering::SeqCst) {
+                    return Err(io::Error::other("pager session aborted"));
+                }
                 return Ok(()); // stop requested
             }
             if fds[0].revents & (libc::POLLERR | libc::POLLHUP) != 0 {
@@ -267,6 +272,7 @@ impl Session {
                 trace: Vec::new(),
                 stats: Stats::default(),
             }),
+            aborted: std::sync::atomic::AtomicBool::new(false),
         });
         let worker = inner.clone();
         let thread = std::thread::Builder::new().name("forkvm-pager".into()).spawn(move || {
@@ -317,6 +323,19 @@ impl Session {
     /// Stop the serving thread and return its result.
     pub fn stop(mut self) -> io::Result<()> {
         self.stop_inner()
+    }
+
+    /// End the session as **failed**: the serving thread stops with an error
+    /// and therefore takes the failure path, killing `cfg.kill_on_failure`
+    /// (the Firecracker process) so the VM is not left hanging on a fault
+    /// nobody will serve. For owners that can no longer serve a chain, and
+    /// for testing the failure path. Returns the thread's error.
+    pub fn abort(mut self) -> io::Error {
+        self.inner.aborted.store(true, std::sync::atomic::Ordering::SeqCst);
+        match self.stop_inner() {
+            Err(e) => e,
+            Ok(()) => io::Error::other("pager session had already stopped"),
+        }
     }
 
     fn stop_inner(&mut self) -> io::Result<()> {

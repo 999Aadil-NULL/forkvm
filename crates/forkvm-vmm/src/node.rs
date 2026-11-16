@@ -205,6 +205,64 @@ impl Node {
         Ok(())
     }
 
+    /// D5 policy check: flatten when the node has been spawned from at least
+    /// `policy.fanout` times or its chain is deeper than `policy.depth`.
+    pub fn needs_flatten(&self, policy: &FlattenPolicy) -> bool {
+        self.flat_mem.is_none() && (self.spawns.load(Ordering::Relaxed) >= policy.fanout || self.depth > policy.depth)
+    }
+
+    /// First half of flattening (slow, O(guest memory), needs only `&self`
+    /// so spawns from the node can continue): materialise the chain into a
+    /// new flat memory file and register it as a new base layer. The returned
+    /// layer is in the store with one pin, which [`Node::adopt_flat`] hands
+    /// to the node.
+    pub fn prepare_flat(&self, ctx: &Ctx) -> io::Result<FlatLayer> {
+        let chain = ctx.lock_store()?.chain(&self.top_layer)?;
+        let id = forkvm_pager::layer::new_id()?;
+        let (mem, idx) = (ctx.layer_mem_path(&id), ctx.layer_idx_path(&id));
+        let tmp = mem.with_extension("mem.tmp");
+        let built = (|| {
+            chain.materialize(&tmp)?;
+            fs::rename(&tmp, &mem)?;
+            let layer = Arc::new(Layer::ingest_full(&mem, &idx, id)?);
+            ctx.lock_store()?.insert(layer)
+        })();
+        if let Err(e) = built {
+            for f in [&tmp, &mem, &idx] {
+                let _ = fs::remove_file(f);
+            }
+            return Err(e);
+        }
+        Ok(FlatLayer { id, mem, source_top: self.top_layer, mem_pages: chain.mem_pages() })
+    }
+
+    /// Second half (fast): the node becomes a base for its subtree. Its top
+    /// layer is replaced by the flat layer, later spawns use the File
+    /// backend, and the node's pin on the old chain is released (the old
+    /// layers stay while envs or other nodes still pin them, I5/I6).
+    pub fn adopt_flat(&mut self, ctx: &Ctx, flat: FlatLayer) -> io::Result<()> {
+        if flat.source_top != self.top_layer {
+            ctx.unpin_layer(&flat.id)?;
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "flat layer was prepared from a different chain top",
+            ));
+        }
+        let old = std::mem::replace(&mut self.top_layer, flat.id);
+        self.table = Arc::new(OwnerTable::base(flat.mem_pages));
+        self.depth = 1;
+        self.flat_mem = Some(flat.mem);
+        self.fault_trace = None;
+        self.write_json(ctx)?;
+        ctx.unpin_layer(&old)
+    }
+
+    /// `prepare_flat` + `adopt_flat` in one call.
+    pub fn flatten(&mut self, ctx: &Ctx) -> io::Result<()> {
+        let flat = self.prepare_flat(ctx)?;
+        self.adopt_flat(ctx, flat)
+    }
+
     /// Unpin `top_layer`, unlink the files of every reclaimed layer
     /// (`forkvm_pager::store::remove_files`), remove `nodes/<nid>/`.
     pub fn drop_node(self, ctx: &Ctx) -> io::Result<()> {
@@ -213,6 +271,86 @@ impl Node {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
             r => r,
         }
+    }
+}
+
+/// When the flattener materialises a node (ARCHITECTURE §4.5).
+#[derive(Clone, Copy, Debug)]
+pub struct FlattenPolicy {
+    /// Flatten once the node has been spawned from this many times.
+    pub fanout: u32,
+    /// Flatten once the node's chain is deeper than this.
+    pub depth: u16,
+}
+
+impl Default for FlattenPolicy {
+    fn default() -> Self {
+        FlattenPolicy { fanout: 8, depth: 16 }
+    }
+}
+
+/// Output of [`Node::prepare_flat`]: a new FULL base layer holding the
+/// node's resolved memory.
+#[derive(Debug)]
+pub struct FlatLayer {
+    id: LayerId,
+    mem: PathBuf,
+    source_top: LayerId,
+    mem_pages: u64,
+}
+
+/// Background flattener (D5): a worker thread that materialises submitted
+/// nodes without blocking spawns from them (read lock while materialising,
+/// write lock only to swap the node's top layer).
+pub struct Flattener {
+    tx: Option<std::sync::mpsc::Sender<Arc<std::sync::RwLock<Node>>>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+    pub policy: FlattenPolicy,
+}
+
+impl Flattener {
+    pub fn start(ctx: Arc<Ctx>, policy: FlattenPolicy) -> io::Result<Flattener> {
+        let (tx, rx) = std::sync::mpsc::channel::<Arc<std::sync::RwLock<Node>>>();
+        let worker = std::thread::Builder::new().name("forkvm-flattener".into()).spawn(move || {
+            for node in rx {
+                let prepared = match node.read() {
+                    Ok(n) if n.flat_mem.is_none() => n.prepare_flat(&ctx),
+                    _ => continue,
+                };
+                let done = prepared.and_then(|flat| match node.write() {
+                    Ok(mut n) => n.adopt_flat(&ctx, flat),
+                    Err(_) => Err(io::Error::other("node lock poisoned")),
+                });
+                if let Err(e) = done {
+                    eprintln!("forkvm-flattener: {e}");
+                }
+            }
+        })?;
+        Ok(Flattener { tx: Some(tx), worker: Some(worker), policy })
+    }
+
+    /// Queue `node` if the policy says so. Returns whether it was queued.
+    pub fn maybe_submit(&self, node: &Arc<std::sync::RwLock<Node>>) -> bool {
+        let wanted = node.read().map(|n| n.needs_flatten(&self.policy)).unwrap_or(false);
+        wanted && self.tx.as_ref().is_some_and(|tx| tx.send(node.clone()).is_ok())
+    }
+
+    /// Finish queued work and stop the worker.
+    pub fn shutdown(mut self) {
+        self.stop();
+    }
+
+    fn stop(&mut self) {
+        drop(self.tx.take());
+        if let Some(w) = self.worker.take() {
+            let _ = w.join();
+        }
+    }
+}
+
+impl Drop for Flattener {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 

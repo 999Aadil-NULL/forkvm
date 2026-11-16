@@ -28,10 +28,10 @@ Pinned versions: see §12.
 
 | Crate / dir | Role | Milestone |
 |---|---|---|
-| `crates/forkvm-pager` | Layer format, chain resolution, owner table, GC store, userfaultfd server, Firecracker UFFD handshake, `forkvm-pagerd` test binary | M4 (prototype exists) |
-| `crates/forkvm-proto` | Guest-agent wire protocol types + framing | M1 (exists) |
-| `crates/forkvm-vmm` | Firecracker process + API client, snapshot, restore, fork | M1–M4 (skeleton exists) |
-| `crates/forkvm-agent` | Static guest binary serving the protocol over vsock | M1 |
+| `crates/forkvm-pager` | Layer format, chain resolution, owner table, GC store, userfaultfd server, Firecracker UFFD handshake, `forkvm-pagerd` test binary | M4 (done) |
+| `crates/forkvm-proto` | Guest-agent wire protocol types + framing | M1 (done) |
+| `crates/forkvm-vmm` | Firecracker process + API client, snapshot, restore, fork, flattener | M1–M4 (done) |
+| `crates/forkvm-agent` | Static guest binary serving the protocol over vsock | M1 (done) |
 | `crates/forkvm-orch` | Daemon + HTTP API | M5 |
 | `crates/forkvm-bench` | RQ1/RQ2 harness | M6 |
 | `python/forkvm_sdk`, `python/agent` | SDK, IR baseline, tree search | M5, M7, M8 |
