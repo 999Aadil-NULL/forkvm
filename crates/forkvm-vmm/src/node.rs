@@ -1,0 +1,257 @@
+//! `Node`: an immutable machine state (D1) — vmstate file, memory chain top,
+//! disk image — and spawning envs from it (ARCHITECTURE §3.3).
+
+use crate::env::{Env, SpawnTimings};
+use crate::{util, Ctx, VmConfig};
+use forkvm_pager::layer::id_hex;
+use forkvm_pager::{Layer, LayerId, OwnerTable};
+use std::fs;
+use std::io;
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// How long the pager waits for Firecracker to connect to `uffd.sock`.
+const UFFD_ACCEPT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How a node's memory is provided to a spawned env (D5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemBackend {
+    /// A flat full memory file exists: `mem_backend {backend_type: "File"}`.
+    File,
+    /// Serve through the layer chain with a pager session.
+    Uffd,
+}
+
+/// Where the time of one `Env::checkpoint` went (SPEC §4 breakdown).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CheckpointTimings {
+    pub pause: Duration,
+    pub snapshot_write: Duration,
+    pub disk_reflink: Duration,
+    pub layer_ingest: Duration,
+    pub resume: Duration,
+    /// Pause request sent → resume returned ("parent stall").
+    pub parent_stall: Duration,
+    pub parent_post_fork: Duration,
+    /// Allocated bytes (`st_blocks * 512`) of the files this checkpoint created.
+    pub bytes_written: u64,
+    /// Pages present in the new layer.
+    pub layer_pages: u64,
+}
+
+/// An immutable machine state (D1).
+pub struct Node {
+    pub id: String,
+    /// Top of this node's memory chain. The node holds one pin on it.
+    pub top_layer: LayerId,
+    /// Cached owner table for the chain ending at `top_layer`. A child node's
+    /// table is `parent.table.child(new_layer, depth)`.
+    pub table: Arc<OwnerTable>,
+    /// `Some` when a flat full memory file exists for this node: the Full
+    /// snapshot of a base node (D3), or the flattener's output (D5). Spawns
+    /// then use the File backend.
+    pub flat_mem: Option<PathBuf>,
+    pub parent: Option<String>,
+    pub config: VmConfig,
+    /// Page-fault order recorded by a session spawned from this node, used to
+    /// prefetch for later spawns (scheme S-table+pf).
+    pub fault_trace: Option<Arc<Vec<u64>>>,
+    /// Number of layers in the chain ending at `top_layer` (base node = 1).
+    pub depth: u16,
+    pub timings: CheckpointTimings,
+    /// How many envs have been spawned from this node (flatten policy, D5).
+    pub spawns: AtomicU32,
+}
+
+impl Node {
+    pub fn dir(&self, ctx: &Ctx) -> PathBuf {
+        ctx.data.join("nodes").join(&self.id)
+    }
+
+    /// D5 policy: File when a flat memory file exists, otherwise the chain.
+    pub fn default_backend(&self) -> MemBackend {
+        if self.flat_mem.is_some() {
+            MemBackend::File
+        } else {
+            MemBackend::Uffd
+        }
+    }
+
+    /// Persist the node's metadata next to its vmstate (`node.json`), so an
+    /// orchestrator can rebuild the tree after a restart (M5).
+    pub(crate) fn write_json(&self, ctx: &Ctx) -> io::Result<()> {
+        let v = serde_json::json!({
+            "id": self.id,
+            "top_layer": id_hex(&self.top_layer),
+            "parent": self.parent,
+            "depth": self.depth,
+            "flat_mem": self.flat_mem.as_ref().map(|p| rel_to_env_dir(ctx, p)),
+            "config": {"vcpus": self.config.vcpus, "mem_mib": self.config.mem_mib, "boot_args": self.config.boot_args},
+        });
+        let dir = self.dir(ctx);
+        let tmp = dir.join("node.json.tmp");
+        fs::write(&tmp, serde_json::to_vec_pretty(&v).map_err(io::Error::other)?)?;
+        fs::rename(tmp, dir.join("node.json"))
+    }
+
+    /// Start a new env from this node (ARCHITECTURE §3.3). Sequence:
+    /// 1. `mkdir envs/<eid>`; reflink `nodes/<nid>/rootfs.ext4` → `envs/<eid>/rootfs.ext4`
+    /// 2. Uffd backend only: bind `envs/<eid>/uffd.sock`; on a helper thread call
+    ///    `forkvm_pager::fc::serve_firecracker(&listener, 10 s, store.chain(top_layer), Some(table), cfg)`
+    /// 3. spawn `firecracker --api-sock api.sock` with cwd = env dir
+    /// 4. `PUT /snapshot/load {"snapshot_path": "../../nodes/<nid>/vmstate",
+    ///    "mem_backend": {"backend_type": "File", "backend_path": "<flat mem, relative>"}
+    ///                 | {"backend_type": "Uffd", "backend_path": "uffd.sock"},
+    ///    "track_dirty_pages": true, "clock_realtime": true, "resume_vm": true}`
+    /// 5. join the helper thread to obtain the `Session`; optionally `session.prefetch(trace)`;
+    ///    `store.pin(top_layer)` on behalf of the env (I6)
+    /// 6. agent `PostFork {env_id, realtime_ns: now, entropy: 32 random bytes}`
+    pub fn spawn(&self, ctx: &Ctx, backend: MemBackend) -> io::Result<Env> {
+        let id = util::new_id()?;
+        let dir = ctx.data.join("envs").join(&id);
+        fs::create_dir_all(&dir)?;
+        let t_start = Instant::now();
+        let mut env =
+            match Env::spawn_process(ctx, id, dir.clone(), self.dir(ctx).join("rootfs.ext4"), self.config.clone()) {
+                Ok(env) => env,
+                Err(e) => {
+                    let _ = fs::remove_dir_all(&dir);
+                    return Err(e);
+                }
+            };
+        match self.load_into(ctx, &mut env, backend, t_start) {
+            Ok(()) => {
+                self.spawns.fetch_add(1, Ordering::Relaxed);
+                Ok(env)
+            }
+            Err(e) => {
+                let log = env.log_tail(20);
+                let id = env.id.clone();
+                let _ = env.destroy(ctx);
+                Err(io::Error::new(
+                    e.kind(),
+                    format!("spawn of env {id} from node {} failed: {e}\n--- fc.log tail ---\n{log}", self.id),
+                ))
+            }
+        }
+    }
+
+    fn load_into(&self, ctx: &Ctx, env: &mut Env, backend: MemBackend, t_start: Instant) -> io::Result<()> {
+        let api = env.api();
+        api.wait_ready(Duration::from_secs(5))?;
+        let mut timings = SpawnTimings { process_start: t_start.elapsed(), ..Default::default() };
+        let vmstate = format!("../../nodes/{}/vmstate", self.id);
+
+        // I6: the env pins its spawn node's top layer for its whole life, and
+        // separately pins its current chain top (the same layer for now).
+        // Taken before the load so the chain cannot be reclaimed under us;
+        // `Env::destroy` releases whatever the env records.
+        {
+            let mut store = ctx.lock_store()?;
+            store.pin(&self.top_layer)?;
+            env.spawn_pin = Some(self.top_layer);
+            store.pin(&self.top_layer)?;
+            env.chain_top = Some(self.top_layer);
+        }
+        env.node = Some(self.id.clone());
+        env.table = Some(self.table.clone());
+        env.depth = self.depth;
+
+        let t = Instant::now();
+        match backend {
+            MemBackend::File => {
+                let flat = self.flat_mem.as_ref().ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        format!("node {} has no flat memory file; use the Uffd backend", self.id),
+                    )
+                })?;
+                api.snapshot_load(&vmstate, "File", &rel_to_env_dir(ctx, flat), true)?;
+            }
+            MemBackend::Uffd => {
+                let listener = UnixListener::bind(env.dir.join("uffd.sock"))?;
+                let chain = ctx.lock_store()?.chain(&self.top_layer)?;
+                let table = self.table.clone();
+                let cfg = ctx.pager.clone();
+                let helper = std::thread::Builder::new().name("forkvm-uffd-accept".into()).spawn(move || {
+                    forkvm_pager::fc::serve_firecracker(&listener, UFFD_ACCEPT_TIMEOUT, chain, Some(table), cfg)
+                })?;
+                // Firecracker connects to uffd.sock during this call; with
+                // resume_vm the guest may fault before it returns, and the
+                // session started by the helper thread serves those faults.
+                // On failure the helper ends by itself (accept timeout, or
+                // its session stops when the Firecracker process is killed).
+                api.snapshot_load(&vmstate, "Uffd", "uffd.sock", true)?;
+                let session = helper.join().map_err(|_| io::Error::other("uffd accept thread panicked"))??;
+                if let Some(trace) = &self.fault_trace {
+                    session.prefetch(trace)?;
+                }
+                env.session = Some(session);
+            }
+        }
+        timings.snapshot_load = t.elapsed();
+
+        let t = Instant::now();
+        env.post_fork()?;
+        timings.first_reply = t.elapsed();
+        env.timings = timings;
+        Ok(())
+    }
+
+    /// Unpin `top_layer`, unlink the files of every reclaimed layer
+    /// (`forkvm_pager::store::remove_files`), remove `nodes/<nid>/`.
+    pub fn drop_node(self, ctx: &Ctx) -> io::Result<()> {
+        ctx.unpin_layer(&self.top_layer)?;
+        match fs::remove_dir_all(self.dir(ctx)) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            r => r,
+        }
+    }
+}
+
+/// Path of a file under `$FORKVM_DATA` as seen from an env dir (D2), e.g.
+/// `../../layers/<id>.mem`. Paths outside the data dir are returned as is.
+pub(crate) fn rel_to_env_dir(ctx: &Ctx, path: &Path) -> String {
+    match path.strip_prefix(&ctx.data) {
+        Ok(rel) => format!("../../{}", rel.display()),
+        Err(_) => path.display().to_string(),
+    }
+}
+
+/// Allocated bytes of a file (`st_blocks * 512`), 0 if it does not exist.
+pub(crate) fn allocated_bytes(path: &Path) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    fs::metadata(path).map(|m| m.blocks() * 512).unwrap_or(0)
+}
+
+/// Used by `Env::checkpoint`: register the memory file Firecracker just wrote
+/// as a layer (D6) and return it with the owner table of the new chain.
+pub(crate) fn ingest_layer(
+    ctx: &Ctx,
+    id: LayerId,
+    parent: Option<(LayerId, &OwnerTable, u16)>,
+    mem_pages: u64,
+) -> io::Result<(Arc<Layer>, Arc<OwnerTable>)> {
+    let (mem, idx) = (ctx.layer_mem_path(&id), ctx.layer_idx_path(&id));
+    match parent {
+        None => {
+            let layer = Layer::ingest_full(&mem, &idx, id)?;
+            if layer.mem_pages() != mem_pages {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("full snapshot holds {} pages, expected {mem_pages}", layer.mem_pages()),
+                ));
+            }
+            Ok((Arc::new(layer), Arc::new(OwnerTable::base(mem_pages))))
+        }
+        Some((pid, ptable, depth)) => {
+            let layer = Layer::ingest_sparse(&mem, &idx, id, pid, mem_pages)?;
+            // The new layer sits at chain index `depth` (old chain length).
+            let table = ptable.child(&layer, depth);
+            Ok((Arc::new(layer), Arc::new(table)))
+        }
+    }
+}

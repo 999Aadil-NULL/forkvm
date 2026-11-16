@@ -1,9 +1,8 @@
 //! Firecracker control for ForkVM: envs, nodes, checkpoint, spawn, fork.
 //!
-//! **Status: skeleton.** Types and signatures are final; bodies are `todo!()`.
 //! Each function's doc comment gives the exact Firecracker API sequence
-//! (checked against the v1.18.0 swagger and docs). Implement per
-//! `MILESTONES.md` M1–M4; the lifecycle is specified in `ARCHITECTURE.md` §3.
+//! (checked against the v1.18.0 swagger and docs). The lifecycle is
+//! specified in `ARCHITECTURE.md` §3.
 //!
 //! Conventions (binding, D2): every Firecracker process runs with
 //! `cwd = <data>/envs/<env_id>/` and every path sent to its API is relative
@@ -13,12 +12,14 @@
 pub mod agent_client;
 mod env;
 pub mod fc_api;
+mod node;
 pub mod util;
 
 pub use agent_client::ExecResult;
-pub use env::Env;
+pub use env::{Env, SpawnTimings};
+pub use node::{CheckpointTimings, MemBackend, Node};
 
-use forkvm_pager::{LayerId, LayerStore, OwnerTable};
+use forkvm_pager::{layer::id_hex, Layer, LayerId, LayerStore};
 use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -52,11 +53,44 @@ pub struct Ctx {
     pub store: Mutex<LayerStore>,
     /// Path of the pinned `firecracker` binary.
     pub firecracker: PathBuf,
+    /// Upper bound on concurrent `Node::spawn`s inside one `Env::fork`.
+    pub max_parallel_spawns: usize,
+    /// Template for the pager session of every Uffd-backed env (read-ahead,
+    /// resolver, fault tracing). `kill_on_failure` is filled in per session.
+    pub pager: forkvm_pager::SessionConfig,
 }
 
 impl Ctx {
     pub fn new(data: PathBuf, firecracker: PathBuf) -> Self {
-        Ctx { data, store: Mutex::new(LayerStore::new()), firecracker }
+        Ctx {
+            data,
+            store: Mutex::new(LayerStore::new()),
+            firecracker,
+            max_parallel_spawns: 8,
+            pager: forkvm_pager::SessionConfig::default(),
+        }
+    }
+
+    pub fn layer_mem_path(&self, id: &LayerId) -> PathBuf {
+        self.data.join("layers").join(format!("{}.mem", id_hex(id)))
+    }
+
+    pub fn layer_idx_path(&self, id: &LayerId) -> PathBuf {
+        self.data.join("layers").join(format!("{}.fvl", id_hex(id)))
+    }
+
+    pub(crate) fn lock_store(&self) -> io::Result<std::sync::MutexGuard<'_, LayerStore>> {
+        self.store.lock().map_err(|_| io::Error::other("layer store mutex poisoned"))
+    }
+
+    /// Drop one pin on `id` and unlink the files of every layer that this
+    /// reclaims (I5 cascade).
+    pub(crate) fn unpin_layer(&self, id: &LayerId) -> io::Result<()> {
+        let reclaimed: Vec<Arc<Layer>> = self.lock_store()?.unpin(id)?;
+        for layer in reclaimed {
+            forkvm_pager::store::remove_files(&layer)?;
+        }
+        Ok(())
     }
 
     /// `$FORKVM_DATA` (default `~/forkvm-data`) and `$FORKVM_FIRECRACKER`
@@ -77,56 +111,5 @@ impl Ctx {
             ));
         }
         Ok(Ctx::new(data, fc))
-    }
-}
-
-/// How a node's memory is provided to a spawned env (D5).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum MemBackend {
-    /// A flat full memory file exists: `mem_backend {backend_type: "File"}`.
-    File,
-    /// Serve through the layer chain with a pager session.
-    Uffd,
-}
-
-/// An immutable machine state (D1).
-pub struct Node {
-    pub id: String,
-    /// Top of this node's memory chain. The node holds one pin on it.
-    pub top_layer: LayerId,
-    /// Cached owner table for the chain ending at `top_layer`. A child node's
-    /// table is `parent.table.child(new_layer, depth)`.
-    pub table: Arc<OwnerTable>,
-    /// `Some` once the flattener has materialised the chain (then spawns use
-    /// the File backend).
-    pub flat_mem: Option<PathBuf>,
-    pub parent: Option<String>,
-    pub config: VmConfig,
-    /// Page-fault order recorded by a session spawned from this node, used to
-    /// prefetch for later spawns (scheme S-table+pf).
-    pub fault_trace: Option<Arc<Vec<u64>>>,
-}
-
-impl Node {
-    /// Start a new env from this node (ARCHITECTURE §3.3). Sequence:
-    /// 1. `mkdir envs/<eid>`; reflink `nodes/<nid>/rootfs.ext4` → `envs/<eid>/rootfs.ext4`
-    /// 2. Uffd backend only: bind `envs/<eid>/uffd.sock`; on a helper thread call
-    ///    `forkvm_pager::fc::serve_firecracker(&listener, 10 s, store.chain(top_layer), Some(table), cfg)`
-    /// 3. spawn `firecracker --api-sock api.sock` with cwd = env dir
-    /// 4. `PUT /snapshot/load {"snapshot_path": "../../nodes/<nid>/vmstate",
-    ///    "mem_backend": {"backend_type": "File", "backend_path": "<flat mem, relative>"}
-    ///                 | {"backend_type": "Uffd", "backend_path": "uffd.sock"},
-    ///    "track_dirty_pages": true, "clock_realtime": true, "resume_vm": true}`
-    /// 5. join the helper thread to obtain the `Session`; optionally `session.prefetch(trace)`;
-    ///    `store.pin(top_layer)` on behalf of the env (I6)
-    /// 6. agent `PostFork {env_id, realtime_ns: now, entropy: 32 random bytes}`
-    pub fn spawn(&self, _ctx: &Ctx, _backend: MemBackend) -> io::Result<Env> {
-        todo!("M2 (File), M4 (Uffd)")
-    }
-
-    /// Unpin `top_layer`, unlink the files of every reclaimed layer
-    /// (`forkvm_pager::store::remove_files`), remove `nodes/<nid>/`.
-    pub fn drop_node(self, _ctx: &Ctx) -> io::Result<()> {
-        todo!("M4")
     }
 }

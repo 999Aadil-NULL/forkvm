@@ -5,17 +5,11 @@
 //! FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm --test m1_boot -- --nocapture
 //! ```
 
+mod common;
+use common::kvm_tests_enabled;
 use forkvm_proto::Reply;
 use forkvm_vmm::{util, Ctx, Env, VmConfig};
 use std::time::{Duration, Instant};
-
-fn kvm_tests_enabled() -> bool {
-    if std::env::var("FORKVM_KVM_TESTS").as_deref() == Ok("1") {
-        return true;
-    }
-    eprintln!("SKIP: set FORKVM_KVM_TESTS=1 to run KVM tests");
-    false
-}
 
 #[test]
 fn m1_boot_exec_files_destroy() {
