@@ -66,6 +66,16 @@ cleanup
 mkdir -p "$WORK"
 sudo unsquashfs -q -d "$WORK/root" "$squash"
 R="$WORK/root"
+# The CI rootfs ships /tmp and /var/tmp as 0755; apt's gpgv step runs as the
+# unprivileged _apt user and needs to write there. Restore the standard mode.
+sudo install -d -m 1777 "$R/tmp" "$R/var/tmp"
+# The CI rootfs also ships without a dpkg database (/var/lib/dpkg is empty)
+# and without apt's cache dirs. Recreate the skeleton; apt then (re)installs
+# the dependency closure of $PACKAGES over the existing files, and keeps the
+# image's existing config files (--force-confold) instead of prompting.
+sudo mkdir -p "$R/var/lib/dpkg/"{info,updates,triggers,alternatives} \
+  "$R/var/cache/apt/archives/partial" "$R/var/lib/apt/lists/partial" "$R/var/log/apt"
+sudo touch "$R/var/lib/dpkg/status" "$R/var/lib/dpkg/available"
 
 # Package install in a chroot. Services must not start (policy-rc.d).
 sudo mount -t proc proc "$R/proc"
@@ -77,7 +87,9 @@ sudo cp -L /etc/resolv.conf "$R/etc/resolv.conf"
 printf '#!/bin/sh\nexit 101\n' | sudo tee "$R/usr/sbin/policy-rc.d" >/dev/null
 sudo chmod 755 "$R/usr/sbin/policy-rc.d"
 sudo chroot "$R" /usr/bin/env DEBIAN_FRONTEND=noninteractive sh -c \
-  "apt-get update -q && apt-get install -y -q --no-install-recommends $PACKAGES && apt-get clean && rm -rf /var/lib/apt/lists/*"
+  "apt-get update -q && apt-get install -y -q --no-install-recommends \
+     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold $PACKAGES \
+   && apt-get clean && rm -rf /var/lib/apt/lists/*" </dev/null
 sudo rm -f "$R/usr/sbin/policy-rc.d" "$R/etc/resolv.conf"
 sudo mv "$R/etc/resolv.conf.forkvm-orig" "$R/etc/resolv.conf" 2>/dev/null || true
 for m in dev/pts dev sys proc; do sudo umount "$R/$m"; done

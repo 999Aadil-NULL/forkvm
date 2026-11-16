@@ -37,7 +37,7 @@ fi
 
 if [ -e /dev/kvm ]; then
   if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then pass "/dev/kvm is readable and writable"; else
-    fail "/dev/kvm exists but is not accessible" "sudo usermod -aG kvm \$USER, then restart the WSL terminal"; fi
+    fail "/dev/kvm exists but is not accessible" "see scripts/README.md, Device permissions (udev rule: a plain setfacl is reset after the first VM exits)"; fi
 else
   fail "/dev/kvm missing" "see nested virtualization hint above; then wsl --update"
 fi

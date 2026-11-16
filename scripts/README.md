@@ -36,19 +36,20 @@ Firecracker (running as you) needs `/dev/kvm`, and creates the userfaultfd
 itself (F9), so it also needs `/dev/userfaultfd`:
 
 ```bash
-sudo usermod -aG kvm $USER                      # permanent; effective in new login sessions
-sudo setfacl -m u:$USER:rw /dev/kvm             # effective immediately (lost at `wsl --shutdown`)
-sudo setfacl -m u:$USER:rw /dev/userfaultfd     # lost at `wsl --shutdown`
+sudo usermod -aG kvm $USER     # effective only in new login sessions (after `wsl --shutdown`)
+printf '%s\n' \
+  "KERNEL==\"kvm\", RUN+=\"/usr/bin/setfacl -m u:$USER:rw /dev/kvm\"" \
+  "KERNEL==\"userfaultfd\", RUN+=\"/usr/bin/setfacl -m u:$USER:rw /dev/userfaultfd\"" \
+  | sudo tee /etc/udev/rules.d/99-forkvm.rules
+sudo udevadm control --reload-rules
+sudo setfacl -m u:$USER:rw /dev/kvm /dev/userfaultfd   # apply now, without waiting for an event
 ```
 
-To re-apply the ACLs at every WSL boot, add to `/etc/wsl.conf` (keep the existing
-`systemd=true`; replace `YOUR_USER`):
-
-```ini
-[boot]
-systemd=true
-command = /bin/sh -c 'setfacl -m u:YOUR_USER:rw /dev/userfaultfd /dev/kvm'
-```
+Why a udev rule and not just `setfacl`: KVM emits a udev `change` event every
+time a VM is created or destroyed, and udev then re-applies the device's
+permissions, **erasing a manually added ACL on `/dev/kvm` after the first VM
+exits** (observed 2026-11-16). The rule re-adds the ACL on every event and at
+boot. Membership of the `kvm` group also works, but only after a fresh login.
 
 ## 3. Project scripts
 
