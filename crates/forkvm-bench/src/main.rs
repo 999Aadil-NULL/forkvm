@@ -13,6 +13,7 @@
 mod ckpt_stall;
 mod harness;
 mod rq1;
+mod rq2;
 
 use std::process::ExitCode;
 
@@ -23,6 +24,7 @@ subcommands:
   rq1-latency  fork latency vs guest memory, fan-out, dirty size (SPEC RQ1)
   rq1-memory   per-clone PSS after idle / python workload (SPEC RQ1)
   rq1-density  clones that fit a fixed RAM budget (SPEC RQ1)
+  rq2-depth    fork cost and fault service vs chain depth, five schemes (SPEC RQ2)
 
 common options:
   --host-label L     label for results/<L>/ (required)
@@ -54,6 +56,7 @@ fn main() -> ExitCode {
         "rq1-latency" => rq1::latency(&opts),
         "rq1-memory" => rq1::memory(&opts),
         "rq1-density" => rq1::density(&opts),
+        "rq2-depth" => rq2::run(&opts),
         "-h" | "--help" | "help" => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

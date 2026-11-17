@@ -1,0 +1,43 @@
+{
+  "command_line": [
+    "target/release/forkvm-bench",
+    "rq2-depth",
+    "--quick",
+    "--host-label",
+    "wsl2-nested-quick"
+  ],
+  "cpu_model": "Intel(R) Core(TM) i7-14650HX",
+  "data_root": "/home/aadil/forkvm-data/bench",
+  "firecracker": "Firecracker v1.18.0",
+  "git_commit": "32f6dbd77bbb8ada367d55aeb8a38ae9ae10a422",
+  "git_diff_sha256": "a2801cceca94e856738384bb475522fc35a43e3798d894e29d16f6ba0fd5b265",
+  "git_dirty": true,
+  "host_kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "host_label": "wsl2-nested-quick",
+  "image": "base",
+  "mem_total_kib": 7977940,
+  "nproc": "24",
+  "params": {
+    "depth": 4,
+    "dirty_per_level_mib": 16,
+    "fault quantiles": "log2-bucket upper bounds in µs (pager Stats::fault_hist), child session only, after the first exec",
+    "first_exec": "python3 -c 'import json, email; print(len(json.dumps(list(range(1000)))))'",
+    "fork_ms": "checkpoint (+ rebase for s-rebase) + spawn of one child; the s-table-pf donor spawn is setup, not timed",
+    "guest": {
+      "mem_mib": 512,
+      "vcpus": 2
+    },
+    "identical_pages": "present pages of the new layer byte-identical to the parent chain's resolution (ADR-005), counted after timing",
+    "measured_chains": 2,
+    "schemes": [
+      "s-full",
+      "s-rebase",
+      "s-walk",
+      "s-table",
+      "s-table-pf"
+    ],
+    "subcommand": "rq2-depth",
+    "warmup_chains": 1
+  },
+  "started_utc": "20261117T172649Z"
+}

@@ -61,6 +61,41 @@ pub struct Stats {
     pub remove_events: u64,
     /// Total time spent servicing faults (event read to copy returned).
     pub fault_ns: u64,
+    /// Fault service times, log2 buckets of microseconds: bucket 0 holds
+    /// < 2 µs, bucket i holds [2^i, 2^(i+1)) µs, the last bucket everything
+    /// above (SPEC §4 fault service time p50/p99).
+    pub fault_hist: [u64; FAULT_HIST_BUCKETS],
+}
+
+/// Number of buckets in `Stats::fault_hist` (last one: ≥ 2^23 µs ≈ 8.4 s).
+pub const FAULT_HIST_BUCKETS: usize = 24;
+
+impl Stats {
+    fn record_fault(&mut self, ns: u64) {
+        self.fault_ns += ns;
+        let us = ns / 1000;
+        let b = if us < 2 { 0 } else { (63 - us.leading_zeros()) as usize };
+        self.fault_hist[b.min(FAULT_HIST_BUCKETS - 1)] += 1;
+    }
+
+    /// Upper bound in µs of the bucket holding the `q`-quantile (0 < q ≤ 1)
+    /// of fault service times; `None` without faults. Resolution is a
+    /// factor of 2, so report it as "≤ value".
+    pub fn fault_quantile_us(&self, q: f64) -> Option<u64> {
+        let total: u64 = self.fault_hist.iter().sum();
+        if total == 0 {
+            return None;
+        }
+        let want = ((total as f64) * q).ceil().max(1.0) as u64;
+        let mut seen = 0;
+        for (i, n) in self.fault_hist.iter().enumerate() {
+            seen += n;
+            if seen >= want {
+                return Some(1u64 << (i + 1));
+            }
+        }
+        Some(1u64 << FAULT_HIST_BUCKETS)
+    }
 }
 
 struct State {
@@ -166,7 +201,7 @@ impl Inner {
                     // serves as zero pages even if they were populated before.
                     self.install_run(&mut st, pfn, self.cfg.readahead_pages.max(1))?;
                 }
-                st.stats.fault_ns += t0.elapsed().as_nanos() as u64;
+                st.stats.record_fault(t0.elapsed().as_nanos() as u64);
             }
             Event::Remove { start, end } => {
                 let mut st = self.state.lock().unwrap();
@@ -350,5 +385,29 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         let _ = self.stop_inner();
+    }
+}
+
+#[cfg(test)]
+mod hist_tests {
+    use super::Stats;
+
+    #[test]
+    fn fault_histogram_buckets_and_quantiles() {
+        let mut s = Stats::default();
+        assert_eq!(s.fault_quantile_us(0.5), None);
+        for ns in [500, 1_500, 3_000, 3_999, 50_000, 900_000_000_000] {
+            s.record_fault(ns);
+        }
+        // <2 µs, <2 µs, [2,4), [2,4) (3.999 µs truncates to 3), [32,64), last bucket.
+        assert_eq!(s.fault_hist[0], 2);
+        assert_eq!(s.fault_hist[1], 2);
+        assert_eq!(s.fault_hist[5], 1);
+        assert_eq!(s.fault_hist[23], 1);
+        assert_eq!(s.faults, 0, "record_fault does not count faults");
+        assert_eq!(s.fault_quantile_us(0.5), Some(4)); // 3rd of 6 is in bucket 1
+        assert_eq!(s.fault_quantile_us(0.34), Some(4));
+        assert_eq!(s.fault_quantile_us(0.33), Some(2));
+        assert_eq!(s.fault_quantile_us(0.99), Some(1 << 24));
     }
 }

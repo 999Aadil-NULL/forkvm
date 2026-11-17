@@ -144,7 +144,11 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 - *Done (session 9):* `crates/forkvm-bench/src/rq1.rs`. Schemes (ADR-008, pinned per repetition): `diff-uffd` (default fork: Diff + Uffd children) and `full-file` (`SnapshotMode::AlwaysFull`, File children sharing the page cache). Every repetition forks a fresh parent spawned from the Full base node of its guest size (one cold boot per size per run). Cap rule (in metadata; capped cells written once as `status=capped` rows): `(clones + 1) × 128 MiB > 0.6 × MemAvailable at start` — on this host fan-outs ≥ 32 are capped. `rq1-latency`: guest 256/512/1024/2048 MiB × fan-out 1/4/8/16/32/64 × dirty 0/64 MiB; metric = `Env::fork` call → all children answered PostFork, plus checkpoint and per-child spawn breakdown. `rq1-memory`: 8 clones of a 512 MiB guest, workloads `idle` and `python` (stdlib imports + compute; **stand-in for SPEC's "run test suite" until M7's task images exist**); per child PSS/RSS/Private_Dirty/Shared_Clean and bench-process RSS ÷ clones (the pager lives in the bench process). `rq1-density`: idle clones of one node spawned until ΣPSS + bench RSS growth > 2048 MiB, 64 clones, or MemAvailable < 1 GiB. Shared helpers moved to `harness.rs` (`dirty`, `sh`, `base_node`, `smaps_kib`). Default reps: 30 (latency, memory), 5 (density).
 - *Acceptance (quick):* each `--quick` run finished and wrote CSV + metadata: latency 27 s, memory 82 s, density 52 s (`results/wsl2-nested-quick/`; smoke output, not results). Full runs: see "Overnight runs".
 
-**Task 8: `rq2-depth`**, d = 1…32, all five schemes, per-fork rows with latency breakdown, bytes written, layer pages, **pages identical to the parent chain** (ADR-005, computed offline after the run), fault service time p50/p99 from pager stats, time to first exec.
+**Task 8 ✅ (session 9, code + quick run; full run overnight): `rq2-depth`**, d = 1…32, all five schemes, per-fork rows with latency breakdown, bytes written, layer pages, **pages identical to the parent chain** (ADR-005, computed offline after the run), fault service time p50/p99 from pager stats, time to first exec.
+
+- *Done (session 9):* `crates/forkvm-bench/src/rq2.rs`: schemes `s-full` (AlwaysFull, File), `s-rebase` (Diff + `cp --reflink=never` of the parent's flat file + `snapshot-editor edit-memory rebase`, File from the result kept in the node dir), `s-walk` (Uffd, `Resolver::Walk`), `s-table` (Uffd, Table, no prefetch), `s-table-pf` (Uffd, Table, prefetching a trace recorded by an untimed donor spawn running the same first exec). Chains of all schemes interleaved; each level dirties 16 MiB, forks one child (checkpoint (+ rebase) + spawn = `fork_ms`), times the child's first exec, then the child continues the chain. Columns include bytes written (checkpoint files + rebased file), layer pages, **pages identical to the parent chain** (ADR-005, counted after timing), faults, pages installed/prefetched, fault mean and p50/p99 (log2-bucket upper bounds).
+  - `forkvm-pager`: `Stats::fault_hist` (24 log2 µs buckets) + `Stats::fault_quantile_us`; unit test `fault_histogram_buckets_and_quantiles`.
+  - *Acceptance (quick):* `rq2-depth --quick` (depth 4, 1 warm-up + 2 chains per scheme) finished in 64 s, rows for every scheme and depth, bench root empty afterwards (`results/wsl2-nested-quick/`). One printout, not a result: in that smoke run Uffd-parent diffs at depth ≥ 2 had 60–85 % of their pages identical to the parent chain (Y2/ADR-005 effect); the full run will quantify it.
 
 **Task 9: `baselines`** (`scripts/baselines/{docker.sh, criu.sh}`): cold boot, Docker create+start, Docker+CRIU (verify **A11**; if it does not run under WSL2, the CSV row says "not runnable" with the error), naive full-copy clone. Anything here that needs sudo or a package install is given to Aadil as a command, not run.
 
@@ -183,7 +187,11 @@ cd ~/forkvm && cargo build --release -p forkvm-bench
 # RQ1, sequential (≈ 2–3 h total: latency 1.5–2.5 h, memory ≈ 15 min, density ≈ 15 min)
 nohup sg kvm -c "set -e; for c in rq1-latency rq1-memory rq1-density; do target/release/forkvm-bench \$c --host-label wsl2-nested; done" > ~/forkvm-rq1.log 2>&1 &
 ```
-Check `tail ~/forkvm-rq1.log` in the morning: it must end with `rq1-density: full-file rep 5: …`; a failure stops the chain (`set -e`).
+Then RQ2 (≈ 1.5–2.5 h; depth 32, 30 + 3 chains per scheme):
+```bash
+nohup sg kvm -c "target/release/forkvm-bench rq2-depth --host-label wsl2-nested" > ~/forkvm-rq2.log 2>&1 &
+```
+Check `tail ~/forkvm-rq1.log` in the morning: it must end with `rq1-density: full-file rep 5: …`; a failure stops the chain (`set -e`). `~/forkvm-rq2.log` must end with `rq2-depth: chain 33/33 done`.
 
 ## Verified facts
 
