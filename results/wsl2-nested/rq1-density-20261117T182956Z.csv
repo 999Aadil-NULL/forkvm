@@ -1,0 +1,13 @@
+scheme,mem_mib,budget_mib,rep,warmup,clones,total_pss_kib,bench_rss_kib,stop_reason,mem_available_end_kib
+diff-uffd,512,2048,0,1,27,1978914,94744,budget,3550124
+full-file,512,2048,0,1,64,1922436,20,max_clones,3312468
+diff-uffd,512,2048,1,0,28,2054408,4376,budget,3412192
+full-file,512,2048,1,0,64,1923903,0,max_clones,3225332
+diff-uffd,512,2048,2,0,28,2057256,4152,budget,3367176
+full-file,512,2048,2,0,64,1921354,0,max_clones,3326088
+diff-uffd,512,2048,3,0,28,2049716,3560,budget,3424688
+full-file,512,2048,3,0,64,1913477,0,max_clones,3286268
+diff-uffd,512,2048,4,0,28,2054008,3520,budget,3394508
+full-file,512,2048,4,0,64,1918252,0,max_clones,3343980
+diff-uffd,512,2048,5,0,28,2061664,3372,budget,3411660
+full-file,512,2048,5,0,64,1912653,0,max_clones,3314340

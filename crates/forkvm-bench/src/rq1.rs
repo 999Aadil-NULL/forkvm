@@ -112,7 +112,23 @@ const LAT_HEADER: &[&str] = &[
     "writeback_kib",
     "load1",
     "via",
+    "error",
 ];
+
+/// Columns between `status` and the host-state columns.
+const LAT_METRICS: usize = 15;
+/// Stop the run after this many failed cells in a row (something is broken
+/// for good, e.g. the orchestrator died); single failures are recorded as
+/// `status=error` rows and the run continues.
+const MAX_CONSECUTIVE_ERRORS: u32 = 10;
+
+/// `--max-live-envs` for the bench's orchestrator: the largest http fan-out
+/// that passes the cap rule, plus the parent env, and never below the
+/// orchestrator's default (16).
+fn orch_live_limit(fanouts: &[usize], budget_kib: u64) -> usize {
+    let max_n = fanouts.iter().copied().filter(|&n| fits(n as u64, budget_kib)).max().unwrap_or(1);
+    (max_n + 1).max(16)
+}
 
 /// The `via=http` series (ARCHITECTURE §10): the same fork through a real
 /// orchestrator (`POST /envs/{id}/fork`, default policy = Diff + Uffd) for
@@ -125,6 +141,15 @@ fn http_fork_once(o: &crate::http_orch::OrchProc, image: &str, n: usize, dirty_m
         .as_str()
         .ok_or_else(|| io::Error::other("POST /envs: no env id"))?
         .to_string();
+    let r = http_fork_env(o, &env, n, dirty_mib);
+    if r.is_err() {
+        // The parent survives a refused fork; do not leak it into later cells.
+        let _ = o.request("DELETE", &format!("/envs/{env}"), None);
+    }
+    r
+}
+
+fn http_fork_env(o: &crate::http_orch::OrchProc, env: &str, n: usize, dirty_mib: u32) -> io::Result<Duration> {
     if dirty_mib > 0 {
         let argv = serde_json::json!(["python3", "-c", harness::DIRTY_HELPER, ((dirty_mib as u64) << 20).to_string()]);
         let r = o.request("POST", &format!("/envs/{env}/exec"), Some(&serde_json::json!({"argv": argv})))?;
@@ -177,6 +202,10 @@ fn fork_once(ctx: &Ctx, base: &Node, n: usize, dirty_mib: u32) -> io::Result<(Du
 pub fn latency(opts: &Opts) -> io::Result<()> {
     let mems: Vec<u32> = if opts.quick { vec![512] } else { vec![256, 512, 1024, 2048] };
     let fanouts: Vec<usize> = if opts.quick { vec![1, 4] } else { vec![1, 4, 8, 16, 32, 64] };
+    // The quick http series includes a fan-out above the orchestrator's
+    // default live-env limit (16), so a too-low --max-live-envs shows up in
+    // the acceptance run.
+    let http_fanouts: Vec<usize> = if opts.quick { vec![1, 4, 20] } else { fanouts.clone() };
     let dirties = opts.dirty.clone().unwrap_or_else(|| if opts.quick { vec![0] } else { vec![0, 64] });
     let mut schemes = schemes(opts);
     if opts.variants.is_none() {
@@ -187,14 +216,16 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
         opts_reps = 30;
     }
     let params = serde_json::json!({"subcommand": "rq1-latency", "schemes": schemes, "mem_mib": mems,
-        "fanout": fanouts, "dirty_mib": dirties, "measured_reps": opts_reps, "dirty_helper": harness::DIRTY_HELPER,
+        "fanout": fanouts, "http_fanout": http_fanouts, "dirty_mib": dirties, "measured_reps": opts_reps, "dirty_helper": harness::DIRTY_HELPER,
         "metric": "Env::fork call -> all children answered PostFork (SPEC §4 fork latency)",
         "via_http": format!("scheme http = POST /envs/{{id}}/fork round trip on a forkvm-orch process (own data root, --sync-interval-s 0, default policy), guest {HTTP_MEM_MIB} MiB only")});
     let (mut ctx, mut csv, budget_kib) = start(opts, "rq1-latency", LAT_HEADER, params)?;
     let bases = bases(&ctx, opts, &mems)?;
     let http = if schemes.iter().any(|s| s == "http") {
         let images = ctx.data.join("images").canonicalize()?;
-        Some(crate::http_orch::OrchProc::start(&ctx.data, &images, HTTP_MEM_MIB)?)
+        let limit = orch_live_limit(&http_fanouts, budget_kib);
+        eprintln!("rq1-latency: forkvm-orch for the http series with --max-live-envs {limit}");
+        Some(crate::http_orch::OrchProc::start(&ctx.data, &images, HTTP_MEM_MIB, limit)?)
     } else {
         None
     };
@@ -204,7 +235,7 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
             if s == "http" && m != HTTP_MEM_MIB {
                 continue;
             }
-            for &n in &fanouts {
+            for &n in if s == "http" { &http_fanouts } else { &fanouts } {
                 for &d in &dirties {
                     cells.push((s.clone(), m, n, d));
                 }
@@ -213,6 +244,7 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
     }
     let total = opts.warmup + opts_reps;
     let t0 = Instant::now();
+    let mut errors_in_a_row = 0u32;
     let r = (|| {
         for rep in 0..total {
             for (s, m, n, d) in &cells {
@@ -227,55 +259,67 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
                     }
                     continue;
                 }
-                if s == "http" {
-                    let o = http.as_ref().ok_or_else(|| io::Error::other("no orchestrator"))?;
-                    let h = HostState::now();
-                    let took = http_fork_once(o, &opts.image, *n, *d)?;
-                    let mut row = base_row;
-                    row.extend([warm, "ok".into(), ms(took)]);
-                    row.resize(LAT_HEADER.len() - 5, String::new());
-                    row.extend([
-                        h.mem_available_kib.to_string(),
-                        h.dirty_kib.to_string(),
-                        h.writeback_kib.to_string(),
-                        format!("{:.2}", h.load1),
-                        "http".into(),
-                    ]);
-                    csv.row(&row)?;
-                    continue;
-                }
-                apply_scheme(&mut ctx, s)?;
                 let h = HostState::now();
-                let (took, node, ts) = fork_once(&ctx, &bases[m], *n, *d)?;
-                let t = node.timings;
-                node.drop_node(&ctx)?;
-                let maxd = |f: &dyn Fn(&SpawnTimings) -> Duration| ts.iter().map(f).max().unwrap_or_default();
-                let mean_total = ts.iter().map(spawn_total).sum::<Duration>() / ts.len().max(1) as u32;
+                let measured: io::Result<Vec<String>> = if s == "http" {
+                    match http.as_ref() {
+                        Some(o) => http_fork_once(o, &opts.image, *n, *d).map(|took| vec![ms(took)]),
+                        None => Err(io::Error::other("no orchestrator")),
+                    }
+                } else {
+                    apply_scheme(&mut ctx, s).and_then(|()| {
+                        let (took, node, ts) = fork_once(&ctx, &bases[m], *n, *d)?;
+                        let t = node.timings;
+                        node.drop_node(&ctx)?;
+                        let maxd = |f: &dyn Fn(&SpawnTimings) -> Duration| ts.iter().map(f).max().unwrap_or_default();
+                        let mean_total = ts.iter().map(spawn_total).sum::<Duration>() / ts.len().max(1) as u32;
+                        Ok(vec![
+                            ms(took),
+                            ms(t.pause),
+                            ms(t.snapshot_write),
+                            ms(t.disk_reflink),
+                            ms(t.layer_ingest),
+                            ms(t.resume),
+                            ms(t.parent_stall),
+                            ms(t.checkpoint_total),
+                            ms(maxd(&|x| x.process_start)),
+                            ms(maxd(&|x| x.snapshot_load)),
+                            ms(maxd(&|x| x.first_reply)),
+                            ms(mean_total),
+                            ms(maxd(&spawn_total)),
+                            t.layer_pages.to_string(),
+                            t.bytes_written.to_string(),
+                        ])
+                    })
+                };
+                let (status, mut metrics, error) = match measured {
+                    Ok(m) => {
+                        errors_in_a_row = 0;
+                        ("ok", m, String::new())
+                    }
+                    Err(e) => {
+                        errors_in_a_row += 1;
+                        eprintln!("rq1-latency: cell {s}/{m} MiB/n={n}/dirty {d} rep {rep} failed: {e}");
+                        if errors_in_a_row >= MAX_CONSECUTIVE_ERRORS {
+                            return Err(io::Error::other(format!(
+                                "{MAX_CONSECUTIVE_ERRORS} cells failed in a row; last: {e}"
+                            )));
+                        }
+                        ("error", vec![], e.to_string().replace([',', '\n', '"'], " ").chars().take(300).collect())
+                    }
+                };
+                metrics.resize(LAT_METRICS, String::new());
                 let mut row = base_row;
+                row.extend([warm, status.to_string()]);
+                row.extend(metrics);
                 row.extend([
-                    warm,
-                    "ok".into(),
-                    ms(took),
-                    ms(t.pause),
-                    ms(t.snapshot_write),
-                    ms(t.disk_reflink),
-                    ms(t.layer_ingest),
-                    ms(t.resume),
-                    ms(t.parent_stall),
-                    ms(t.checkpoint_total),
-                    ms(maxd(&|x| x.process_start)),
-                    ms(maxd(&|x| x.snapshot_load)),
-                    ms(maxd(&|x| x.first_reply)),
-                    ms(mean_total),
-                    ms(maxd(&spawn_total)),
-                    t.layer_pages.to_string(),
-                    t.bytes_written.to_string(),
                     h.mem_available_kib.to_string(),
                     h.dirty_kib.to_string(),
                     h.writeback_kib.to_string(),
                     format!("{:.2}", h.load1),
-                    "inproc".into(),
+                    if s == "http" { "http".into() } else { "inproc".into() },
+                    error,
                 ]);
+                debug_assert_eq!(row.len(), LAT_HEADER.len());
                 csv.row(&row)?;
             }
             eprintln!("rq1-latency: repetition {}/{total} ({:.0} s)", rep + 1, t0.elapsed().as_secs_f64());
@@ -489,4 +533,25 @@ pub fn density(opts: &Opts) -> io::Result<()> {
     ctx.snapshot_mode = SnapshotMode::Auto;
     drop_bases(&ctx, bases)?;
     r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The overnight run of 2026-11-17 failed with HTTP 429 because the
+    /// bench's orchestrator kept its default limit of 16 live envs while the
+    /// http series forked 16 children (+ the parent).
+    #[test]
+    fn orchestrator_live_limit_covers_parent_and_largest_uncapped_fanout() {
+        let big = 1 << 40;
+        assert_eq!(orch_live_limit(&[1, 4, 20], big), 21);
+        assert_eq!(orch_live_limit(&[1, 4, 8, 16, 32, 64], big), 65);
+        assert_eq!(orch_live_limit(&[1, 4], big), 16, "never below the orchestrator default");
+        // Capped fan-outs are never requested, so they do not raise the limit:
+        // with room for 17 clones + parent, 16 is the largest uncapped one.
+        let budget = 18 * EST_CLONE_MIB * 1024;
+        assert!(fits(16, budget) && !fits(32, budget));
+        assert_eq!(orch_live_limit(&[1, 4, 8, 16, 32, 64], budget), 17);
+    }
 }

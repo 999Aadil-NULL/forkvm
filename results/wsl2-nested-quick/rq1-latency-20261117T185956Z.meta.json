@@ -1,0 +1,51 @@
+{
+  "command_line": [
+    "target/release/forkvm-bench",
+    "rq1-latency",
+    "--quick",
+    "--host-label",
+    "wsl2-nested-quick"
+  ],
+  "cpu_model": "Intel(R) Core(TM) i7-14650HX",
+  "data_root": "/home/aadil/forkvm-data/bench",
+  "firecracker": "Firecracker v1.18.0",
+  "git_commit": "6846d68fdc23ab7257da785848fe573d75f4cbec",
+  "git_diff_sha256": "a7c17755509c2bbdadd3cd128892da4967bfcf4dfa2db8700512d9c40aeeb4b5",
+  "git_dirty": true,
+  "host_kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "host_label": "wsl2-nested-quick",
+  "image": "base",
+  "mem_total_kib": 7977940,
+  "nproc": "24",
+  "params": {
+    "cap_rule": "a cell is capped (status=capped, no measurement) when (clones + 1) x 128 MiB exceeds 0.6 x MemAvailable at start = 4091 MiB",
+    "dirty_helper": "import mmap,sys\nn=int(sys.argv[1])\nm=mmap.mmap(-1,n)\nfor i in range(0,n,4096):\n    m[i]=1\nm.close()",
+    "dirty_mib": [
+      0
+    ],
+    "fanout": [
+      1,
+      4
+    ],
+    "http_fanout": [
+      1,
+      4,
+      20
+    ],
+    "measured_reps": 5,
+    "mem_mib": [
+      512
+    ],
+    "metric": "Env::fork call -> all children answered PostFork (SPEC §4 fork latency)",
+    "reps": 5,
+    "schemes": [
+      "diff-uffd",
+      "full-file",
+      "http"
+    ],
+    "subcommand": "rq1-latency",
+    "via_http": "scheme http = POST /envs/{id}/fork round trip on a forkvm-orch process (own data root, --sync-interval-s 0, default policy), guest 512 MiB only",
+    "warmup": 3
+  },
+  "started_utc": "20261117T185956Z"
+}

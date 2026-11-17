@@ -162,6 +162,14 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 - *Done (session 9):* `forkvm-bench all` runs ckpt-stall, rq1-latency, rq1-memory, rq1-density, rq2-depth, baselines in order (stops at the first failure). `via=http`: `rq1-latency` adds scheme `http` (guest 512 MiB only): the same fork as `POST /envs/{id}/fork` on a real `forkvm-orch` process started by the bench (`src/http_orch.rs`: own data root `<bench root>/http-orch`, `--sync-interval-s 0`, default policy, SIGTERM at the end); CSV column `via` = `inproc` | `http`. `scripts/plot.py <dir>` renders one PNG next to every CSV (per-kind figure, host label in the title; matplotlib imported only for rendering); `scripts/requirements.txt` pins matplotlib 3.9.2 + pytest; `.gitignore` excludes `results/**/*.png` (no images in git) — PNGs are regenerated, not committed.
   - *Acceptance (MILESTONES M6), 3 consecutive runs:* `cargo run -p forkvm-bench --release -- all --quick` finished in 337 / 329 / 328 s (< 20 min), each with a non-empty CSV + metadata JSON for all 6 subcommands; `python scripts/plot.py <out>` made 6 PNGs from 6 CSVs each time. Full suite: workspace 47 passed / 1 ignored; pager (REQUIRE_UFFD) 14 / 1; vmm KVM 22; SDK 5; clippy, fmt, ruff clean.
 
+**Task 10b (session 10): fix for the failed overnight rq1-latency.**
+- *What happened:* the overnight chain (started 2026-11-17 18:20 UTC) failed in `rq1-latency` at the first http cell with fan-out 16: `POST /envs/<id>/fork -> 429: max_live_envs (16) reached` (`~/forkvm-rq1-latency.log`). The bench's `forkvm-orch` ran with the default `--max-live-envs 16`, but a fork of 16 children also holds the parent's slot (17). The error aborted the whole run.
+- **`results/wsl2-nested/rq1-latency-20261117T182009Z.csv` is an ABORTED run (warm-up repetition only, stopped at the first http cell with n=16). Do not use it for results.** It is kept as the record of the failure.
+- *Fix:* the bench starts its orchestrator with `--max-live-envs` = largest http fan-out that passes the cap rule + 1 (parent), never below 16 (`orch_live_limit`, unit test `orchestrator_live_limit_covers_parent_and_largest_uncapped_fanout`). A failed cell (in-process or http) is written as `status=error` with the message in a new `error` column and the run continues; 10 failed cells in a row abort it. A refused http fork deletes its parent env so it cannot leak into later cells. The quick http series now includes fan-out 20 (> 16), so `rq1-latency --quick` exercises the limit.
+- *Acceptance:* `rq1-latency --quick` 3/3 runs (60 / 52 / 54 s): orchestrator started with `--max-live-envs 21`, 8 `ok` http rows at fan-out 20 per run, 0 error rows; unit test passes; workspace suite green. The `status=error` path is reviewed but not exercised by a test.
+
+**Overnight chain of 2026-11-17 18:20 UTC, outcome (`~/forkvm-overnight.status`):** `rq1-latency` FAILED (above), `rq1-memory` ok (`results/wsl2-nested/rq1-memory-20261117T182223Z.csv`), `rq1-density` ok (`rq1-density-…` in the same dir), **`rq2-depth` FAILED** after ≈ 22 min: `forkvm-pager: session failed (No such process (os error 3)); killing pid …` then `forkvm-bench: No such process (os error 3)` (`~/forkvm-rq2-depth.log`), in chain 8 of 33 at depth 22 during the `s-table-pf` level. **`results/wsl2-nested/rq2-depth-20261117T183603Z.csv` is an ABORTED run** (7 complete chain sets, 3 of them warm-up; do not use for results). Not fixed (out of scope of session 10). Likely cause, unverified: ESRCH from `UFFDIO_COPY` means the target process is gone — a Uffd env (probably the untimed `s-table-pf` donor) was destroyed while its session was still serving or prefetching, `Session::stop` returned the session's ESRCH error, and `Env::destroy` passed it up, which aborts the bench. Next: reproduce (e.g. destroy a Uffd env during prefetch in a test), make teardown after a deliberate kill tolerate ESRCH, and give `rq2-depth` the same per-cell `status=error` handling as rq1-latency.
+
 **Explicitly out of scope for M6:** compaction; any trim or dedup of diff layers; fixing the cause of Y2; any change to §8 (no backend option, no VM size, no file routes, no prewarm route, no queueing); a trace or prefetch policy in the orchestrator; `exec` on a parent during ingest; pager session sharding; durability across host crashes beyond the quarantine guard; bare-metal runs; anything in M7+. Numbers reach README/paper only from `results/` produced by these harness runs.
 
 ## Decisions for Aadil (M7; recommendations only, no ADR written)
@@ -179,27 +187,22 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 ## Next exact step
 
-Session 9 finished M6 tasks 7–10 (code, quick runs, `baselines` full run). **The only M6 work left needs the overnight runs' results.**
-
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo). Stop any orchestrator with Ctrl+C first (scripts/README.md).
-2. Run the "Overnight runs" below (Aadil), then `python3 scripts/plot.py results/wsl2-nested` (venv: `.venv/bin/pip install -r scripts/requirements.txt`) and review the CSVs/PNGs; record the headline numbers (with file names) here and mark M6 ✅ in MILESTONES.md.
-3. Then M7 (tasks + baseline agent). Open design questions for M7 are in "Decisions for Aadil".
+2. **Aadil: rerun `rq1-latency`** (command under "Overnight runs").
+3. **Fix the `rq2-depth` abort** (see "Overnight chain of 2026-11-17" under task 10b), then rerun `rq2-depth`.
+4. With valid rq1-latency, rq1-memory, rq1-density and rq2-depth CSVs: `python3 scripts/plot.py results/wsl2-nested`, put the headline numbers (with file names) into HANDOFF, mark M6 ✅ in MILESTONES.md. Then M7.
 
 ## Overnight runs
 
-Run in a terminal, **nothing else running** (no orchestrator, tests or builds). Each command writes `results/wsl2-nested/<name>-<UTC>.csv` + `.meta.json`. Durations are estimates from the quick runs. Run 1, wait for it to finish, then run 2.
+Nothing else running (no orchestrator, tests or builds).
 
+**Rerun only rq1-latency** (≈ 1.5–2.5 h; 30 + 3 repetitions; includes the via=http series):
 ```bash
-cd ~/forkvm && cargo build --release -p forkvm-bench -p forkvm-orch   # rq1-latency starts forkvm-orch for the via=http series
-
-# 1. RQ1, sequential (≈ 2–3 h: latency 1.5–2.5 h incl. via=http, memory ≈ 15 min, density ≈ 15 min)
-nohup sg kvm -c "set -e; for c in rq1-latency rq1-memory rq1-density; do target/release/forkvm-bench \$c --host-label wsl2-nested; done" > ~/forkvm-rq1.log 2>&1 &
-
-# 2. RQ2 (≈ 1.5–2.5 h; depth 32, 3 warm-up + 30 chains per scheme)
-nohup sg kvm -c "target/release/forkvm-bench rq2-depth --host-label wsl2-nested" > ~/forkvm-rq2.log 2>&1 &
+cd ~/forkvm && cargo build --release -p forkvm-bench -p forkvm-orch && nohup sg kvm -c "target/release/forkvm-bench rq1-latency --host-label wsl2-nested" > ~/forkvm-rq1-latency.log 2>&1 &
 ```
+Done when `~/forkvm-rq1-latency.log` ends with `rq1-latency: repetition 33/33 (… s)`; any `cell … failed` lines in it are recorded as `status=error` rows in the CSV.
 
-Done checks: `~/forkvm-rq1.log` ends with `rq1-density: full-file rep 5: …` (a failure stops the chain, `set -e`); `~/forkvm-rq2.log` ends with `rq2-depth: chain 33/33 done`. Already done in session 9 (no rerun needed): `baselines` (83 s), and the ckpt-stall runs of tasks 2–4.
+`rq2-depth` is **not** ready to rerun (abort fix pending, see Next exact step). `rq1-memory` and `rq1-density` results of 2026-11-17 are valid; `baselines` and the ckpt-stall runs need no rerun.
 
 ## Verified facts
 
@@ -325,6 +328,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 ## Session log
 
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
+- **2026-11-17, session 10:** overnight chain: rq1-memory/density ok; rq1-latency failed (HTTP 429, fixed: orchestrator live-env limit, per-cell status=error, fan-out 20 in the quick http series); rq2-depth failed (ESRCH on Uffd teardown, not fixed). Both aborted CSVs marked.
 - **2026-11-17, session 9:** M6 tasks 7–10: rq1-latency/memory/density, rq2-depth (+ pager fault histogram), baselines (A11: Docker/CRIU not runnable here; full baselines run done), all, via=http, plot.py PNGs. Full RQ1/RQ2 runs left for overnight.
 - **2026-11-17, session 8:** task 5b (ADR-010: synced top layers, background sync, discard-quarantined, data-dir lock, try_exists, index-first unlink); task 6 (snapshot mode, spawn options, fault traces). Stopped before task 7 (context).
 - **2026-11-17, session 7:** task 3 review items folded in (A12 Full case Z6, stronger `m6_checkpoint` test); task 4 finished (FIEMAP default, ADR-009); task 5 (ADR-007 recovery, quarantine, `synced.json`, crash-point tests).

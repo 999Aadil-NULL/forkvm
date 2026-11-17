@@ -20,8 +20,9 @@ fn free_port() -> io::Result<u16> {
 
 impl OrchProc {
     /// Start `forkvm-orch` (next to this executable) on a fresh data root
-    /// under `bench_root`, serving guests of `mem_mib`.
-    pub fn start(bench_root: &Path, main_images: &Path, mem_mib: u32) -> io::Result<OrchProc> {
+    /// under `bench_root`, serving guests of `mem_mib`, with room for
+    /// `max_live_envs` live envs (the caller's largest fork + its parent).
+    pub fn start(bench_root: &Path, main_images: &Path, mem_mib: u32, max_live_envs: usize) -> io::Result<OrchProc> {
         let bin = std::env::current_exe()?
             .parent()
             .map(|d| d.join("forkvm-orch"))
@@ -45,6 +46,7 @@ impl OrchProc {
             .args(["--data"])
             .arg(&data)
             .args(["--listen", &addr.to_string(), "--sync-interval-s", "0", "--mem-mib", &mem_mib.to_string()])
+            .args(["--max-live-envs", &max_live_envs.to_string()])
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)
