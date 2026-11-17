@@ -19,8 +19,11 @@ use std::time::{Duration, Instant};
 /// Both tests boot VMs; run them one at a time.
 static SERIAL: Mutex<()> = Mutex::new(());
 
-/// Guest writer: every iteration stamps the counter into each page of a
-/// 16 MiB buffer, then into a tmpfs file and a disk file (page cache).
+/// Guest writer: every iteration first checks that every page of its 16 MiB
+/// buffer still holds the previous stamp (any page lost or changed in place,
+/// e.g. across a checkpoint, is counted in /dev/shm/selfcheck), then stamps
+/// the counter into each page, then into a tmpfs file and a disk file (page
+/// cache).
 const WRITER: &str = r#"import ctypes, os
 size = 16 << 20
 buf = bytearray(size)
@@ -29,7 +32,15 @@ with open("/dev/shm/addr.tmp", "w") as f:
     f.write(f"{addr} {size}")
 os.replace("/dev/shm/addr.tmp", "/dev/shm/addr")
 n = 0
+errs = 0
 while True:
+    if n > 0:
+        bad = sum(1 for off in range(0, size, 4096) if buf[off:off + 8] != b)
+        if bad:
+            errs += bad
+            with open("/dev/shm/selfcheck.tmp", "w") as f:
+                f.write(f"{errs} {n}")
+            os.replace("/dev/shm/selfcheck.tmp", "/dev/shm/selfcheck")
     n += 1
     # Slice assignment, not struct.pack_into: pack_into zero-fills the target
     # before writing, so a SIGSTOP between the two leaves a 0 stamp (HANDOFF Z5).
@@ -43,7 +54,8 @@ while True:
 "#;
 
 /// Digest of the writer's state: process state letter, both counter files,
-/// min/max page stamp, sha256 of the whole buffer (read via /proc/<pid>/mem).
+/// min/max page stamp, sha256 of the whole buffer (read via /proc/<pid>/mem),
+/// and the writer's self-check error count.
 const DIGEST: &str = r#"import hashlib, sys
 pid = int(sys.argv[1])
 addr, size = map(int, open("/dev/shm/addr").read().split())
@@ -54,7 +66,11 @@ state = open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[0]
 stamps = [int.from_bytes(buf[i:i + 8], "little") for i in range(0, size, 4096)]
 shm = open("/dev/shm/ctr").read().strip()
 disk = open("/root/ctr").read().strip()
-print(state, shm, disk, min(stamps), max(stamps), hashlib.sha256(buf).hexdigest())
+try:
+    errs = open("/dev/shm/selfcheck").read().split()[0]
+except FileNotFoundError:
+    errs = "0"
+print(state, shm, disk, min(stamps), max(stamps), hashlib.sha256(buf).hexdigest(), errs)
 "#;
 
 fn base_node(ctx: &Ctx) -> Node {
@@ -88,6 +104,15 @@ fn stop_and_digest(env: &Env, pid: &str) -> String {
         assert!(t.elapsed() < Duration::from_secs(10), "writer not stopped: {d}");
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// A stopped writer's state is internally consistent: every page holds the
+/// iteration recorded in the tmpfs counter or the one being stamped when it
+/// stopped, and the writer never found a page that changed under it.
+fn assert_consistent(tag: &str, d: &str) {
+    let c = field(d, 1);
+    assert!(field(d, 3) >= c && field(d, 4) <= c + 1, "{tag}: page stamps outside iterations {c}/{}: {d}", c + 1);
+    assert_eq!(field(d, 6), 0, "{tag}: the writer saw pages change under it: {d}");
 }
 
 fn field(digest: &str, i: usize) -> u64 {
@@ -181,6 +206,7 @@ fn parent_writes_during_ingest_stay_out_of_the_node() {
         let d0 = stop_and_digest(&p, &pid);
         let c0 = field(&d0, 1);
         println!("[{backend:?}] parent before checkpoint 1: {d0}");
+        assert_consistent("parent before checkpoint 1", &d0);
 
         let (nodes, before, vsock, pid2) = (ctx.data.join("nodes"), node_names(&ctx), p.vsock_path(), pid.clone());
         let watcher = std::thread::spawn(move || cont_during_ingest(nodes, before, vsock, pid2, c0));
@@ -197,6 +223,7 @@ fn parent_writes_during_ingest_stay_out_of_the_node() {
         let dc = sh(&c, &format!("python3 /root/digest.py {pid}"));
         println!("[{backend:?}] child of node 1: {dc}");
         assert_eq!(dc, d0, "child of node 1 does not hold exactly the snapshot-time state");
+        assert_consistent("child of node 1", &dc);
 
         let later = sh(&p, "cat /dev/shm/ctr").parse::<u64>().unwrap();
         assert!(later >= seen, "parent went backwards: {later} < {seen}");
@@ -204,18 +231,25 @@ fn parent_writes_during_ingest_stay_out_of_the_node() {
         let c1 = field(&d1, 1);
         assert!(c1 > c0 && c1 >= seen);
         println!("[{backend:?}] parent before checkpoint 2: {d1}");
+        // The writer ran through checkpoint 1's resume and ingest, checking
+        // every page before each overwrite.
+        assert_consistent("parent before checkpoint 2", &d1);
         let n2 = p.checkpoint(&ctx).expect("checkpoint 2");
         let c2 = n2.spawn(&ctx, n2.default_backend()).expect("spawn child 2");
         let dc2 = sh(&c2, &format!("python3 /root/digest.py {pid}"));
         println!("[{backend:?}] child of node 2: {dc2}");
         assert_eq!(dc2, d1, "child of node 2 lacks the state written after checkpoint 1");
-        // SIGSTOP can land mid-iteration: every page holds iteration c1 or
-        // c1 + 1 (the one being stamped), never anything older or newer.
-        assert!(
-            field(&dc2, 3) >= c1 && field(&dc2, 4) <= c1 + 1,
-            "page stamps in child 2 are not from iterations {c1}/{}: {dc2}",
-            c1 + 1
-        );
+        assert_consistent("child of node 2", &dc2);
+        // And the parent after checkpoint 2: let it run, then check again.
+        sh(&p, &format!("kill -CONT {pid}"));
+        let t = Instant::now();
+        while sh(&p, "cat /dev/shm/ctr").parse::<u64>().unwrap() < c1 + 20 {
+            assert!(t.elapsed() < Duration::from_secs(30), "writer did not resume after checkpoint 2");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let d2 = stop_and_digest(&p, &pid);
+        println!("[{backend:?}] parent after checkpoint 2: {d2}");
+        assert_consistent("parent after checkpoint 2", &d2);
 
         for e in [c, c2, p] {
             e.destroy(&ctx).expect("destroy");

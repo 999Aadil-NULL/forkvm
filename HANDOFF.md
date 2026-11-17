@@ -105,7 +105,7 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
   - *Acceptance (a):* 3 consecutive rounds of `cargo test --workspace` (31 passed, 1 ignored; the 2 new KVM tests count as passed when skipped), `FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm` (10 passed) and the 5 SDK tests: all green. (b) and (c) passed 3/3 after the test fix (plus 3 earlier runs of (c)). Note: the vmm KVM count of 10 = fc_api 1 + m1 1 + m2 1 + m3 1 + m4 3 + recover 1 + m6 2.
   - *Acceptance (d):* `results/wsl2-nested/ckpt-stall-20261117T050827Z.csv` and `…T060227Z.csv` (2 variants × 8 cells × (3 + 100); ≈ 54 min each). The two runs were made back to back in one agent session with nothing else running, not in two separate login sessions. Ratio of median **parent stall** resume-first / ingest-in-pause, 95 % bootstrap interval, run 1 | run 2: File 0 MiB 0.128 [0.118, 0.132] | 0.154 [0.147, 0.158]; File 16 0.139 | 0.156; File 64 0.218 | 0.247; File 256 0.450 [0.436, 0.471] | 0.428 [0.413, 0.442]; Uffd 0 0.052 [0.049, 0.055] | 0.061 [0.059, 0.064]; Uffd 16 0.063 | 0.075; Uffd 64 0.094 | 0.103; Uffd 256 0.234 | 0.216. Every interval excludes 1 in both runs: **the parent stall is shorter in every cell.** Median stall with resume-first: 42–44 ms (File, idle) to 292–414 ms (256 MiB dirty, where the snapshot write dominates). **Checkpoint latency** (`checkpoint_total`): no measurable difference (ratios 0.97–1.00; one cell per run excluded 1, a different cell each time and by ≤ 3 %), as ADR-004 said.
 
-**Task 4 ⏳ (session 6, stopped before adoption): scan method** (A13 passed).
+**Task 4 ✅ (sessions 6–7): scan method — FIEMAP adopted (ADR-009).**
 - Add a `FIEMAP` extent scanner next to the SEEK one in `forkvm-pager`, selectable (default SEEK). I1–I3 stay asserted for both.
 - *Adoption rule, fixed now:* make FIEMAP the default iff (i) in a debug mode that runs both scanners on every ingest, the bitmaps are equal on every checkpoint of two full `ckpt-stall` runs and of the M4 and SDK suites; (ii) M4's rebase oracle passes 5/5 with FIEMAP; (iii) the ratio of median `scan` time FIEMAP/SEEK has a 95 % interval entirely below 0.7 in both runs, for both parent backends. Otherwise SEEK stays, the scanner stays selectable for bare-metal reruns, and the result is recorded here.
 - If adopted: ADR-009 amending D6's "(`lseek(SEEK_DATA/SEEK_HOLE)`)" in the same commit, with the CSVs as evidence.
@@ -115,7 +115,10 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
   - (i) verify mode (both scanners on every ingest, any difference fails the checkpoint): no difference in 2 × 1 648 diff ingests of the two full runs below, in 5 runs of the M4 suite and in the SDK suite (both with `FORKVM_EXTENT_SCANNER=fiemap FORKVM_VERIFY_SCAN=1`).
   - (ii) M4 incl. the rebase oracle with FIEMAP: 5/5.
   - (iii) `results/wsl2-nested/ckpt-stall-20261117T065939Z.csv` and `…T074240Z.csv` (variants resume-first vs fiemap, `--verify-scan`, 8 cells × (3 + 100), ≈ 46 min each, back to back in one session): ratio of median `scan` FIEMAP/SEEK 0.005–0.007 in every cell in both runs, all 95 % intervals ≤ 0.007 (File: median 204–313 ms → 1.3–2.1 ms; Uffd: 908–941 ms → 4.6–4.8 ms).
-- **Not done (where session 6 stopped):** FIEMAP is still **not** the default; ADR-009 (amending D6's `lseek(SEEK_DATA/SEEK_HOLE)` wording) is not written; the suites have not been run with FIEMAP as default.
+- *Adopted (session 7):* `ExtentScanner::Fiemap` is the default in the pager and in `Ctx::from_env` (unset `FORKVM_EXTENT_SCANNER` = `fiemap`; `seek` still selectable; `forkvm-bench` variants `ingest-in-pause`/`resume-first` pin SEEK explicitly, `fiemap` pins FIEMAP). ADR-009 written, D6 amended in §4.2. With the new default, 3 consecutive rounds: `cargo test --workspace` 32 passed / 1 ignored; `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager` 13 passed / 1 ignored; `FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm` 10 passed; SDK 5 passed.
+- *Folded in from the task 3 review (session 7):*
+  - A12 for **Full** snapshots (`probe_m6 --case full`, Z6): passed 10/10.
+  - `m6_checkpoint::parent_writes_during_ingest_stay_out_of_the_node` strengthened: the writer verifies every page against its previous stamp before overwriting it (errors counted in `/dev/shm/selfcheck`, reported in each digest), and `assert_consistent` (stamps ∈ {c, c+1} and zero self-check errors) now runs on the parent before checkpoint 1, child 1, the parent before checkpoint 2, child 2, and the parent after running on past checkpoint 2. 3/3 green; all 30 digests had 0 self-check errors.
 
 **Task 5: implement ADR-007.**
 - `recover_nodes`: delete uncommitted node dirs and index-less `.mem` files; quarantine unreadable nodes and skip the reclaim when any exists; `Node::drop_node` removes `node.json` first; `node.json` gains `boot_id`; orchestrator `syncfs` + `synced.json` after an image base node and at clean shutdown; `/stats` gains `quarantined_nodes`.
@@ -150,16 +153,8 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 ## Next exact step
 
-Session 6 stopped on request in the middle of M6 task 4, after the adoption measurements and before adoption. Commit "WIP: M6 task 4 incomplete – …". Nothing is running.
-
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **Finish task 4 (adopt FIEMAP; the rule passed, see the M6 plan):**
-   - flip the default: `#[default]` on `ExtentScanner::Fiemap` in `crates/forkvm-pager/src/layer.rs`, and in `Ctx::from_env` (`crates/forkvm-vmm/src/lib.rs`) treat unset/empty `FORKVM_EXTENT_SCANNER` as `fiemap`; update the doc comments that say SEEK is the default; in `forkvm-bench`, `resume-first` still pins SEEK explicitly (keep).
-   - write ADR-009 in ARCHITECTURE.md and amend D6 / §4.2 (`lseek(SEEK_DATA/SEEK_HOLE)` → one `FS_IOC_FIEMAP` walk without SYNC, delalloc = data, unwritten = hole; SEEK selectable; evidence = the two CSVs + checks (i)/(ii)).
-   - re-run with the new default: `cargo test --workspace`, `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager`, `sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm -- --test-threads 1"` and the SDK suite, 3× each; clippy/fmt/ruff; commit task 4.
-   - Untested so far: the default flip itself, and `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager` since task 4's pager changes.
-3. **Task 5** from the drafts in `docs/drafts/m6-task5/` (README there lists what is drafted and what is still missing; nothing in it has been compiled). Delete that directory in the task 5 commit.
-4. Then STOP for review (tasks 6+ were out of scope for session 6).
+2. **M6 task 5** from the drafts in `docs/drafts/m6-task5/` (see its README); delete that directory in the task 5 commit. Then STOP for review.
 
 ## Verified facts
 
@@ -229,6 +224,7 @@ Observed on the target machine, session 6, M6 task 1 (`examples/probe_m6.rs`, 5 
 | Z2 (A13 ✓, 100/100 files) | On fresh Diff files (both parent backends; idle 4.1k–9.7k pages, 64 MiB dirty 19k–22k pages; 984–1 928 extents) one `FS_IOC_FIEMAP` walk without `FIEMAP_FLAG_SYNC` (1 024 extents per call, 2 calls) gives exactly the SEEK page set, whichever scanner runs first, and both are stable across 4 rescans. Before writeback **every** extent carries `DELALLOC|UNKNOWN` (no `UNWRITTEN`, `ENCODED`, `NOT_ALIGNED`, `SHARED` seen); after `fdatasync` no flags but `LAST`. No misaligned extents (I2). Counting DELALLOC extents as data is therefore required, and correct here. |
 | Z3 (A14 ✓) | The SEEK scan cost is tied to delayed-allocation (not yet written back) data, and is paid on **every** scan, not only the first: as is 50–1 035 ms (typ. 230–350 ms), rescans equally slow; 2 s later still 228–1 053 ms (writeback had not run); after `fdatasync` (48–143 ms) 1.4–2.9 ms. FIEMAP on the same not-yet-written-back files: 1.2–15 ms. |
 | Z4 | A raw pause → Diff create → reflink → resume took 40–55 ms in these runs; `snapshot/create` alone is most of it. |
+| Z6 (A12 for Full ✓, 10/10) | (`probe_m6 --case full`, 5 invocations × 2 runs; output in `results/wsl2-nested/m6-task1/probe_m6_full_invocation*.txt`) After a **Full** `snapshot/create` of a cold-booted env returns: no fd/mapping on the memory file or vmstate (paused, resumed, ≥ 5 s later); while the guest writes 64 MiB into tmpfs after the resume, the 512 MiB memory file and vmstate keep their sha256, size, blocks, mtime, ctime. File- and Uffd-backed children of the Full node do not see the tmpfs file; a Diff taken afterwards holds it (child of Full + Diff has the parent's sha256). ADR-004's precondition holds for D3's first checkpoint too. |
 | Z5 | (task 3, `examples/probe_m6_zero.rs`) A guest Python loop that stamps pages with `struct.pack_into` and is SIGSTOPped at random shows a 0 stamp in ≈ 1 of 15–25 stops, always at exactly the page being stamped, in a cold-booted VM as well as File/Uffd restored ones, with and without checkpoints; the pager reported no zero pages and no REMOVE events, and the writer's own verification never saw a wrong page. Cause: CPython zero-fills the target of `pack_into` before writing it. Guest-side artefact, not a memory fault. |
 
 Observed by running code in the sandbox (kernel 6.18, ext4):
@@ -259,6 +255,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - `Node` gained fields `depth`, `timings`, `spawns`; `Env` gained `timings` and private chain state; `Ctx` gained `max_parallel_spawns` (8) and `pager` (session template). `MemBackend` is `Copy`.
 - After a checkpoint, `Env::node` becomes the new node's id (so the next node's `parent` is right).
 - A checkpoint that fails after the pause still resumes the VM and removes the partial node/layer. Since task 3 the env is then marked `chain_broken` (I8) and refuses checkpoint/fork.
+- **A failed resume leaves the VM paused** (review of task 3, finding 5; not fixed): if `PATCH /vm Resumed` fails in `Env::checkpoint`, the env is marked `chain_broken` (I8) but stays paused, so later execs hang until their timeout. Destroying the env is the only way out.
 - Guest clocksource is `tsc`; forcing `clocksource=kvm-clock` in boot args would make `clock_realtime` effective but changes the pinned boot args (not done).
 
 - **Permissions:** run anything that starts VMs in parallel with the `kvm` group (`sg kvm -c "…"`, or a fresh login). The udev `setfacl` rule alone has a race under concurrent VM creation (X9); it is still needed for `/dev/userfaultfd`. A plain `setfacl` on `/dev/kvm` lasts only until the first VM exits (W4). The kvm-group membership added by `usermod` takes effect only in a fresh login (`wsl --shutdown`); this session ran without it.
@@ -282,6 +279,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 ## Session log
 
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
+- **2026-11-17, session 7:** task 3 review items folded in (A12 Full case Z6, stronger `m6_checkpoint` test); task 4 finished (FIEMAP default, ADR-009).
 - **2026-11-17, session 5 (design only):** M6 design. ADR-004…008 and matching ARCHITECTURE edits (checkpoint order, I7, I8, crash consistency, trace ownership, benchmark path and method); M6 plan with acceptance per task; Part B recommendations. Found B1–B5 by code reading. No source file changed; suite still 29 passed / 1 ignored.
 - **2026-11-16/17, session 4:** M5 complete (`forkvm-orch`, `recover_nodes`, `python/forkvm_sdk`, 5 SDK acceptance tests); flattener wired to the policy; no design decision changed.
 - **2026-11-16, session 3 (cont.):** experiments A3/A4/A9 (`examples/probe_m4.rs`); M4 complete except optional compaction (Diff checkpoint, Uffd spawn, flattener, `Session::abort`, `tests/m4_deep.rs`); found the extent-scan cost (Y4) and the Uffd dirty-set over-approximation (Y2).

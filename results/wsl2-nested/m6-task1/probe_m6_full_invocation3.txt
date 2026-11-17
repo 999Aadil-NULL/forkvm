@@ -1,0 +1,9 @@
+full run 0
+    A12 full: refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true (mem blocks 1048576)
+    A12 full: children of the Full node see the tmpfs file: File absent, Uffd absent; child of Full+Diff sha256 matches: true
+full run 1
+    A12 full: refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true (mem blocks 1048576)
+    A12 full: children of the Full node see the tmpfs file: File absent, Uffd absent; child of Full+Diff sha256 matches: true
+
+=== summary ===
+A12 (Full): 2 of 2 run(s) passed; failures: []

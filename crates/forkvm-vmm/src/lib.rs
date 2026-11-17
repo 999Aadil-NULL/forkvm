@@ -125,7 +125,7 @@ impl Ctx {
     /// `$FORKVM_DATA` (default `~/forkvm-data`), `$FORKVM_FIRECRACKER`
     /// (default: `firecracker` on `PATH`, then `~/.local/bin/firecracker`)
     /// `$FORKVM_MAX_PARALLEL_SPAWNS` (default 8), `$FORKVM_EXTENT_SCANNER`
-    /// (`seek` default, or `fiemap`) and `$FORKVM_VERIFY_SCAN` (`1` = run both
+    /// (`fiemap` default since ADR-009, or `seek`) and `$FORKVM_VERIFY_SCAN` (`1` = run both
     /// scanners on every ingest and fail on any difference).
     pub fn from_env() -> io::Result<Self> {
         let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))?;
@@ -147,8 +147,8 @@ impl Ctx {
             ctx.max_parallel_spawns = n;
         }
         ctx.scan.scanner = match std::env::var("FORKVM_EXTENT_SCANNER").as_deref() {
-            Err(_) | Ok("") | Ok("seek") => forkvm_pager::ExtentScanner::Seek,
-            Ok("fiemap") => forkvm_pager::ExtentScanner::Fiemap,
+            Err(_) | Ok("") | Ok("fiemap") => forkvm_pager::ExtentScanner::Fiemap,
+            Ok("seek") => forkvm_pager::ExtentScanner::Seek,
             Ok(other) => {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,

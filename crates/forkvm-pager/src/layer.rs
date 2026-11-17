@@ -105,14 +105,16 @@ pub struct IngestStats {
 }
 
 /// How the presence bitmap of a sparse diff is derived from its extent map
-/// (D6). M6 task 4: `Fiemap` is selectable; see HANDOFF for the adoption rule.
+/// (D6). `Fiemap` is the default since ADR-009 (M6 task 4); `Seek` stays
+/// selectable, e.g. for filesystems or hosts where FIEMAP is not verified.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ExtentScanner {
-    /// `lseek(SEEK_DATA/SEEK_HOLE)` loop (D6 as written).
-    #[default]
+    /// `lseek(SEEK_DATA/SEEK_HOLE)` loop (D6 before ADR-009). Slow on btrfs
+    /// while the file's data is not yet written back (HANDOFF Z3).
     Seek,
     /// `FS_IOC_FIEMAP` without `FIEMAP_FLAG_SYNC`; delayed-allocation extents
     /// count as data, unwritten (preallocated) extents as holes (HANDOFF Z2).
+    #[default]
     Fiemap,
 }
 

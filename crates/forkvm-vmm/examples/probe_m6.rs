@@ -5,6 +5,7 @@
 //! ```bash
 //! sg kvm -c "cargo run --release -p forkvm-vmm --example probe_m6"            # 5 runs x {File, Uffd}
 //! sg kvm -c "cargo run --release -p forkvm-vmm --example probe_m6 -- --runs 1"
+//! sg kvm -c "cargo run --release -p forkvm-vmm --example probe_m6 -- --case full"   # A12 for Full snapshots
 //! ```
 //!
 //! Per run and parent backend:
@@ -404,10 +405,124 @@ struct Tally {
     fdatasync: Vec<f64>,
 }
 
+/// A12 for a **Full** snapshot (D3: first checkpoint of a cold-booted env,
+/// which `Env::checkpoint` now also resumes before ingesting; the file then
+/// becomes the node's flat memory file). Same checks as the Diff case, plus
+/// a Diff on top of it. Returns the failures of each run.
+fn full_case(ctx: &Ctx, runs: usize) -> Vec<String> {
+    let mem_pages = 512u64 * 256;
+    let mut fails = vec![];
+    for run in 0..runs {
+        println!("full run {run}");
+        let mut failures: Vec<String> = vec![];
+        let c = Env::create(ctx, "base", &VmConfig::new(2, 512)).unwrap();
+        sh(&c, "true");
+        let (n1, l1) = (util::new_id().unwrap(), new_id().unwrap());
+        let (mem1, idx1) = (ctx.layer_mem_path(&l1), ctx.layer_idx_path(&l1));
+        let node_dir = ctx.data.join("nodes").join(&n1);
+        fs::create_dir_all(&node_dir).unwrap();
+        let vms1 = node_dir.join("vmstate");
+        let names = vec![format!("{}.mem", id_hex(&l1)), format!("nodes/{n1}/vmstate")];
+        let api = c.api();
+        api.pause().unwrap();
+        api.snapshot_create("Full", &format!("../../nodes/{n1}/vmstate"), &format!("../../layers/{}.mem", id_hex(&l1)))
+            .unwrap();
+        let refs_paused = fc_refs(c.pid, &names);
+        util::reflink(&c.dir.join("rootfs.ext4"), &node_dir.join("rootfs.ext4")).unwrap();
+        api.resume().unwrap();
+        let refs_resumed = fc_refs(c.pid, &names);
+        c.post_fork().unwrap();
+        sh(
+            &c,
+            "rm -f /dev/shm/a12 /dev/shm/a12.sum; nohup sh -c 'dd if=/dev/urandom of=/dev/shm/a12 bs=1M count=64 status=none; sha256sum /dev/shm/a12 > /dev/shm/a12.tmp; mv /dev/shm/a12.tmp /dev/shm/a12.sum' >/dev/null 2>&1 &",
+        );
+        let before = (file_state(&mem1), file_state(&vms1));
+        let t = Instant::now();
+        while sh(&c, "test -f /dev/shm/a12.sum && echo y || echo n") != "y" {
+            assert!(t.elapsed() < Duration::from_secs(60), "guest dd did not finish");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let guest_sum = sh(&c, "cut -d' ' -f1 /dev/shm/a12.sum");
+        std::thread::sleep(Duration::from_secs(5));
+        let after = (file_state(&mem1), file_state(&vms1));
+        let refs_later = fc_refs(c.pid, &names);
+        println!(
+            "    A12 full: refs paused={refs_paused:?} resumed={refs_resumed:?} later={refs_later:?}; mem unchanged={} vmstate unchanged={} (mem blocks {})",
+            before.0 == after.0,
+            before.1 == after.1,
+            after.0.blocks
+        );
+        if !refs_paused.is_empty() || !refs_resumed.is_empty() || !refs_later.is_empty() {
+            failures.push("Firecracker references the Full snapshot files".into());
+        }
+        if before.0 != after.0 {
+            failures.push(format!("Full memory file changed: {:?} -> {:?}", before.0, after.0));
+        }
+        if before.1 != after.1 {
+            failures.push("Full vmstate changed".into());
+        }
+        // End to end: the Full file as a flat base node, and a Diff on top.
+        let layer = Layer::ingest_full(&mem1, &idx1, l1).expect("ingest full");
+        ctx.store.lock().unwrap().insert(Arc::new(layer)).unwrap();
+        let node1 = Node {
+            id: n1.clone(),
+            top_layer: l1,
+            table: Arc::new(OwnerTable::base(mem_pages)),
+            flat_mem: Some(mem1.clone()),
+            parent: None,
+            config: VmConfig::new(2, 512),
+            fault_trace: None,
+            depth: 1,
+            timings: CheckpointTimings::default(),
+            spawns: AtomicU32::new(0),
+        };
+        let (n2, l2) = (util::new_id().unwrap(), new_id().unwrap());
+        let mut refs2 = vec![];
+        raw_diff(ctx, &c, &n2, &l2, &mut refs2);
+        c.post_fork().unwrap();
+        let node2 = make_node(ctx, &n2, l2, &node1, mem_pages);
+        let e1f = node1.spawn(ctx, MemBackend::File).unwrap();
+        let e1u = node1.spawn(ctx, MemBackend::Uffd).unwrap();
+        let e2 = node2.spawn(ctx, MemBackend::Uffd).unwrap();
+        let s1f = sh(&e1f, "test -e /dev/shm/a12 && echo present || echo absent");
+        let s1u = sh(&e1u, "test -e /dev/shm/a12 && echo present || echo absent");
+        let s2 = sh(&e2, "sha256sum /dev/shm/a12 | cut -d' ' -f1");
+        println!(
+            "    A12 full: children of the Full node see the tmpfs file: File {s1f}, Uffd {s1u}; child of Full+Diff sha256 matches: {}",
+            s2 == guest_sum
+        );
+        if s1f != "absent" || s1u != "absent" {
+            failures.push("child of the Full snapshot sees a file written after it".into());
+        }
+        if s2 != guest_sum {
+            failures.push("Diff after a Full snapshot lacks pages written after the resume".into());
+        }
+        for e in [e1f, e1u, e2, c] {
+            e.destroy(ctx).unwrap();
+        }
+        node2.drop_node(ctx).unwrap();
+        node1.drop_node(ctx).unwrap();
+        if !failures.is_empty() {
+            println!("    A12 full FAIL: {failures:?}");
+            fails.push(format!("full run {run}: {failures:?}"));
+        }
+    }
+    fails
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let runs: usize = args.iter().position(|a| a == "--runs").and_then(|i| args.get(i + 1)?.parse().ok()).unwrap_or(5);
     let ctx = Ctx::from_env().unwrap();
+    if args.iter().any(|a| a == "full") {
+        // `--case full`
+        let fails = full_case(&ctx, runs);
+        println!("\n=== summary ===\nA12 (Full): {} of {runs} run(s) passed; failures: {fails:?}", runs - fails.len());
+        if !fails.is_empty() {
+            std::process::exit(1);
+        }
+        return;
+    }
     let mem_pages = 512u64 * 256;
     let mut cold = Env::create(&ctx, "base", &VmConfig::new(2, 512)).unwrap();
     let base = cold.checkpoint(&ctx).unwrap();
