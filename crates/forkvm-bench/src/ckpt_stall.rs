@@ -10,7 +10,7 @@
 //! round-robin. No row is ever removed.
 
 use crate::harness::{self, bench_ctx, ms, Csv, HostState, Opts};
-use forkvm_vmm::{Ctx, Env, MemBackend, Node, VmConfig};
+use forkvm_vmm::{CheckpointOrder, Ctx, Env, MemBackend, Node, VmConfig};
 use std::fs;
 use std::io;
 use std::time::{Duration, Instant};
@@ -25,13 +25,17 @@ const DIRTY_HELPER: &str =
     "import mmap,sys\nn=int(sys.argv[1])\nm=mmap.mmap(-1,n)\nfor i in range(0,n,4096):\n    m[i]=1\nm.close()";
 
 /// Variants compared by this subcommand; each maps to a `Ctx` setting.
-pub const VARIANTS: &[&str] = &["current"];
+/// `ingest-in-pause` is the pre-ADR-004 pause window (the task-2 baseline
+/// `current`), `resume-first` is ARCHITECTURE §3.2 as amended by ADR-004.
+pub const VARIANTS: &[&str] = &["ingest-in-pause", "resume-first"];
 
-fn apply_variant(_ctx: &mut Ctx, v: &str) -> io::Result<()> {
-    match v {
-        "current" => Ok(()),
-        other => Err(io::Error::other(format!("unknown ckpt-stall variant {other}; known: {VARIANTS:?}"))),
-    }
+fn apply_variant(ctx: &mut Ctx, v: &str) -> io::Result<()> {
+    ctx.checkpoint_order = match v {
+        "ingest-in-pause" => CheckpointOrder::IngestInPause,
+        "resume-first" => CheckpointOrder::ResumeFirst,
+        other => return Err(io::Error::other(format!("unknown ckpt-stall variant {other}; known: {VARIANTS:?}"))),
+    };
+    Ok(())
 }
 
 const HEADER: &[&str] = &[

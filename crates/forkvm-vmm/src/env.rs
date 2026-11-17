@@ -3,7 +3,7 @@
 
 use crate::agent_client::{self, ExecResult};
 use crate::fc_api::FcApi;
-use crate::node::{self, CheckpointTimings};
+use crate::node::{self, CheckpointOrder, CheckpointTimings};
 use crate::util;
 use crate::{Ctx, Node, VmConfig, GUEST_CID};
 use forkvm_pager::{LayerId, OwnerTable, Session, PAGE_SIZE};
@@ -13,7 +13,7 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -61,6 +61,8 @@ pub struct Env {
     /// pager session's chain stays valid. Separate from the pin the env holds
     /// on `chain_top`, which moves at every checkpoint.
     pub(crate) spawn_pin: Option<LayerId>,
+    /// I8: set when a checkpoint failed after `snapshot/create` was sent.
+    chain_broken: bool,
 }
 
 impl Env {
@@ -142,6 +144,7 @@ impl Env {
             table: None,
             depth: 0,
             spawn_pin: None,
+            chain_broken: false,
         })
     }
 
@@ -266,31 +269,109 @@ impl Env {
         lines[lines.len().saturating_sub(n)..].join("\n")
     }
 
-    /// Checkpoint into a new node (ARCHITECTURE §3.2). Sequence:
+    /// Checkpoint into a new node (ARCHITECTURE §3.2, order per ADR-004).
+    /// Sequence (`ctx.checkpoint_order == ResumeFirst`, the default):
     /// 1. `PATCH /vm {"state": "Paused"}`
     /// 2. `PUT /snapshot/create {"snapshot_type": "Full" if chain_top is None else "Diff",
     ///    "snapshot_path": "../../nodes/<nid>/vmstate", "mem_file_path": "../../layers/<lid>.mem",
     ///    "sync_snapshot_files": false}`
     /// 3. reflink `rootfs.ext4` → `nodes/<nid>/rootfs.ext4` (ioctl `FICLONE`)
-    /// 4. `Layer::ingest_full` (Full) or `Layer::ingest_sparse(.., parent = chain_top)` (Diff);
-    ///    `store.insert` (the insert pin belongs to the new node)
-    /// 5. `PATCH /vm {"state": "Resumed"}`; set `self.chain_top = Some(lid)`
-    /// 6. agent `PostFork` to the parent (its vsock connections were reset)
+    /// 4. `PATCH /vm {"state": "Resumed"}` (end of the parent stall)
+    /// 5. agent `PostFork` to the parent (its vsock connections were reset, F6)
+    /// 6. `Layer::ingest_full` (Full) or `Layer::ingest_sparse(.., parent = chain_top)` (Diff),
+    ///    retried once on failure; `store.insert` (pin of the new node) + `store.pin` (env's new chain top)
+    /// 7. write `nodes/<nid>/node.json`: the node is committed (I7)
+    ///
+    /// `IngestInPause` (benchmarks only) runs step 6 between 3 and 4, which is
+    /// the pause window of the pre-ADR-004 order.
+    ///
+    /// The env is `&mut` from step 1 to step 7, so nothing else runs on it
+    /// until the node is committed (D4). A failure after step 2 was sent marks
+    /// the env `chain_broken` (I8): its dirty log may have been reset without
+    /// a layer recording those pages.
     ///
     /// Precondition (D4): no `request` in flight on this env.
     pub fn checkpoint(&mut self, ctx: &Ctx) -> io::Result<Node> {
+        if self.chain_broken {
+            return Err(chain_broken_error(&self.id));
+        }
         let t_call = Instant::now();
         let nid = util::new_id()?;
         let lid = forkvm_pager::layer::new_id()?;
         let node_dir = ctx.data.join("nodes").join(&nid);
+        let (mem_path, idx_path) = (ctx.layer_mem_path(&lid), ctx.layer_idx_path(&lid));
+        let mut prog = Progress::default();
+        match self.checkpoint_steps(ctx, &nid, lid, t_call, &mut prog) {
+            Ok(node) => {
+                // Committed. The env's chain-top pin moves to the new layer;
+                // nothing below may undo the node any more.
+                let old = self.chain_top.replace(lid);
+                self.table = Some(node.table.clone());
+                self.depth += 1;
+                self.node = Some(nid);
+                if let Some(old) = old {
+                    if let Err(e) = ctx.unpin_layer(&old) {
+                        debug_assert!(false, "unpin of the old chain top failed: {e}");
+                        eprintln!("forkvm: env {}: unpin of old chain top failed: {e}", self.id);
+                    }
+                }
+                Ok(node)
+            }
+            Err(e) => {
+                // Undo: pins (which reclaim the layer files), then any files left.
+                for _ in 0..prog.pins {
+                    let _ = ctx.unpin_layer(&lid);
+                }
+                let _ = fs::remove_file(&mem_path);
+                let _ = fs::remove_file(&idx_path);
+                let _ = fs::remove_dir_all(&node_dir);
+                if prog.snapshot_sent {
+                    // I8
+                    self.chain_broken = true;
+                    return Err(io::Error::new(
+                        e.kind(),
+                        format!(
+                            "checkpoint of env {} failed after snapshot/create; the env keeps running but can no longer be checkpointed or forked (I8): {e}",
+                            self.id
+                        ),
+                    ));
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Steps 1–7 of `checkpoint`. Records in `prog` what the caller must undo
+    /// on failure. Does not change the env's chain state.
+    fn checkpoint_steps(
+        &mut self,
+        ctx: &Ctx,
+        nid: &str,
+        lid: LayerId,
+        t_call: Instant,
+        prog: &mut Progress,
+    ) -> io::Result<Node> {
+        let node_dir = ctx.data.join("nodes").join(nid);
         fs::create_dir_all(&node_dir)?;
         fs::create_dir_all(ctx.data.join("layers"))?;
         let (mem_path, idx_path) = (ctx.layer_mem_path(&lid), ctx.layer_idx_path(&lid));
         let mem_pages = self.config.mem_mib as u64 * 1024 * 1024 / PAGE_SIZE as u64;
         // D3: the first checkpoint of a cold-booted env is Full (base layer).
         let parent = self.chain_top;
+        let parent_table = match parent {
+            Some(_) => {
+                Some(self.table.clone().ok_or_else(|| io::Error::other("env has a chain top but no owner table"))?)
+            }
+            None => None,
+        };
+        let depth = self.depth;
+        let order = ctx.checkpoint_order;
         let api = self.api();
         let mut tm = CheckpointTimings::default();
+        let ingest = |tm: &mut CheckpointTimings, prog: &mut Progress| {
+            let p = parent.zip(parent_table.as_deref()).map(|(pid, t)| (pid, t, depth));
+            ingest_with_retry(ctx, lid, p, mem_pages, tm, prog)
+        };
 
         let t_stall = Instant::now();
         api.pause()?;
@@ -299,6 +380,7 @@ impl Env {
         // not this succeeds.
         let paused = (|| {
             let t = Instant::now();
+            prog.snapshot_sent = true;
             api.snapshot_create(
                 if parent.is_none() { "Full" } else { "Diff" },
                 &format!("../../nodes/{nid}/vmstate"),
@@ -310,84 +392,60 @@ impl Env {
             let t = Instant::now();
             util::reflink(&self.dir.join("rootfs.ext4"), &node_dir.join("rootfs.ext4"))?;
             tm.disk_reflink = t.elapsed();
-            let t = Instant::now();
-            let parent = match parent {
-                Some(pid) => {
-                    let table = self
-                        .table
-                        .as_deref()
-                        .ok_or_else(|| io::Error::other("env has a chain top but no owner table"))?;
-                    Some((pid, table, self.depth))
-                }
-                None => None,
-            };
-            let (layer, table) = node::ingest_layer(ctx, lid, parent, mem_pages, &mut tm)?;
-            let layer_pages = layer.present_pages();
-            let mut store = ctx.lock_store()?;
-            store.insert(layer)?; // this pin belongs to the new node
-            store.pin(&lid)?; // and this one to the env (its new chain top)
-            tm.layer_ingest = t.elapsed();
-            tm.layer_pages = layer_pages;
-            Ok::<_, io::Error>(table)
+            match order {
+                CheckpointOrder::IngestInPause => ingest(&mut tm, prog).map(Some),
+                CheckpointOrder::ResumeFirst => Ok(None),
+            }
         })();
         let t = Instant::now();
         let resumed = api.resume();
         tm.resume = t.elapsed();
         tm.parent_stall = t_stall.elapsed();
-
-        let table = match (paused, resumed) {
-            (Ok(table), Ok(())) => table,
-            (paused, resumed) => {
-                // Undo: pins (if the layer got inserted), layer files, node dir.
-                if paused.is_ok() {
-                    let _ = ctx.unpin_layer(&lid);
-                    let _ = ctx.unpin_layer(&lid);
-                }
-                let _ = fs::remove_file(&mem_path);
-                let _ = fs::remove_file(&idx_path);
-                let _ = fs::remove_dir_all(&node_dir);
-                return Err(paused.err().or(resumed.err()).unwrap_or_else(|| io::Error::other("checkpoint failed")));
-            }
-        };
-        tm.bytes_written = node::allocated_bytes(&mem_path)
-            + node::allocated_bytes(&idx_path)
-            + node::allocated_bytes(&node_dir.join("vmstate"));
-
-        // The env's chain-top pin moves from the old top to the new layer.
-        if let Some(old) = parent {
-            ctx.unpin_layer(&old)?;
-        }
-        let node = Node {
-            id: nid.clone(),
-            top_layer: lid,
-            table: table.clone(),
-            // A Full snapshot's memory file is itself a flat file (D5).
-            flat_mem: parent.is_none().then(|| mem_path.clone()),
-            parent: self.node.clone(),
-            config: self.config.clone(),
-            fault_trace: None,
-            depth: self.depth + 1,
-            timings: tm,
-            spawns: AtomicU32::new(0),
-        };
-        self.chain_top = Some(lid);
-        self.table = Some(table);
-        self.depth += 1;
-        self.node = Some(nid);
-        node.write_json(ctx)?;
-        let mut node = node;
-        node.timings.checkpoint_total = t_call.elapsed();
+        let early = paused?;
+        resumed?;
 
         // The snapshot reset the vsock device (F6); PostFork also refreshes
         // the parent's clock and entropy.
         let t = Instant::now();
         let posted = self.post_fork();
-        node.timings.parent_post_fork = t.elapsed();
-        if let Err(e) = posted {
-            let _ = node.drop_node(ctx);
-            return Err(io::Error::new(e.kind(), format!("PostFork to env {} after checkpoint failed: {e}", self.id)));
-        }
+        tm.parent_post_fork = t.elapsed();
+        posted.map_err(|e| {
+            io::Error::new(e.kind(), format!("PostFork to env {} after checkpoint failed: {e}", self.id))
+        })?;
+
+        // ADR-004: the node's files are complete and Firecracker no longer
+        // touches the memory file (HANDOFF Z1), so ingest runs with the
+        // parent resumed. The env stays exclusively borrowed until commit.
+        let table = match early {
+            Some(table) => table,
+            None => ingest(&mut tm, prog)?,
+        };
+        tm.bytes_written = node::allocated_bytes(&mem_path)
+            + node::allocated_bytes(&idx_path)
+            + node::allocated_bytes(&node_dir.join("vmstate"));
+        let mut node = Node {
+            id: nid.to_string(),
+            top_layer: lid,
+            table,
+            // A Full snapshot's memory file is itself a flat file (D5).
+            flat_mem: parent.is_none().then(|| mem_path.clone()),
+            parent: self.node.clone(),
+            config: self.config.clone(),
+            fault_trace: None,
+            depth: depth + 1,
+            timings: tm,
+            spawns: AtomicU32::new(0),
+        };
+        // I7: node.json is written last; it is the commit record.
+        node.write_json(ctx)?;
+        node.timings.checkpoint_total = t_call.elapsed();
         Ok(node)
+    }
+
+    /// True once a checkpoint failed after `snapshot/create` was sent (I8).
+    /// The env still runs and execs; `checkpoint` and `fork` refuse.
+    pub fn chain_broken(&self) -> bool {
+        self.chain_broken
     }
 
     /// `checkpoint` + `n × Node::spawn`, spawns in parallel (bounded by
@@ -473,6 +531,61 @@ impl Drop for Env {
     fn drop(&mut self) {
         let _ = self.kill();
     }
+}
+
+/// What a failed `checkpoint` must undo.
+#[derive(Default)]
+struct Progress {
+    /// `snapshot/create` was sent: the dirty log may be reset (I8).
+    snapshot_sent: bool,
+    /// Pins taken on the new layer (the node's, then the env's).
+    pins: u32,
+}
+
+fn chain_broken_error(env: &str) -> io::Error {
+    io::Error::other(format!(
+        "env {env} cannot be checkpointed or forked: an earlier checkpoint failed after snapshot/create, so its memory chain is incomplete (I8)"
+    ))
+}
+
+/// Step 6 of `Env::checkpoint`: ingest the new memory file and insert the
+/// layer into the store with the node's and the env's pins. One retry on the
+/// intact memory file (ARCHITECTURE §3.2, I8).
+fn ingest_with_retry(
+    ctx: &Ctx,
+    lid: LayerId,
+    parent: Option<(LayerId, &OwnerTable, u16)>,
+    mem_pages: u64,
+    tm: &mut CheckpointTimings,
+    prog: &mut Progress,
+) -> io::Result<Arc<OwnerTable>> {
+    let once = |tm: &mut CheckpointTimings| -> io::Result<(Arc<forkvm_pager::Layer>, Arc<OwnerTable>)> {
+        let delay = ctx.inject.ingest_delay_ms.load(Ordering::Relaxed);
+        if delay > 0 {
+            std::thread::sleep(Duration::from_millis(delay as u64));
+        }
+        let fail = ctx.inject.fail_ingest.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+        if fail.is_ok() {
+            return Err(io::Error::other("injected ingest failure (Ctx::inject.fail_ingest)"));
+        }
+        node::ingest_layer(ctx, lid, parent, mem_pages, tm)
+    };
+    let t = Instant::now();
+    let (layer, table) = match once(tm) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("forkvm: ingest of layer {} failed ({e}); retrying once", forkvm_pager::layer::id_hex(&lid));
+            once(tm)?
+        }
+    };
+    tm.layer_pages = layer.present_pages();
+    let mut store = ctx.lock_store()?;
+    store.insert(layer)?; // this pin belongs to the new node
+    prog.pins = 1;
+    store.pin(&lid)?; // and this one to the env (its new chain top)
+    prog.pins = 2;
+    tm.layer_ingest = t.elapsed();
+    Ok(table)
 }
 
 fn remove_dir(dir: &Path) -> io::Result<()> {

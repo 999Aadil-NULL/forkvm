@@ -18,12 +18,13 @@ pub mod util;
 
 pub use agent_client::ExecResult;
 pub use env::{Env, SpawnTimings};
-pub use node::{CheckpointTimings, FlatLayer, FlattenPolicy, Flattener, MemBackend, Node};
+pub use node::{CheckpointOrder, CheckpointTimings, FlatLayer, FlattenPolicy, Flattener, MemBackend, Node};
 pub use recover::recover_nodes;
 
 use forkvm_pager::{layer::id_hex, Layer, LayerId, LayerStore};
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 
 /// Guest CID used for every env (each Firecracker has its own vsock device,
@@ -64,6 +65,21 @@ pub struct Ctx {
     /// that observe a clone *before* the fix-ups turn this off; the spawn then
     /// waits for a `Ping` instead.
     pub post_fork_on_spawn: bool,
+    /// Where `Env::checkpoint` ingests the layer (ADR-004). Only benchmarks
+    /// change the default.
+    pub checkpoint_order: CheckpointOrder,
+    /// Fault injection for tests. All zero in production.
+    pub inject: Injections,
+}
+
+/// Test-only fault injection (M6 task 3 acceptance).
+#[derive(Debug, Default)]
+pub struct Injections {
+    /// The next this-many layer ingests in `Env::checkpoint` fail.
+    pub fail_ingest: AtomicU32,
+    /// Sleep this long at the start of every ingest attempt (widens the
+    /// window in which a resumed parent runs before its node is committed).
+    pub ingest_delay_ms: AtomicU32,
 }
 
 impl Ctx {
@@ -75,6 +91,8 @@ impl Ctx {
             max_parallel_spawns: 8,
             pager: forkvm_pager::SessionConfig::default(),
             post_fork_on_spawn: true,
+            checkpoint_order: CheckpointOrder::default(),
+            inject: Injections::default(),
         }
     }
 

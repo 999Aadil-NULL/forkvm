@@ -151,6 +151,19 @@ fn kill_stray_firecrackers(envs_dir: &Path) -> io::Result<usize> {
     Ok(pids.len())
 }
 
+/// I8: an env whose earlier checkpoint failed after `snapshot/create` can
+/// still exec but must not be checkpointed or forked; that is a conflict with
+/// the env's state (HTTP 409), not a server error.
+fn checked_chain(env: &mut Env) -> Result<&mut Env, ApiError> {
+    if env.chain_broken() {
+        return Err(ApiError::conflict(format!(
+            "env {} cannot be checkpointed or forked: an earlier checkpoint failed after snapshot/create (I8); destroy it",
+            env.id
+        )));
+    }
+    Ok(env)
+}
+
 /// Spawn `n` envs from `node` in parallel (bounded by `ctx.max_parallel_spawns`).
 /// All or nothing: on a failure the envs already started are destroyed.
 fn spawn_many(ctx: &Ctx, node: &Node, n: usize) -> io::Result<Vec<Env>> {
@@ -392,7 +405,7 @@ impl Orch {
         let mut guard = self.lock_for_snapshot(id, &slot)?;
         let (ctx, gone) = (self.ctx.clone(), format!("env {id} was destroyed"));
         let node = blocking(move || match guard.as_mut() {
-            Some(env) => env.checkpoint(&ctx).map_err(ApiError::from),
+            Some(env) => checked_chain(env)?.checkpoint(&ctx).map_err(ApiError::from),
             None => Err(ApiError::not_found(gone)),
         })
         .await??;
@@ -411,7 +424,7 @@ impl Orch {
         let t = Instant::now();
         let (guard, forked) = blocking(move || {
             let r = match guard.as_mut() {
-                Some(env) => env.fork(&ctx, n).map_err(ApiError::from),
+                Some(env) => checked_chain(env).and_then(|env| env.fork(&ctx, n).map_err(ApiError::from)),
                 None => Err(ApiError::not_found(gone)),
             };
             (guard, r)

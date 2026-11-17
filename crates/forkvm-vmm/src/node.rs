@@ -25,6 +25,17 @@ pub enum MemBackend {
     Uffd,
 }
 
+/// Where `Env::checkpoint` ingests the new layer (ADR-004).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CheckpointOrder {
+    /// ARCHITECTURE §3.2: resume the parent, then ingest (default).
+    #[default]
+    ResumeFirst,
+    /// Ingest while the parent is paused: the pre-ADR-004 pause window. For
+    /// the `ckpt-stall` benchmark's comparison only.
+    IngestInPause,
+}
+
 /// Where the time of one `Env::checkpoint` went (SPEC §4 breakdown).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CheckpointTimings {
