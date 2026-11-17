@@ -76,7 +76,7 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 - *A14 (information only).* Where does the scan time go: time the SEEK scan on a fresh Diff as is, after `fdatasync`, and 2 s later. This tells whether the cost is tied to unwritten-back data (Y4's guess).
 - *Acceptance:* the probe runs to completion 5 times; Z-facts written. **If A12 fails: stop, revert ADR-004 in ARCHITECTURE.md with the evidence, report.**
 
-**Task 2: `crates/forkvm-bench` skeleton + `ckpt-stall`.** Workspace crate, in-process on `forkvm-vmm`, own data root (`--data`, default `$FORKVM_DATA/bench`, with `images` reachable from it; refuse to start if the root has a live orchestrator's envs). Run metadata JSON (Firecracker version, host kernel, CPU model, git commit, host label, command line).
+**Task 2 ✅ (session 6): `crates/forkvm-bench` skeleton + `ckpt-stall`.** Workspace crate, in-process on `forkvm-vmm`, own data root (`--data`, default `$FORKVM_DATA/bench`, with `images` reachable from it; refuse to start if the root has a live orchestrator's envs). Run metadata JSON (Firecracker version, host kernel, CPU model, git commit, host label, command line).
 - Additions it needs elsewhere: `CheckpointTimings` split of `layer_ingest` into `scan`, `index_write`, `table_build`, plus `extents`; a guest dirty helper (touch M MiB of fresh memory; a script in the image or a `python3 -c` exec, no agent protocol change).
 - *Method (the answer to design item 6):*
   - Cell = parent backend {File, Uffd} × dirty size {idle, 16, 64, 256 MiB} × variant. Variants are added by tasks 3 and 4; in task 2 there is one (the current code).
@@ -87,6 +87,13 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
   - A remedy is judged on **two full runs** made in separate sessions with nothing else running (no orchestrator, no tests, no build). Same direction and interval excluding 1 in both, or it is "no measurable difference".
   - Caches are not dropped (that needs sudo); the host-state columns are there to spot a disturbed repetition, not to delete it. No row is removed after the fact.
 - *Acceptance:* `cargo run -p forkvm-bench --release -- ckpt-stall --quick --host-label wsl2-nested` writes a CSV with 5 measured rows for every cell and the metadata JSON; a full baseline run of the current code is in `results/`; unit test for the percentile and bootstrap code against hand-computed values (in Python, with `plot.py`).
+- *Done (session 6):*
+  - `crates/forkvm-bench` (`main.rs`, `harness.rs`, `ckpt_stall.rs`); data root `$FORKVM_DATA/bench` by default (refuses a root with an `image_base` node or live Firecrackers under its `envs/`; clears its own `envs/ nodes/ layers/` at start; `images` is a symlink to the main images). Metadata JSON also records `git_dirty` and, for a dirty tree, `git_diff_sha256` (sha256 of `git diff HEAD` + untracked files under `crates/` and `scripts/`), so a run on an uncommitted tree can be matched to a commit.
+  - `forkvm-pager`: `Layer::ingest_sparse_with_stats` → `IngestStats {scan, index_write, extents}`. `CheckpointTimings` gained `scan`, `index_write`, `table_build`, `extents`, `checkpoint_total` (call → `node.json` written); `/stats` gained `checkpoint.{scan,index_write,table_build,total}`.
+  - Dirty helper: `python3 -c` that writes one byte per page of a fresh anonymous `mmap` of M MiB, then exits. **Not tmpfs:** the first full run aborted at the 256 MiB cell because the guest's `/dev/shm` is capped at half of its 512 MiB. That aborted run and one `--quick` smoke run made with the tmpfs helper were deleted before commit; no other run exists.
+  - `scripts/plot.py summary|compare` (stdlib only; PNGs come in task 10) and `scripts/tests/test_plot_stats.py` (4 tests, hand-computed type-7 percentiles and bootstrap bounds). Root `ruff.toml` (line length 110, as in the SDK).
+  - `--quick` smoke run: 32 rows (2 backends × {0, 64} MiB × 8 repetitions, 3 of them warm-up), metadata written. Not kept (superseded helper, see above); the full run below covers it.
+  - **Baseline** `results/wsl2-nested/ckpt-stall-20261117T035625Z.csv` (variant `current` = ingest inside the pause; 8 cells × (3 warm-up + 100); 1 271 s; tree = commit of task 2, `git_diff_sha256` re-checked after rebuilding it). Medians: parent stall File 300 / 386 / 404 / 552 ms and Uffd 1 020 / 1 070 / 1 080 / 1 260 ms for 0 / 16 / 64 / 256 MiB dirty; scan 248–308 ms (File parent) and 956–979 ms (Uffd parent) of that; snapshot write 35–230 ms (File) and 48–278 ms (Uffd). One run on one host: a baseline, not a comparison.
 
 **Task 3: implement ADR-004** (only if A12 passed).
 - `Env::checkpoint` in the §3.2 order; `node.json` written last; `chain_broken` flag on `Env` (I8) with `checkpoint`/`fork` refusing; orchestrator maps it to HTTP 409 with a message. A bench-only `Ctx` switch keeps the old order selectable (like `post_fork_on_spawn`) so both can be interleaved in one `ckpt-stall` run.
@@ -132,7 +139,7 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 ## Next exact step
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **M6 task 2** (`forkvm-bench` skeleton + `ckpt-stall`), then tasks 3–5. Task 1 is done: A12 and A13 passed (Z1, Z2), so tasks 3 and 4 are unblocked.
+2. **M6 task 3** (implement ADR-004), then tasks 4–5. Tasks 1–2 are done; A12 and A13 passed (Z1, Z2), so tasks 3 and 4 are unblocked.
 
 ## Verified facts
 
@@ -253,7 +260,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
-- **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4).
+- **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run.
 - **2026-11-17, session 5 (design only):** M6 design. ADR-004…008 and matching ARCHITECTURE edits (checkpoint order, I7, I8, crash consistency, trace ownership, benchmark path and method); M6 plan with acceptance per task; Part B recommendations. Found B1–B5 by code reading. No source file changed; suite still 29 passed / 1 ignored.
 - **2026-11-16/17, session 4:** M5 complete (`forkvm-orch`, `recover_nodes`, `python/forkvm_sdk`, 5 SDK acceptance tests); flattener wired to the policy; no design decision changed.
 - **2026-11-16, session 3 (cont.):** experiments A3/A4/A9 (`examples/probe_m4.rs`); M4 complete except optional compaction (Diff checkpoint, Uffd spawn, flattener, `Session::abort`, `tests/m4_deep.rs`); found the extent-scan cost (Y4) and the Uffd dirty-set over-approximation (Y2).

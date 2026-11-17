@@ -1,0 +1,45 @@
+{
+  "command_line": [
+    "target/release/forkvm-bench",
+    "ckpt-stall",
+    "--host-label",
+    "wsl2-nested"
+  ],
+  "cpu_model": "Intel(R) Core(TM) i7-14650HX",
+  "data_root": "/home/aadil/forkvm-data/bench",
+  "firecracker": "Firecracker v1.18.0",
+  "git_commit": "71bc7f505369dad198df77b2eb661534c7e81b98",
+  "git_diff_sha256": "8516d9fec399c41b6a69341fe0788b6609539f079d426c301cc002701f74f576",
+  "git_dirty": true,
+  "host_kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "host_label": "wsl2-nested",
+  "image": "base",
+  "mem_total_kib": 7977936,
+  "nproc": "24",
+  "params": {
+    "dirty_helper": "import mmap,sys\nn=int(sys.argv[1])\nm=mmap.mmap(-1,n)\nfor i in range(0,n,4096):\n    m[i]=1\nm.close()",
+    "dirty_mib": [
+      0,
+      16,
+      64,
+      256
+    ],
+    "fixed_node": "Full checkpoint of a cold-booted env, made once per run",
+    "guest": {
+      "mem_mib": 512,
+      "vcpus": 2
+    },
+    "parent_backends": [
+      "File",
+      "Uffd"
+    ],
+    "reps": 100,
+    "settle_ms": 200,
+    "subcommand": "ckpt-stall",
+    "variants": [
+      "current"
+    ],
+    "warmup": 3
+  },
+  "started_utc": "20261117T035625Z"
+}

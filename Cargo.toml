@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/forkvm-agent", "crates/forkvm-orch", "crates/forkvm-pager", "crates/forkvm-proto", "crates/forkvm-vmm"]
+members = ["crates/forkvm-agent", "crates/forkvm-bench", "crates/forkvm-orch", "crates/forkvm-pager", "crates/forkvm-proto", "crates/forkvm-vmm"]
 
 [workspace.package]
 edition = "2021"

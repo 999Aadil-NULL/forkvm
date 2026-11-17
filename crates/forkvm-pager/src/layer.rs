@@ -12,6 +12,7 @@ use std::io::{self, Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 pub const PAGE_SIZE: usize = 4096;
 pub const HEADER_SIZE: usize = 4096;
@@ -88,6 +89,17 @@ impl Drop for Mmap {
         // SAFETY: ptr/len came from a successful mmap and are unmapped once.
         unsafe { libc::munmap(self.ptr, self.len) };
     }
+}
+
+/// Where the time of one sparse ingest went (M6 task 2, SPEC §4 breakdown).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct IngestStats {
+    /// Extent-map scan of the memory file.
+    pub scan: Duration,
+    /// Writing and fsyncing the `.fvl` index.
+    pub index_write: Duration,
+    /// Data extents found by the scan.
+    pub extents: u64,
 }
 
 pub struct Layer {
@@ -191,6 +203,17 @@ impl Layer {
         parent: LayerId,
         mem_pages: u64,
     ) -> io::Result<Layer> {
+        Ok(Self::ingest_sparse_with_stats(mem_path, idx_path, id, parent, mem_pages)?.0)
+    }
+
+    /// [`Layer::ingest_sparse`], also reporting where the time went.
+    pub fn ingest_sparse_with_stats(
+        mem_path: &Path,
+        idx_path: &Path,
+        id: LayerId,
+        parent: LayerId,
+        mem_pages: u64,
+    ) -> io::Result<(Layer, IngestStats)> {
         let mem = File::open(mem_path)?;
         let size = mem.metadata()?.len();
         // I3
@@ -207,10 +230,17 @@ impl Layer {
         if sfs.f_bsize as usize != PAGE_SIZE {
             return invalid(format!("I1 violated: filesystem block size {} != {PAGE_SIZE}", sfs.f_bsize));
         }
-        let bitmap = extent_bitmap(&mem, mem_pages)?;
+        let mut stats = IngestStats::default();
+        let t = Instant::now();
+        let (bitmap, extents) = extent_bitmap(&mem, mem_pages)?;
+        stats.scan = t.elapsed();
+        stats.extents = extents;
         let present = bitmap.count_ones();
+        let t = Instant::now();
         write_index(idx_path, id, Some(parent), mem_pages, present, Some(&bitmap))?;
-        Self::assemble(id, Some(parent), mem_pages, present, Some(bitmap), mem, mem_path, idx_path)
+        stats.index_write = t.elapsed();
+        let layer = Self::assemble(id, Some(parent), mem_pages, present, Some(bitmap), mem, mem_path, idx_path)?;
+        Ok((layer, stats))
     }
 
     /// Build a layer from explicit pages. Used by tests, tools and compaction.
@@ -362,11 +392,13 @@ fn write_index(
 }
 
 /// Presence bitmap from the extent map of a sparse file.
-fn extent_bitmap(mem: &File, mem_pages: u64) -> io::Result<Bitmap> {
+/// Returns the bitmap and the number of data extents found.
+fn extent_bitmap(mem: &File, mem_pages: u64) -> io::Result<(Bitmap, u64)> {
     let size = (mem_pages * PAGE_SIZE as u64) as i64;
     let fd = mem.as_raw_fd();
     let mut bitmap = Bitmap::new(mem_pages);
     let mut pos: i64 = 0;
+    let mut extents = 0;
     while pos < size {
         // SAFETY: plain lseek on a valid fd.
         let data = unsafe { libc::lseek(fd, pos, libc::SEEK_DATA) };
@@ -388,7 +420,8 @@ fn extent_bitmap(mem: &File, mem_pages: u64) -> io::Result<Bitmap> {
             return invalid(format!("I2 violated: extent [{data}, {hole}) is not page aligned"));
         }
         bitmap.set_range(data as u64 / PAGE_SIZE as u64, hole as u64 / PAGE_SIZE as u64);
+        extents += 1;
         pos = hole;
     }
-    Ok(bitmap)
+    Ok((bitmap, extents))
 }

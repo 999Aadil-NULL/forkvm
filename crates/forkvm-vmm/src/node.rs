@@ -31,7 +31,14 @@ pub struct CheckpointTimings {
     pub pause: Duration,
     pub snapshot_write: Duration,
     pub disk_reflink: Duration,
+    /// Whole ingest step: scan + index write + owner-table build + store insert.
     pub layer_ingest: Duration,
+    /// Extent-map scan of the new memory file (0 for a Full checkpoint).
+    pub scan: Duration,
+    /// Writing and fsyncing the layer index.
+    pub index_write: Duration,
+    /// Building the new chain's owner table from the parent's.
+    pub table_build: Duration,
     pub resume: Duration,
     /// Pause request sent → resume returned ("parent stall").
     pub parent_stall: Duration,
@@ -40,6 +47,10 @@ pub struct CheckpointTimings {
     pub bytes_written: u64,
     /// Pages present in the new layer.
     pub layer_pages: u64,
+    /// Data extents in the new memory file (0 for a Full checkpoint).
+    pub extents: u64,
+    /// `Env::checkpoint` called → `node.json` written (the node is committed).
+    pub checkpoint_total: Duration,
 }
 
 /// An immutable machine state (D1).
@@ -370,17 +381,21 @@ pub(crate) fn allocated_bytes(path: &Path) -> u64 {
 }
 
 /// Used by `Env::checkpoint`: register the memory file Firecracker just wrote
-/// as a layer (D6) and return it with the owner table of the new chain.
+/// as a layer (D6) and return it with the owner table of the new chain. Fills
+/// the `scan`, `index_write`, `table_build` and `extents` fields of `tm`.
 pub(crate) fn ingest_layer(
     ctx: &Ctx,
     id: LayerId,
     parent: Option<(LayerId, &OwnerTable, u16)>,
     mem_pages: u64,
+    tm: &mut CheckpointTimings,
 ) -> io::Result<(Arc<Layer>, Arc<OwnerTable>)> {
     let (mem, idx) = (ctx.layer_mem_path(&id), ctx.layer_idx_path(&id));
     match parent {
         None => {
+            let t = Instant::now();
             let layer = Layer::ingest_full(&mem, &idx, id)?;
+            tm.index_write = t.elapsed();
             if layer.mem_pages() != mem_pages {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -390,9 +405,14 @@ pub(crate) fn ingest_layer(
             Ok((Arc::new(layer), Arc::new(OwnerTable::base(mem_pages))))
         }
         Some((pid, ptable, depth)) => {
-            let layer = Layer::ingest_sparse(&mem, &idx, id, pid, mem_pages)?;
+            let (layer, st) = Layer::ingest_sparse_with_stats(&mem, &idx, id, pid, mem_pages)?;
+            tm.scan = st.scan;
+            tm.index_write = st.index_write;
+            tm.extents = st.extents;
             // The new layer sits at chain index `depth` (old chain length).
+            let t = Instant::now();
             let table = ptable.child(&layer, depth);
+            tm.table_build = t.elapsed();
             Ok((Arc::new(layer), Arc::new(table)))
         }
     }

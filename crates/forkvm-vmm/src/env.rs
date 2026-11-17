@@ -279,6 +279,7 @@ impl Env {
     ///
     /// Precondition (D4): no `request` in flight on this env.
     pub fn checkpoint(&mut self, ctx: &Ctx) -> io::Result<Node> {
+        let t_call = Instant::now();
         let nid = util::new_id()?;
         let lid = forkvm_pager::layer::new_id()?;
         let node_dir = ctx.data.join("nodes").join(&nid);
@@ -320,7 +321,7 @@ impl Env {
                 }
                 None => None,
             };
-            let (layer, table) = node::ingest_layer(ctx, lid, parent, mem_pages)?;
+            let (layer, table) = node::ingest_layer(ctx, lid, parent, mem_pages, &mut tm)?;
             let layer_pages = layer.present_pages();
             let mut store = ctx.lock_store()?;
             store.insert(layer)?; // this pin belongs to the new node
@@ -374,12 +375,13 @@ impl Env {
         self.depth += 1;
         self.node = Some(nid);
         node.write_json(ctx)?;
+        let mut node = node;
+        node.timings.checkpoint_total = t_call.elapsed();
 
         // The snapshot reset the vsock device (F6); PostFork also refreshes
         // the parent's clock and entropy.
         let t = Instant::now();
         let posted = self.post_fork();
-        let mut node = node;
         node.timings.parent_post_fork = t.elapsed();
         if let Err(e) = posted {
             let _ = node.drop_node(ctx);

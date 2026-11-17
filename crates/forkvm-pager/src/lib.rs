@@ -19,6 +19,6 @@ pub mod store;
 pub mod uffd;
 
 pub use chain::{Chain, OwnerTable};
-pub use layer::{Layer, LayerId, PAGE_SIZE};
+pub use layer::{IngestStats, Layer, LayerId, PAGE_SIZE};
 pub use pager::{Region, Resolver, Session, SessionConfig, Stats};
 pub use store::LayerStore;

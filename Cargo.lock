@@ -85,6 +85,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "forkvm-bench"
+version = "0.1.0"
+dependencies = [
+ "forkvm-vmm",
+ "serde_json",
+]
+
+[[package]]
 name = "forkvm-orch"
 version = "0.1.0"
 dependencies = [

@@ -83,6 +83,10 @@ impl Stats {
         self.time("checkpoint.snapshot_write", t.snapshot_write);
         self.time("checkpoint.disk_reflink", t.disk_reflink);
         self.time("checkpoint.layer_ingest", t.layer_ingest);
+        self.time("checkpoint.scan", t.scan);
+        self.time("checkpoint.index_write", t.index_write);
+        self.time("checkpoint.table_build", t.table_build);
+        self.time("checkpoint.total", t.checkpoint_total);
         self.time("checkpoint.resume", t.resume);
         self.time("checkpoint.parent_stall", t.parent_stall);
         self.time("checkpoint.parent_post_fork", t.parent_post_fork);
