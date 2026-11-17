@@ -1,0 +1,33 @@
+{
+  "command_line": [
+    "target/release/forkvm-bench",
+    "baselines",
+    "--quick",
+    "--host-label",
+    "wsl2-nested-quick"
+  ],
+  "cpu_model": "Intel(R) Core(TM) i7-14650HX",
+  "data_root": "/home/aadil/forkvm-data/bench",
+  "firecracker": "Firecracker v1.18.0",
+  "git_commit": "6f20acbf01f5fd6623aa5ac9f2d4f71b6b581346",
+  "git_diff_sha256": "6513799e3f9024d9bd696990ca82ba54a8432c3f12da47379f7c7116725b1ef8",
+  "git_dirty": true,
+  "host_kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "host_label": "wsl2-nested-quick",
+  "image": "base",
+  "mem_total_kib": 7977940,
+  "nproc": "24",
+  "params": {
+    "deep_depth": 8,
+    "docker_image": "ubuntu:24.04 (scripts/baselines/docker.sh)",
+    "end_point": "agent PostFork reply (Firecracker) / `docker exec true` returns (Docker)",
+    "guest": {
+      "mem_mib": 512,
+      "vcpus": 2
+    },
+    "measured_reps": 5,
+    "subcommand": "baselines",
+    "warmup": 1
+  },
+  "started_utc": "20261117T172938Z"
+}

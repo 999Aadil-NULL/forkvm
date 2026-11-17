@@ -1,0 +1,27 @@
+baseline,rep,warmup,status,latency_ms,detail,mem_available_kib,dirty_kib,load1
+fc-cold-boot,0,1,ok,1666.857,,5656720,132236,0.79
+fc-naive-full-copy,0,1,ok,606.885,,5620900,107828,0.72
+forkvm-file,0,1,ok,143.958,,5623028,632356,0.72
+forkvm-uffd-deep,0,1,ok,94.274,,5624236,632664,0.72
+docker,0,1,not_runnable,,docker daemon unreachable:  failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot,5610000,632948,0.72
+docker-criu,0,1,not_runnable,,criu not installed (sudo apt install criu),5606848,632908,0.72
+fc-cold-boot,1,0,ok,2452.413,,5606896,632908,0.72
+fc-naive-full-copy,1,0,ok,430.347,,5601812,184,0.82
+forkvm-file,1,0,ok,76.624,,5614936,352,0.82
+forkvm-uffd-deep,1,0,ok,53.392,,5617172,176,0.82
+fc-cold-boot,2,0,ok,1609.740,,5607784,180,0.82
+fc-naive-full-copy,2,0,ok,375.631,,5589276,236,0.82
+forkvm-file,2,0,ok,182.610,,5587540,492836,0.82
+forkvm-uffd-deep,2,0,ok,65.015,,5559356,524780,0.82
+fc-cold-boot,3,0,ok,1678.280,,5556504,524788,0.82
+fc-naive-full-copy,3,0,ok,443.390,,5555672,524908,0.92
+forkvm-file,3,0,ok,73.523,,5550284,124568,0.92
+forkvm-uffd-deep,3,0,ok,54.296,,5554188,124428,0.92
+fc-cold-boot,4,0,ok,1666.503,,5550820,124428,0.92
+fc-naive-full-copy,4,0,ok,483.495,,5538872,124524,0.92
+forkvm-file,4,0,ok,126.154,,5739820,649060,0.92
+forkvm-uffd-deep,4,0,ok,64.976,,5734920,649328,0.92
+fc-cold-boot,5,0,ok,1795.125,,5719308,649320,0.92
+fc-naive-full-copy,5,0,ok,513.936,,5653824,649940,1.01
+forkvm-file,5,0,ok,78.819,,5732268,428,1.01
+forkvm-uffd-deep,5,0,ok,47.769,,5731264,408,1.01
