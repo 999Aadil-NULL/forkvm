@@ -111,7 +111,42 @@ const LAT_HEADER: &[&str] = &[
     "dirty_kib",
     "writeback_kib",
     "load1",
+    "via",
 ];
+
+/// The `via=http` series (ARCHITECTURE §10): the same fork through a real
+/// orchestrator (`POST /envs/{id}/fork`, default policy = Diff + Uffd) for
+/// one guest size. Its breakdown columns stay empty (the API does not
+/// return them); `fork_ms` is the request's round trip.
+const HTTP_MEM_MIB: u32 = 512;
+
+fn http_fork_once(o: &crate::http_orch::OrchProc, image: &str, n: usize, dirty_mib: u32) -> io::Result<Duration> {
+    let env = o.request("POST", "/envs", Some(&serde_json::json!({"image": image})))?["env"]
+        .as_str()
+        .ok_or_else(|| io::Error::other("POST /envs: no env id"))?
+        .to_string();
+    if dirty_mib > 0 {
+        let argv = serde_json::json!(["python3", "-c", harness::DIRTY_HELPER, ((dirty_mib as u64) << 20).to_string()]);
+        let r = o.request("POST", &format!("/envs/{env}/exec"), Some(&serde_json::json!({"argv": argv})))?;
+        if r["code"].as_i64() != Some(0) {
+            return Err(io::Error::other(format!("dirty helper over HTTP failed: {r}")));
+        }
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let t = Instant::now();
+    let r =
+        o.request("POST", &format!("/envs/{env}/fork"), Some(&serde_json::json!({"n": n, "keep_parent": false})))?;
+    let took = t.elapsed();
+    for c in r["envs"].as_array().into_iter().flatten() {
+        if let Some(id) = c.as_str() {
+            o.request("DELETE", &format!("/envs/{id}"), None)?;
+        }
+    }
+    if let Some(node) = r["node"].as_str() {
+        o.request("DELETE", &format!("/nodes/{node}"), None)?;
+    }
+    Ok(took)
+}
 
 fn spawn_total(t: &SpawnTimings) -> Duration {
     t.process_start + t.snapshot_load + t.first_reply
@@ -143,19 +178,32 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
     let mems: Vec<u32> = if opts.quick { vec![512] } else { vec![256, 512, 1024, 2048] };
     let fanouts: Vec<usize> = if opts.quick { vec![1, 4] } else { vec![1, 4, 8, 16, 32, 64] };
     let dirties = opts.dirty.clone().unwrap_or_else(|| if opts.quick { vec![0] } else { vec![0, 64] });
-    let schemes = schemes(opts);
+    let mut schemes = schemes(opts);
+    if opts.variants.is_none() {
+        schemes.push("http".into());
+    }
     let mut opts_reps = opts.reps;
     if !opts.reps_given && !opts.quick {
         opts_reps = 30;
     }
     let params = serde_json::json!({"subcommand": "rq1-latency", "schemes": schemes, "mem_mib": mems,
         "fanout": fanouts, "dirty_mib": dirties, "measured_reps": opts_reps, "dirty_helper": harness::DIRTY_HELPER,
-        "metric": "Env::fork call -> all children answered PostFork (SPEC §4 fork latency)"});
+        "metric": "Env::fork call -> all children answered PostFork (SPEC §4 fork latency)",
+        "via_http": format!("scheme http = POST /envs/{{id}}/fork round trip on a forkvm-orch process (own data root, --sync-interval-s 0, default policy), guest {HTTP_MEM_MIB} MiB only")});
     let (mut ctx, mut csv, budget_kib) = start(opts, "rq1-latency", LAT_HEADER, params)?;
     let bases = bases(&ctx, opts, &mems)?;
+    let http = if schemes.iter().any(|s| s == "http") {
+        let images = ctx.data.join("images").canonicalize()?;
+        Some(crate::http_orch::OrchProc::start(&ctx.data, &images, HTTP_MEM_MIB)?)
+    } else {
+        None
+    };
     let mut cells = vec![];
     for s in &schemes {
         for &m in &mems {
+            if s == "http" && m != HTTP_MEM_MIB {
+                continue;
+            }
             for &n in &fanouts {
                 for &d in &dirties {
                     cells.push((s.clone(), m, n, d));
@@ -177,6 +225,23 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
                         row.resize(LAT_HEADER.len(), String::new());
                         csv.row(&row)?;
                     }
+                    continue;
+                }
+                if s == "http" {
+                    let o = http.as_ref().ok_or_else(|| io::Error::other("no orchestrator"))?;
+                    let h = HostState::now();
+                    let took = http_fork_once(o, &opts.image, *n, *d)?;
+                    let mut row = base_row;
+                    row.extend([warm, "ok".into(), ms(took)]);
+                    row.resize(LAT_HEADER.len() - 5, String::new());
+                    row.extend([
+                        h.mem_available_kib.to_string(),
+                        h.dirty_kib.to_string(),
+                        h.writeback_kib.to_string(),
+                        format!("{:.2}", h.load1),
+                        "http".into(),
+                    ]);
+                    csv.row(&row)?;
                     continue;
                 }
                 apply_scheme(&mut ctx, s)?;
@@ -209,6 +274,7 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
                     h.dirty_kib.to_string(),
                     h.writeback_kib.to_string(),
                     format!("{:.2}", h.load1),
+                    "inproc".into(),
                 ]);
                 csv.row(&row)?;
             }
@@ -217,6 +283,9 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
         Ok::<_, io::Error>(())
     })();
     ctx.snapshot_mode = SnapshotMode::Auto;
+    if let Some(o) = http {
+        o.stop()?;
+    }
     drop_bases(&ctx, bases)?;
     r
 }

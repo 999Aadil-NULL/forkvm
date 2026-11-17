@@ -1,6 +1,7 @@
 """Summaries (and, from M6 task 10, figures) for forkvm-bench CSVs.
 
 Usage:
+    python3 scripts/plot.py results/                 # one PNG next to every CSV (needs matplotlib)
     python3 scripts/plot.py summary results/<host>/ckpt-stall.csv
     python3 scripts/plot.py compare results/<host>/ckpt-stall.csv \
         --metric parent_stall_ms --a ingest-in-pause --b resume-first
@@ -16,12 +17,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import math
 import random
 import sys
 from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 BOOTSTRAP_RESAMPLES = 10_000
 BOOTSTRAP_SEED = 20261117
@@ -129,7 +132,153 @@ def cmd_compare(path: Path, metric: str, va: str, vb: str) -> None:
         )
 
 
+# ---- figures ---------------------------------------------------------------------
+
+
+def _host_label(csv_path: Path) -> str:
+    meta = csv_path.with_suffix(".meta.json")
+    try:
+        return str(json.loads(meta.read_text())["host_label"])
+    except (OSError, ValueError, KeyError):
+        return csv_path.parent.name
+
+
+def _ok_rows(path: Path) -> list[dict[str, str]]:
+    return [r for r in read_rows(path) if r.get("status", "ok") == "ok"]
+
+
+def _median_by(
+    rows: list[dict[str, str]], keys: tuple[str, ...], metric: str
+) -> dict[tuple[str, ...], float]:
+    groups: dict[tuple[str, ...], list[float]] = defaultdict(list)
+    for r in rows:
+        if r.get(metric, "") != "":
+            groups[tuple(r[k] for k in keys)].append(float(r[metric]))
+    return {k: median(v) for k, v in groups.items()}
+
+
+def _fig_ckpt_stall(ax: Any, rows: list[dict[str, str]]) -> None:
+    med = _median_by(rows, ("variant", "parent_backend", "dirty_mib"), "parent_stall_ms")
+    series: dict[tuple[str, str], list[tuple[int, float]]] = defaultdict(list)
+    for (v, b, d), m in med.items():
+        series[(v, b)].append((int(d), m))
+    for (v, b), pts in sorted(series.items()):
+        pts.sort()
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], marker="o", label=f"{v} / {b} parent")
+    ax.set_xlabel("dirty memory before checkpoint (MiB)")
+    ax.set_ylabel("parent stall, median (ms)")
+
+
+def _fig_rq1_latency(ax: Any, rows: list[dict[str, str]]) -> None:
+    med = _median_by(rows, ("scheme", "mem_mib", "dirty_mib", "fanout"), "fork_ms")
+    series: dict[tuple[str, str, str], list[tuple[int, float]]] = defaultdict(list)
+    for (s, m, d, n), v in med.items():
+        series[(s, m, d)].append((int(n), v))
+    for (s, m, d), pts in sorted(series.items()):
+        pts.sort()
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], marker="o", label=f"{s}, {m} MiB, dirty {d}")
+    ax.set_xscale("log", base=2)
+    ax.set_xlabel("fan-out n")
+    ax.set_ylabel("fork latency to all children ready, median (ms)")
+
+
+def _fig_rq1_memory(ax: Any, rows: list[dict[str, str]]) -> None:
+    med = _median_by(rows, ("scheme", "workload"), "pss_kib")
+    labels = [f"{s}\n{w}" for s, w in sorted(med)]
+    ax.bar(labels, [med[k] / 1024 for k in sorted(med)])
+    ax.set_ylabel("PSS per clone, median (MiB)")
+
+
+def _fig_rq1_density(ax: Any, rows: list[dict[str, str]]) -> None:
+    med = _median_by(rows, ("scheme", "budget_mib"), "clones")
+    labels = [f"{s}\nbudget {b} MiB" for s, b in sorted(med)]
+    ax.bar(labels, [med[k] for k in sorted(med)])
+    ax.set_ylabel("clones that fit, median")
+
+
+def _fig_rq2_depth(ax: Any, rows: list[dict[str, str]]) -> None:
+    med = _median_by(rows, ("scheme", "depth"), "fork_ms")
+    series: dict[str, list[tuple[int, float]]] = defaultdict(list)
+    for (s, d), v in med.items():
+        series[s].append((int(d), v))
+    for s, pts in sorted(series.items()):
+        pts.sort()
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], marker=".", label=s)
+    ax.set_xlabel("chain depth d")
+    ax.set_ylabel("fork latency (checkpoint + spawn), median (ms)")
+
+
+def _fig_baselines(ax: Any, rows: list[dict[str, str]]) -> None:
+    all_rows = read_rows_all(rows)
+    med = _median_by(all_rows["ok"], ("baseline",), "latency_ms")
+    names = sorted({r["baseline"] for r in all_rows["any"]})
+    vals = [med.get((b,), 0.0) for b in names]
+    bars = ax.bar(names, vals)
+    for b, bar in zip(names, bars, strict=True):
+        if (b,) not in med:
+            ax.annotate(
+                "not runnable", (bar.get_x() + bar.get_width() / 2, 1), ha="center", va="bottom", rotation=90
+            )
+    ax.set_yscale("log")
+    ax.set_ylabel("time to first command, median (ms)")
+    ax.tick_params(axis="x", rotation=20)
+
+
+def read_rows_all(rows: list[dict[str, str]]) -> dict[str, list[dict[str, str]]]:
+    return {"any": rows, "ok": [r for r in rows if r.get("status") == "ok"]}
+
+
+FIGURES: dict[str, tuple[Any, str]] = {
+    "ckpt-stall": (_fig_ckpt_stall, "Diff checkpoint parent stall"),
+    "rq1-latency": (_fig_rq1_latency, "RQ1 fork latency"),
+    "rq1-memory": (_fig_rq1_memory, "RQ1 per-clone memory"),
+    "rq1-density": (_fig_rq1_density, "RQ1 clone density"),
+    "rq2-depth": (_fig_rq2_depth, "RQ2 fork latency vs depth"),
+    "baselines": (_fig_baselines, "RQ1 baselines"),
+}
+
+
+def render(path: Path) -> Path | None:
+    """One PNG next to `path`; None for an unknown CSV kind or no data."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    kind = next((k for k in FIGURES if path.name.startswith(k + "-")), None)
+    if kind is None:
+        return None
+    fn, title = FIGURES[kind]
+    rows = read_rows(path) if kind == "baselines" else _ok_rows(path)
+    if not rows:
+        return None
+    fig, ax = plt.subplots(figsize=(8, 5))
+    fn(ax, rows)
+    ax.set_title(f"{title} [{_host_label(path)}]")
+    ax.grid(True, alpha=0.3)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(fontsize=7)
+    fig.tight_layout()
+    out = path.with_suffix(".png")
+    fig.savefig(out, dpi=120)
+    plt.close(fig)
+    return out
+
+
+def cmd_render(root: Path) -> int:
+    csvs = sorted(root.rglob("*.csv")) if root.is_dir() else [root]
+    made = 0
+    for c in csvs:
+        out = render(c)
+        print(f"{c} -> {out if out else 'skipped (unknown kind or no rows)'}")
+        made += out is not None
+    print(f"{made} PNG(s) from {len(csvs)} CSV(s)")
+    return 0 if made == len(csvs) else 1
+
+
 def main(argv: list[str]) -> int:
+    if argv and argv[0] not in ("summary", "compare", "-h", "--help"):
+        return cmd_render(Path(argv[0]))
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("summary")

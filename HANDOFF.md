@@ -156,8 +156,11 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
   - **A11 resolved: Docker + CRIU is "not runnable" here** — CRIU is not installed (`sudo apt install criu` would be needed) and, for the plain Docker baseline too, the Docker engine is unreachable: the only `docker` on PATH is Docker Desktop's Windows CLI and its engine (`npipe:////./pipe/dockerDesktopLinuxEngine`) is not running. To get these rows: start Docker Desktop with WSL integration (and enable experimental features for checkpoint), `sudo apt install criu`, then rerun `forkvm-bench baselines`. The CSV keeps the exact reasons.
   - *Acceptance:* `baselines --quick` 21 s; **full run done** (83 s, under the 20-min rule): `results/wsl2-nested/baselines-20261117T173153Z.csv` (3 warm-up + 30). fc-cold-boot p50 1662 ms / p99 3248 ms; fc-naive-full-copy p50 349 ms / p99 625 ms; forkvm-file p50 70 ms / p99 93 ms; forkvm-uffd-deep p50 59 ms / p99 82 ms. (A first full run, `…T173011Z`, was deleted before commit: its not-runnable rows were flagged as warm-up, a labelling bug fixed before the rerun.)
 
-**Task 10: `scripts/plot.py`, `all --quick`, `via=http` series.**
+**Task 10 ✅ (session 9): `scripts/plot.py`, `all --quick`, `via=http` series.**
 - *Acceptance for tasks 7–10 (MILESTONES M6):* `cargo run -p forkvm-bench --release -- all --quick` finishes in < 20 min and writes a non-empty CSV for every subcommand; `python scripts/plot.py results/` produces one PNG per CSV; the metadata JSON is written; `ruff` clean; full suite, clippy and fmt clean.
+
+- *Done (session 9):* `forkvm-bench all` runs ckpt-stall, rq1-latency, rq1-memory, rq1-density, rq2-depth, baselines in order (stops at the first failure). `via=http`: `rq1-latency` adds scheme `http` (guest 512 MiB only): the same fork as `POST /envs/{id}/fork` on a real `forkvm-orch` process started by the bench (`src/http_orch.rs`: own data root `<bench root>/http-orch`, `--sync-interval-s 0`, default policy, SIGTERM at the end); CSV column `via` = `inproc` | `http`. `scripts/plot.py <dir>` renders one PNG next to every CSV (per-kind figure, host label in the title; matplotlib imported only for rendering); `scripts/requirements.txt` pins matplotlib 3.9.2 + pytest; `.gitignore` excludes `results/**/*.png` (no images in git) — PNGs are regenerated, not committed.
+  - *Acceptance (MILESTONES M6), 3 consecutive runs:* `cargo run -p forkvm-bench --release -- all --quick` finished in 337 / 329 / 328 s (< 20 min), each with a non-empty CSV + metadata JSON for all 6 subcommands; `python scripts/plot.py <out>` made 6 PNGs from 6 CSVs each time. Full suite: workspace 47 passed / 1 ignored; pager (REQUIRE_UFFD) 14 / 1; vmm KVM 22; SDK 5; clippy, fmt, ruff clean.
 
 **Explicitly out of scope for M6:** compaction; any trim or dedup of diff layers; fixing the cause of Y2; any change to §8 (no backend option, no VM size, no file routes, no prewarm route, no queueing); a trace or prefetch policy in the orchestrator; `exec` on a parent during ingest; pager session sharding; durability across host crashes beyond the quarantine guard; bare-metal runs; anything in M7+. Numbers reach README/paper only from `results/` produced by these harness runs.
 
@@ -176,26 +179,27 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 ## Next exact step
 
-Session 8 stopped after task 6 because its context was running low (tasks 5b and 6 done; nothing running).
+Session 9 finished M6 tasks 7–10 (code, quick runs, `baselines` full run). **The only M6 work left needs the overnight runs' results.**
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo). Stop any orchestrator with Ctrl+C first (scripts/README.md).
-2. **M6 task 7**: `forkvm-bench rq1-latency`, `rq1-memory`, `rq1-density` (SPEC §2, §4; ARCHITECTURE §10 method). Starting points: `crates/forkvm-bench/src/harness.rs` (Opts, `bench_ctx`, metadata, `HostState`, `Csv`) and `ckpt_stall.rs` (round-robin cells, warm-up flag). Fork latency = `Env::fork` call → all n children answered (SpawnTimings/CheckpointTimings give the breakdown); per-clone PSS from `/proc/<pid>/smaps_rollup` (+ pager RSS / clones for Uffd); density = spawn until a fixed RAM budget, record the count. One `VmConfig` per guest size (256/512/1024/2048 MiB), each with its own cold boot. Cap anything that cannot fit in 7 GiB and write the cap into CSV + metadata. Benchmarks pass `--sync-interval-s 0` if they ever start an orchestrator (`via=http`, task 10).
-3. Then tasks 8–10. Long runs (> 20 min) are **not** run by the agent: write the exact command under "Overnight runs" below and stop.
+2. Run the "Overnight runs" below (Aadil), then `python3 scripts/plot.py results/wsl2-nested` (venv: `.venv/bin/pip install -r scripts/requirements.txt`) and review the CSVs/PNGs; record the headline numbers (with file names) here and mark M6 ✅ in MILESTONES.md.
+3. Then M7 (tasks + baseline agent). Open design questions for M7 are in "Decisions for Aadil".
 
 ## Overnight runs
 
-Run in a terminal, **one at a time, nothing else running** (no orchestrator, tests or builds), in this order. Each writes `results/wsl2-nested/<name>-<UTC>.csv` + `.meta.json`. Durations are estimates from the quick runs.
+Run in a terminal, **nothing else running** (no orchestrator, tests or builds). Each command writes `results/wsl2-nested/<name>-<UTC>.csv` + `.meta.json`. Durations are estimates from the quick runs. Run 1, wait for it to finish, then run 2.
 
 ```bash
-cd ~/forkvm && cargo build --release -p forkvm-bench
-# RQ1, sequential (≈ 2–3 h total: latency 1.5–2.5 h, memory ≈ 15 min, density ≈ 15 min)
+cd ~/forkvm && cargo build --release -p forkvm-bench -p forkvm-orch   # rq1-latency starts forkvm-orch for the via=http series
+
+# 1. RQ1, sequential (≈ 2–3 h: latency 1.5–2.5 h incl. via=http, memory ≈ 15 min, density ≈ 15 min)
 nohup sg kvm -c "set -e; for c in rq1-latency rq1-memory rq1-density; do target/release/forkvm-bench \$c --host-label wsl2-nested; done" > ~/forkvm-rq1.log 2>&1 &
-```
-Then RQ2 (≈ 1.5–2.5 h; depth 32, 30 + 3 chains per scheme):
-```bash
+
+# 2. RQ2 (≈ 1.5–2.5 h; depth 32, 3 warm-up + 30 chains per scheme)
 nohup sg kvm -c "target/release/forkvm-bench rq2-depth --host-label wsl2-nested" > ~/forkvm-rq2.log 2>&1 &
 ```
-Check `tail ~/forkvm-rq1.log` in the morning: it must end with `rq1-density: full-file rep 5: …`; a failure stops the chain (`set -e`). `~/forkvm-rq2.log` must end with `rq2-depth: chain 33/33 done`.
+
+Done checks: `~/forkvm-rq1.log` ends with `rq1-density: full-file rep 5: …` (a failure stops the chain, `set -e`); `~/forkvm-rq2.log` ends with `rq2-depth: chain 33/33 done`. Already done in session 9 (no rerun needed): `baselines` (83 s), and the ckpt-stall runs of tasks 2–4.
 
 ## Verified facts
 
@@ -321,6 +325,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 ## Session log
 
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
+- **2026-11-17, session 9:** M6 tasks 7–10: rq1-latency/memory/density, rq2-depth (+ pager fault histogram), baselines (A11: Docker/CRIU not runnable here; full baselines run done), all, via=http, plot.py PNGs. Full RQ1/RQ2 runs left for overnight.
 - **2026-11-17, session 8:** task 5b (ADR-010: synced top layers, background sync, discard-quarantined, data-dir lock, try_exists, index-first unlink); task 6 (snapshot mode, spawn options, fault traces). Stopped before task 7 (context).
 - **2026-11-17, session 7:** task 3 review items folded in (A12 Full case Z6, stronger `m6_checkpoint` test); task 4 finished (FIEMAP default, ADR-009); task 5 (ADR-007 recovery, quarantine, `synced.json`, crash-point tests).
 - **2026-11-17, session 5 (design only):** M6 design. ADR-004…008 and matching ARCHITECTURE edits (checkpoint order, I7, I8, crash consistency, trace ownership, benchmark path and method); M6 plan with acceptance per task; Part B recommendations. Found B1–B5 by code reading. No source file changed; suite still 29 passed / 1 ignored.

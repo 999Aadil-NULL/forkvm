@@ -13,6 +13,7 @@
 mod baselines;
 mod ckpt_stall;
 mod harness;
+mod http_orch;
 mod rq1;
 mod rq2;
 
@@ -27,6 +28,7 @@ subcommands:
   rq1-density  clones that fit a fixed RAM budget (SPEC RQ1)
   rq2-depth    fork cost and fault service vs chain depth, five schemes (SPEC RQ2)
   baselines    cold boot, naive full-copy clone, ForkVM spawns, Docker, Docker+CRIU (SPEC RQ1)
+  all          every subcommand above, in that order (with --quick: the M6 acceptance run)
 
 common options:
   --host-label L     label for results/<L>/ (required)
@@ -60,6 +62,7 @@ fn main() -> ExitCode {
         "rq1-density" => rq1::density(&opts),
         "rq2-depth" => rq2::run(&opts),
         "baselines" => baselines::run(&opts),
+        "all" => all(&opts),
         "-h" | "--help" | "help" => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;
@@ -76,4 +79,28 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// One subcommand's entry point.
+type Step = fn(&harness::Opts) -> std::io::Result<()>;
+
+/// Every subcommand in order; stops at the first failure.
+fn all(opts: &harness::Opts) -> std::io::Result<()> {
+    let steps: [(&str, Step); 6] = [
+        ("ckpt-stall", ckpt_stall::run),
+        ("rq1-latency", rq1::latency),
+        ("rq1-memory", rq1::memory),
+        ("rq1-density", rq1::density),
+        ("rq2-depth", rq2::run),
+        ("baselines", baselines::run),
+    ];
+    let t0 = std::time::Instant::now();
+    for (name, f) in steps {
+        let t = std::time::Instant::now();
+        eprintln!("all: {name} ...");
+        f(opts).map_err(|e| std::io::Error::new(e.kind(), format!("{name}: {e}")))?;
+        eprintln!("all: {name} done in {:.0} s", t.elapsed().as_secs_f64());
+    }
+    eprintln!("all: done in {:.0} s", t0.elapsed().as_secs_f64());
+    Ok(())
 }

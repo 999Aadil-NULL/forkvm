@@ -6,6 +6,7 @@ license.workspace = true
 description = "ForkVM benchmark harness (ARCHITECTURE §10, ADR-008): in process on forkvm-vmm, CSV to results/<host-label>/"
 
 [dependencies]
+libc = "0.2.191"
 forkvm-pager = { path = "../forkvm-pager" }
 forkvm-vmm = { path = "../forkvm-vmm" }
 serde_json = "1.0.154"

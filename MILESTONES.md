@@ -131,7 +131,7 @@ FORKVM_KVM_TESTS=1 pytest python/forkvm_sdk/tests -q
 
 **Acceptance:** SDK test creates an env, execs, forks 4, forks one child 4 again, checks isolation, destroys everything, and `/stats` reports 0 live envs and 1 layer. Concurrent `exec` + `fork` on the same env: the fork returns HTTP 409 while the exec runs. Orchestrator restart preserves nodes.
 
-## M6 — Benchmarks `[LABOR]`
+## M6 — Benchmarks `[LABOR]` — code ✅ (acceptance `all --quick` passed 3×); full RQ1/RQ2 runs pending (HANDOFF "Overnight runs")
 
 **Ordered task list, gates and per-task acceptance: `HANDOFF.md` → "M6 plan" (session 5 design, ADR-004…008).** The text below is the original scope and final acceptance.
 
