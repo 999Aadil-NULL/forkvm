@@ -133,6 +133,8 @@ FORKVM_KVM_TESTS=1 pytest python/forkvm_sdk/tests -q
 
 ## M6 — Benchmarks `[LABOR]`
 
+**Ordered task list, gates and per-task acceptance: `HANDOFF.md` → "M6 plan" (session 5 design, ADR-004…008).** The text below is the original scope and final acceptance.
+
 **Files:** `crates/forkvm-bench/`, `scripts/plot.py`, `scripts/baselines/{docker.sh, criu.sh}`.
 
 **Tasks:** subcommands `rq1-latency`, `rq1-memory`, `rq1-density`, `rq2-depth`, `baselines`, each implementing the sweeps in SPEC §2 and metric definitions in SPEC §4, with `--reps` (default 30) and `--host-label`. `rq2-depth` runs all five schemes from SPEC §2 (S-full, S-rebase, S-walk, S-table, S-table+pf) by pinning backend policy. Dirty-set size is controlled by a guest helper that touches M MiB of fresh memory before each fork.

@@ -1,6 +1,6 @@
 # ForkVM — Architecture
 
-Design decisions are numbered **D1…** and are binding. To change one, add an entry under **ADR log** at the bottom saying what changed and why; never silently diverge.
+Design decisions are numbered **D1…** and invariants **I1…** (I1–I6 from Phase 1, I7–I8 added by ADR-007 and ADR-004); all are binding. To change one, add an entry under **ADR log** at the bottom saying what changed and why; never silently diverge.
 
 Pinned versions: see §12.
 
@@ -76,13 +76,28 @@ A cold-booted env has no node yet. **D3 — the first fork of a cold-booted env 
 ### 3.2 checkpoint(env) → node
 Precondition: no `Exec` in flight on this env (**D4**: creating a snapshot resets the vsock device and kills open connections, for the parent too; the orchestrator serialises exec and fork per env and rejects a fork while an exec is running).
 
+Order as amended by **ADR-004** (ingest moved out of the pause window):
+
 1. `PATCH /vm {"state":"Paused"}`.
 2. `PUT /snapshot/create {snapshot_type: "Diff" (or "Full" for D3), snapshot_path: "../../nodes/<nid>/vmstate", mem_file_path: "../../layers/<lid>.mem", sync_snapshot_files: false}`.
    Firecracker drains and fsyncs the block device file during this call, so the disk image is consistent with the memory image.
 3. Reflink `envs/<id>/rootfs.ext4` → `nodes/<nid>/rootfs.ext4` (while still paused).
-4. Ingest the memory file as a layer whose parent is the env's current top layer (§4.2). Zero data copy.
-5. `PATCH /vm {"state":"Resumed"}`. The env's chain top becomes the new layer (its dirty log was reset by the snapshot, so its later diffs are relative to this node).
-6. Send the agent `PostFork` (clock + entropy), since its connections were reset.
+4. `PATCH /vm {"state":"Resumed"}`. The **parent stall** (SPEC §4) is steps 1–4.
+5. Send the agent `PostFork` (clock + entropy), since its connections were reset.
+6. Ingest the memory file as a layer whose parent is the env's current top layer (§4.2). Zero data copy. The env's chain top becomes the new layer.
+7. Write `nodes/<nid>/node.json`. This is the node's commit record (**I7**, §3.5); the node exists from this point and only now may be spawned from.
+
+The env stays locked (D4) from step 1 to step 7: no exec, checkpoint or fork is admitted on it until the node is committed. Only the guest itself runs during steps 5–7. **Checkpoint latency** (request received → step 7 done) is therefore not shortened by this order; only the parent stall is.
+
+Why the node is the same as if ingest had run while paused. The node is `{vmstate, <lid>.mem, nodes/<nid>/rootfs.ext4}`, and all three are complete before step 4:
+
+- *Memory.* `snapshot/create` has returned, so Firecracker has finished writing `<lid>.mem` and `vmstate` (precondition **A12**: it keeps no descriptor on them and never writes them again). Guest memory is Firecracker's anonymous memory, or a `MAP_PRIVATE` mapping of a *different* file (the flat base); nothing the resumed guest does can reach `<lid>.mem`. Ingest is a pure function of that file, so it yields the same bitmap before or after the resume.
+- *Disk.* The reflink is taken in step 3, still paused. After the resume the parent's writes go to `envs/<id>/rootfs.ext4` and are copied-on-write away from the node's image.
+- *What the parent writes during ingest* (guest processes that were already running): memory pages, recorded in the dirty log that the snapshot reset while the VM was paused, and disk blocks in its own image. Both belong to the env's private dirty set *relative to the new node*, exactly as if they had happened after a longer pause.
+- *Later checkpoints of the parent.* The next one starts only after step 7 (env lock). Its Diff holds every page written since the snapshot instant; every other page is unchanged since that instant and resolves in the new layer or below (I4). So the next layer, with the new layer as parent, is exact.
+- *Children.* A spawn needs the layer in the store and `node.json`, so it starts after step 7 and reads only immutable files. The parent's pager session is unaffected (I6).
+
+**I8 — an env whose checkpoint failed after `snapshot/create` was sent has a broken chain.** Its dirty log may have been reset without a layer recording those pages, so a later Diff on top of its old chain top would silently miss them. Such an env is marked `chain_broken`: `exec` keeps working, `checkpoint` and `fork` fail with an error that says so. (A failed ingest may first be retried on the intact memory file; the env is marked only if the node cannot be committed.) This hazard predates ADR-004; the earlier order had it too, unhandled.
 
 ### 3.3 spawn(node) → env
 1. `mkdir envs/<id>`; reflink `nodes/<nid>/rootfs.ext4` → `envs/<id>/rootfs.ext4`.
@@ -93,14 +108,32 @@ Precondition: no `Exec` in flight on this env (**D4**: creating a snapshot reset
 4. Connect to the agent (retry loop), send `PostFork`, wait for the reply.
 
 ### 3.4 destroy(env) / drop(node)
-Kill the Firecracker process, stop its pager session, remove the env dir, unpin its chain top in the layer store. Dropping a node unpins its layer; the layer store reclaims layers that are unpinned and childless, cascading towards the base (§4.4).
+Kill the Firecracker process, stop its pager session, remove the env dir, unpin its chain top in the layer store. Dropping a node first removes its `node.json` (un-commit, I7), then unpins its layer, then removes the node dir; the layer store reclaims layers that are unpinned and childless, cascading towards the base (§4.4).
+
+### 3.5 Crash consistency (ADR-007)
+
+Envs never survive a restart; nodes do. The rules that make startup recovery safe:
+
+**I7 — `node.json` is the commit record of a node.** It is written (temp file + rename) after every other file of the node is complete: `vmstate`, `rootfs.ext4`, the layer's `.mem`, and the layer index `.fvl` (itself temp file + fsync + rename). A node dir without `node.json` is an uncommitted checkpoint. `drop(node)` removes `node.json` first. Flattening rewrites `node.json` to point at the new flat layer before it unpins the old chain.
+
+Recovery at orchestrator start, in this order:
+
+1. Kill stray Firecracker processes; remove `envs/*`.
+2. Open every layer index; load every node dir that has a `node.json`.
+3. **Uncommitted leftovers are deleted:** node dirs without `node.json`, `layers/*.tmp`, and `.mem` files without an index.
+4. **Unreferenced layers are reclaimed only if step 2 loaded every committed node.** If any `node.json` is unreadable, or names a missing file or layer, that node is *quarantined* (not served, nothing of it deleted, reported on stderr and in `/stats`) and step 4 is skipped for this start: the layers a quarantined node needs cannot be told from garbage.
+
+Why reclaiming is safe when a checkpoint was interrupted: before step 7 of §3.2 no `node.json` names the new layer, the env that would have used it is dead, so nothing can reference it. After step 7 the node is complete. There is no state in between.
+
+Scope. This holds for a crash of the orchestrator or of Firecracker (the host page cache survives, so unsynced files are intact). It does **not** make nodes durable across a host crash or a killed WSL VM: only the layer index is fsynced, so a `node.json` can outlive part of its `.mem` data. Guard: `node.json` records the host `boot_id`; the orchestrator calls `syncfs` on the data dir after creating an image base node and at clean shutdown, then records the node ids covered in `synced.json` (fsynced). At recovery, a node from an earlier boot that is not listed in `synced.json` is quarantined rather than served.
 
 ## 4. Memory fork (the hard part)
 
 ### 4.1 Facts this design rests on (verified against Firecracker v1.18.0 docs/source; re-verify by experiment in M2/M4)
 
 - A snapshot memory file is laid out by guest-physical offset. A `Diff` memory file is the same layout, **sparse**: only dirty pages are written, the rest are holes.
-- With `track_dirty_pages: true` the diff contains exactly the pages written since boot / restore / the previous snapshot (KVM dirty log + Firecracker's own bitmap). Without it, `mincore` is used and read-touched pages are included too. The flag is not saved in the snapshot and must be passed on every load.
+- With `track_dirty_pages: true` the diff contains the pages written since boot / restore / the previous snapshot (KVM dirty log + Firecracker's own bitmap). Without it, `mincore` is used and read-touched pages are included too. The flag is not saved in the snapshot and must be passed on every load.
+- The diff is a **superset** of the written pages, not always the exact set (HANDOFF Y2, ADR-005): for a Uffd-restored env it also holds part of the read-touched set. The design needs only the superset property: an extra page carries the content the chain would have resolved anyway, so I4 is unaffected; the cost is fork size.
 - A diff of a restored VM is not resumable by itself; Firecracker expects users to merge it into the base. ForkVM does not merge; the pager serves pages through the chain instead.
 - With the `Uffd` backend Firecracker maps guest memory anonymously, registers it with userfaultfd, connects to the UDS at `backend_path`, and sends one message: a JSON array of `{base_host_virt_addr, size, offset, page_size, page_size_kib}` plus the uffd file descriptor via `SCM_RIGHTS`. Nothing else is ever sent on that socket.
 - If the handler dies, the VM hangs on the next fault. The handler can find Firecracker's pid with `SO_PEERCRED`.
@@ -181,6 +214,8 @@ Per fault at `addr`:
 5. `EEXIST` is success (another path populated the page). Partial copies advance by the reported length.
 
 The session keeps a `populated` bitmap (pages it installed) and, optionally, a **fault trace** (ordered list of first-touched pfns). **Prefetch** (S-table+pf): a spawn may pass the parent node's recorded trace; a helper thread installs those pages ahead of demand using the same copy path.
+
+Where traces come from (ADR-006). A trace belongs to a **node**: it is the first-touch order of one env spawned from that node (the *donor*), recorded by the donor's session, and it is valid only for spawns from the same node. `forkvm-vmm` owns the mechanism: a spawn can ask for recording, the caller harvests the trace from the donor at a point it chooses (for the benchmark: when the time-to-first-exec workload has finished), and stores it on the node, in memory and as `nodes/<nid>/fault.trace` (little-endian `u64` pfns, optional, not part of I7). Later Uffd spawns from that node prefetch from it. A flattened node drops its trace (File backend needs none). The orchestrator has no trace policy and the HTTP API does not expose one; who donates and when is the caller's choice (`forkvm-bench` in M6).
 
 **I6 — a session keeps serving the chain its env was spawned from, for the env's whole life, even after that env is checkpointed.** A checkpoint moves the env's logical chain top to the new layer, but the new layer contains only pages the env wrote, and a written page is already populated and never faults again. So every page that can still fault resolves identically in the old chain. The spawning node's layers must therefore stay pinned while the env lives (the env holds a pin on its spawn node's top layer, released at destroy).
 
@@ -278,6 +313,12 @@ The independent-rollout baseline uses the same prompts, tools, value function an
 
 `forkvm-bench` subcommands write CSV to `results/<host>/<name>.csv`; `scripts/plot.py` renders figures. Sweeps and metrics are in SPEC §2–§4. The harness takes `--host-label` and has no WSL-specific code so it runs unchanged on bare metal. Each run records Firecracker version, host kernel, CPU model, and git commit.
 
+How the harness drives the system (ADR-008):
+
+- **In process, through `forkvm-vmm`, not through HTTP.** The harness builds its own `Ctx` on its own data root (same reflink filesystem as the images; never the root of a running orchestrator) and calls `Env::create/checkpoint/fork` and `Node::spawn` directly. That is where the SPEC §4 phase timings already live, and it is the only place where the five RQ2 schemes can be pinned: memory backend per spawn (File/Uffd), resolver per session (Walk/Table), prefetch trace per node, and snapshot type per checkpoint (a harness-only "always Full" mode for S-full; S-rebase runs `snapshot-editor` on the Diff). RQ1's guest-memory sweep uses one `VmConfig` per size, each with its own cold boot.
+- **The HTTP API (§8) gains no benchmark knobs.** No backend option, no per-env VM size. One series per latency benchmark is repeated through a real orchestrator with its default policy, labelled `via=http`, to show what the API adds on top of the in-process path.
+- **Method for every latency result.** Raw rows, one per repetition, are the output; summaries are computed from them by `scripts/plot.py`. Per cell: 3 discarded warm-up repetitions, then ≥ 30 measured (≥ 100 when p99 is reported or two variants are compared). Cells are interleaved round-robin, not run one after another, so host drift hits all cells alike. Each repetition starts from the same state (fresh env spawned from a fixed node). Each row also records `MemAvailable`, `Dirty`, `Writeback` and the 1-minute load average. Two variants are called different only if the 95 % bootstrap interval of the ratio of their medians excludes 1 in two separate full runs.
+
 ## 11. WSL2 notes
 
 - Repo and `$FORKVM_DATA` live on the WSL filesystem, never under `/mnt/c`.
@@ -301,3 +342,19 @@ The independent-rollout baseline uses the same prompts, tools, value function an
 - **ADR-001 (Phase 1).** Firecracker's memory files are used as layer data in place (D6) instead of a packed format, to keep page copies off the fork path.
 - **ADR-002 (Phase 1).** Default network profile has no NIC (D8); per-clone namespaces are deferred to a stretch profile. This removes the highest-risk part of clone identity from the critical path.
 - **ADR-003 (Phase 1).** Tree nodes are snapshots, not paused VMs (D1), so frontier size is bounded by disk rather than RAM.
+- **ADR-004 (2026-11-17, M6 design). Checkpoint resumes the parent before ingesting the layer; a failed checkpoint breaks the env's chain (I8).**
+  *What:* §3.2 order changes from pause → snapshot → reflink → ingest → resume → PostFork to pause → snapshot → reflink → resume → PostFork → ingest → `node.json`. The env stays locked until the node is committed. New invariant I8.
+  *Why:* in the old order the extent-map scan sat inside the pause window and dominated the parent stall. The node's three files are complete before the resume and ingest only reads one of them, so the pause does not protect anything (argument in §3.2).
+  *Evidence:* HANDOFF Y4 (single printouts, not benchmarks): scan 140–980 ms against a snapshot write of 20–110 ms for ≈ 8k-page diffs. The dirty-log reset at snapshot time is already relied on by the old step 5 and exercised by M4's depth-8 test.
+  *Open precondition:* A12 (Firecracker neither holds nor rewrites the memory file after `snapshot/create` returns) is read from the design of the API, not yet observed. It is M6 task 1; if it is refuted this ADR is reverted before any code depends on it.
+  *Not claimed:* checkpoint latency and fork latency do not improve, because spawns wait for the ingest. Tree search (§9) destroys the parent right after its checkpoint, so that workload gains nothing from this ADR alone; the scan itself is addressed separately (M6 tasks 1 and 4: `FIEMAP` trial under a fixed acceptance rule, with its own ADR amending D6 if it is adopted).
+  *Rejected:* letting `exec` run on the parent during ingest (needs a second per-env state and a rule for a checkpoint requested meanwhile; no workload asks for it yet).
+- **ADR-005 (2026-11-17, M6 design). Diffs are a superset of the written pages; the Uffd-parent bloat is measured, not trimmed.**
+  *What:* §4.1 no longer says a Diff holds "exactly" the written pages. No mechanism changes.
+  *Why not fix the cause:* the likely cause (pages installed by `UFFDIO_COPY` are host-writable, so KVM logs them dirty on a guest read) lies in KVM and in how Firecracker registers the region. Write-protect mode would need Firecracker to register it and would add a pager round trip per first write; the pinned release is not patched.
+  *Why not trim at ingest* (compare each present page with what the parent chain resolves and drop the identical ones): Firecracker has already written those pages inside the pause window, so a trim recovers neither stall nor bytes written unless it also punches thousands of holes, and it adds a pass over every diff page to the ingest that M6 is trying to shorten. What is left to gain is disk and page-cache space of the order of the read-touched set per layer.
+  *Evidence:* HANDOFF Y2 (one idle workload: 11 846 pages with 37 % identical to the base for a Uffd parent, 8 061 with 10 % for a File parent; single runs).
+  *Instead:* `rq2-depth` reports, per fork and per parent backend, layer pages and the count of pages identical to the parent chain (computed offline from the layer files). If that shows the bloat matters at depth, a trim is a later ADR.
+- **ADR-006 (2026-11-17, M6 design). Fault traces are recorded per node by a donor env, in `forkvm-vmm`; the orchestrator has no trace policy.** Text in §4.6. *Why:* a trace is only valid for the memory image it was recorded on, which is a node; the session already records it; the harness needs to choose the donor and the harvest point to make S-table+pf reproducible. Prefetch stays a stretch goal (SPEC §3), so no API or policy is added for it.
+- **ADR-007 (2026-11-17, M6 design). `node.json` is the commit record (I7); recovery deletes only what is provably uncommitted and quarantines what it cannot read.** Text in §3.5 and §3.4. *Why:* review of M5's startup cleanup. The write order already made reclaiming safe after a crash in the middle of a checkpoint (the node record is written last), but four gaps were found by reading the code: (1) a node that fails to load is skipped and its layers are then reclaimed in the same start, turning a readable-later node into a lost one; (2) `drop(node)` unlinks layers before removing the node dir, so a crash between the two leaves a node record that points at nothing; (3) node dirs without `node.json` and `.mem` files without an index are never removed; (4) after a host crash a node record can outlive unsynced memory data, and `Layer::open` checks only the index checksum and the file size. *Evidence:* code reading of `Env::checkpoint`, `Node::drop_node`, `Node::adopt_flat`, `recover_nodes` at e4aacb3; no failure has been observed. Fault-injection tests are M6 task 5.
+- **ADR-008 (2026-11-17, M6 design). The benchmark harness calls `forkvm-vmm` in process; the HTTP API gets no benchmark options; one fixed measurement method.** Text in §10. *Why:* the schemes differ in backend, resolver, snapshot type and prefetch, all of which are per-call choices in `forkvm-vmm` already (or small additions there), while exposing them over HTTP would put experiment switches into the agent-facing API and D5's policy. §4.5 already says the harness pins the mode. The method exists because every figure so far is a single printout from a 7 GiB nested host.

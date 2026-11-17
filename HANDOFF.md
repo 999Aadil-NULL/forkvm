@@ -2,10 +2,11 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-11-17, end of session 4: M0–M5 done)
+## Current state (2026-11-17, end of session 5: M0–M5 done, M6 designed, no M6 code yet)
 
 Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
 
+- **Session 5 was design only.** It changed `ARCHITECTURE.md` (ADR-004…008, §3.2, §3.4, new §3.5, §4.1, §4.6, §10; new invariants I7, I8) and this file. No Rust or Python file changed, so **the code at this commit still implements the old §3.2 order and the old recovery**; the M6 plan below brings it in line.
 - **M0, M1** ✅ (session 2). **M2, M3, M4** ✅ (session 3; details in the session log and facts X/Y below). **M5** ✅ (session 4).
 - **M5 — what was built**
   - `crates/forkvm-orch` (tokio 1.54 + axum 0.8): `state.rs` (env table, node tree, per-env mutex, live-env semaphore, image base nodes, flattener wiring, startup recovery, shutdown), `http.rs` (the nine routes of ARCHITECTURE §8), `error.rs`, `main.rs` (flags: `--data --listen --max-live-envs --vcpus --mem-mib --flatten-fanout --flatten-depth --firecracker`).
@@ -45,22 +46,93 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 8. **Fork all-or-nothing.** If any child fails to spawn, the children already started are destroyed and the new node is dropped (this was already `Env::fork` behaviour).
 9. `/stats` latency entries are running count/mean/last/max per phase (`checkpoint.*`, `spawn.*`, `fork.total`, `exec.total`), reset at restart. They are operational counters, **not** benchmark output.
 
-## Open issues (deliberately not touched in M5)
+## M6 design decisions (session 5)
 
-- **Y4 extent-scan stall**: the `SEEK_DATA/SEEK_HOLE` scan dominates a Diff checkpoint's parent stall. Untouched. Remedies to evaluate in M6: `FIEMAP`, or resuming before ingest (the latter changes §3.2's order and needs an ADR).
-- **Y2 Uffd diff over-approximation (A3)**: diffs of Uffd-restored VMs include read-touched pages. Untouched.
-- **Compaction** (M4 task 5): `LayerStore::compact_into_child` is still `todo!()`.
-- **No read/write-file route.** §8 has none, so the SDK has none; M7's `read_file`/`write_file` tools must go through `exec` or §8 must be extended (design question).
-- **No fault-trace recording / prefetch in the orchestrator** (`Ctx::pager.record_trace` is off, `Node::fault_trace` is never set), so scheme S-table+pf cannot be driven through the HTTP API yet.
-- **Backend pinning for RQ2**: the orchestrator always uses `Node::default_backend()`. M6's five schemes need to pin File/Uffd/Walk/Table; `forkvm-bench` can do that by calling `forkvm-vmm` directly rather than through HTTP.
+| # | Question | Decision | ADR |
+|---|---|---|---|
+| 1 | Diff-checkpoint stall | Resume the parent before ingest (the correctness argument holds; it is in ARCHITECTURE §3.2). This shortens the parent stall only. The scan itself gets a `FIEMAP` trial under a fixed rule (task 4); if adopted, that commit adds its own ADR amending D6. | ADR-004 |
+| 2 | A3, bloated diffs from Uffd parents | Not fixed in M6: the cause is outside the repo, and a trim at ingest saves neither stall nor written bytes. Measured in `rq2-depth` instead. §4.1's "exactly the written pages" corrected to "a superset". | ADR-005 |
+| 3 | Compaction | **Out of M6.** No RQ or scheme needs it, the flattener already bounds depth, and it is the riskiest open piece (it renumbers chain indices under cached owner tables and live sessions). It stays a stretch item after M9. No ARCHITECTURE change. | none |
+| 4 | Benchmark path | `forkvm-bench` calls `forkvm-vmm` in process for all five RQ2 schemes and for RQ1's memory sweep. The HTTP API gets no backend option and no per-env size. One `via=http` series per latency benchmark shows the API's overhead. | ADR-008 |
+| 5 | Fault traces | Recorded per node by a donor env, mechanism in `forkvm-vmm`, driven by the harness, persisted as `nodes/<nid>/fault.trace`. No orchestrator policy, no API. | ADR-006 |
+| 6 | Method for the stall benchmark | `forkvm-bench ckpt-stall`, specified in task 2 and ARCHITECTURE §10. | ADR-008 |
+| 7 | Startup cleanup | The write order (node record last) already makes reclaiming safe after a crash in the middle of a checkpoint. Four other gaps found by code reading are fixed by task 5. | ADR-007 |
+
+**Bugs found by reading the code in session 5 (none observed failing; all fixed by the M6 plan, none fixed yet):**
+
+- **B1 (silent, task 3).** `Env::checkpoint` that fails after `snapshot/create` resumes the env and leaves its chain top unchanged, but the dirty log may already be reset. The env's next Diff would then miss pages and produce a wrong node without any error. → I8 (`chain_broken`).
+- **B2 (task 5).** `recover_nodes` skips a node it cannot load and then reclaims the layers only that node referenced, in the same start.
+- **B3 (task 5).** `Node::drop_node` unlinks layers before removing the node dir; a crash between the two leaves a `node.json` that points at a missing layer.
+- **B4 (task 5).** Leaks after a crash in the middle of a checkpoint: `nodes/<nid>/` without `node.json` (holds a reflinked rootfs) and `layers/<lid>.mem` without `.fvl` are never removed.
+- **B5 (task 5, guard only).** Nothing but the layer index is fsynced. After a host crash or a killed WSL VM a `node.json` can exist while its `.mem` lacks data; `Layer::open` would accept it (size and index checksum only).
+
+## M6 plan
+
+`[LABOR]`, but tasks 1–5 touch the checkpoint and recovery paths: do them in order, one commit each, and stop on any failed gate. Everything that boots VMs runs under `sg kvm -c "…"`. All CSVs go to `results/<host-label>/` (keep each under 5 MB) with a run-metadata JSON next to them.
+
+**Task 1: experiments, before any product code changes.** New `crates/forkvm-vmm/examples/probe_m6.rs`; results go into "Verified facts" as Z1…, and A12–A14 below are closed.
+- *A12 (gates task 3).* After a Diff `snapshot/create` returns and the VM is resumed: `/proc/<fc pid>/fd` holds no descriptor on `<lid>.mem` or `vmstate`; a guest helper then dirties 64 MiB; the SHA-256, size, mtime and extent bitmap of `<lid>.mem` are unchanged 5 s later. Then a second Diff contains the helper's pages (the dirty log was reset at the first snapshot, not lost at resume). 5 runs, File-restored and Uffd-restored parent.
+- *A13 (gates task 4).* On ≥ 20 fresh Diff files (both parent backends, idle and 64 MiB dirty): the bitmap built from one `FIEMAP` walk equals the `SEEK_DATA/SEEK_HOLE` bitmap, scanning in both orders. Record every extent flag seen (`DELALLOC`, `UNWRITTEN`, `ENCODED`, `NOT_ALIGNED`, …) and the extent count. No timing conclusions here.
+- *A14 (information only).* Where does the scan time go: time the SEEK scan on a fresh Diff as is, after `fdatasync`, and 2 s later. This tells whether the cost is tied to unwritten-back data (Y4's guess).
+- *Acceptance:* the probe runs to completion 5 times; Z-facts written. **If A12 fails: stop, revert ADR-004 in ARCHITECTURE.md with the evidence, report.**
+
+**Task 2: `crates/forkvm-bench` skeleton + `ckpt-stall`.** Workspace crate, in-process on `forkvm-vmm`, own data root (`--data`, default `$FORKVM_DATA/bench`, with `images` reachable from it; refuse to start if the root has a live orchestrator's envs). Run metadata JSON (Firecracker version, host kernel, CPU model, git commit, host label, command line).
+- Additions it needs elsewhere: `CheckpointTimings` split of `layer_ingest` into `scan`, `index_write`, `table_build`, plus `extents`; a guest dirty helper (touch M MiB of fresh memory; a script in the image or a `python3 -c` exec, no agent protocol change).
+- *Method (the answer to design item 6):*
+  - Cell = parent backend {File, Uffd} × dirty size {idle, 16, 64, 256 MiB} × variant. Variants are added by tasks 3 and 4; in task 2 there is one (the current code).
+  - One repetition = spawn a fresh env from a fixed node (so depth and starting state are constant) → wait for the agent → run the dirty helper → settle 200 ms → checkpoint → write the row → destroy the env, drop the node.
+  - Per cell: 3 warm-up repetitions discarded, then 100 measured (`--reps`; `--quick` = 5 measured, two dirty sizes). Cells interleaved round-robin.
+  - Row: cell, repetition, wall time, every `CheckpointTimings` field (pause, snapshot_write, disk_reflink, scan, index_write, table_build, resume, parent_post_fork, parent_stall, **checkpoint_total** = call → node committed), layer_pages, extents, bytes_written, and host state before the repetition (`MemAvailable`, `Dirty`, `Writeback`, load1).
+  - Reported by `scripts/plot.py`: per cell p50, p90, p99 and max of `parent_stall`, `checkpoint_total` and each phase; for two variants, the ratio of medians with a 95 % bootstrap interval (10 000 resamples).
+  - A remedy is judged on **two full runs** made in separate sessions with nothing else running (no orchestrator, no tests, no build). Same direction and interval excluding 1 in both, or it is "no measurable difference".
+  - Caches are not dropped (that needs sudo); the host-state columns are there to spot a disturbed repetition, not to delete it. No row is removed after the fact.
+- *Acceptance:* `cargo run -p forkvm-bench --release -- ckpt-stall --quick --host-label wsl2-nested` writes a CSV with 5 measured rows for every cell and the metadata JSON; a full baseline run of the current code is in `results/`; unit test for the percentile and bootstrap code against hand-computed values (in Python, with `plot.py`).
+
+**Task 3: implement ADR-004** (only if A12 passed).
+- `Env::checkpoint` in the §3.2 order; `node.json` written last; `chain_broken` flag on `Env` (I8) with `checkpoint`/`fork` refusing; orchestrator maps it to HTTP 409 with a message. A bench-only `Ctx` switch keeps the old order selectable (like `post_fork_on_spawn`) so both can be interleaved in one `ckpt-stall` run.
+- *Acceptance:* (a) all existing tests unchanged and green: 29/1 non-KVM, the 7 Rust KVM tests and the 5 SDK tests, 3 consecutive runs each (M4's rebase oracle and depth-8 test are the equivalence check for the new order); (b) new KVM test: a guest process keeps writing memory and a file across a checkpoint; a child spawned from the node sees exactly the pre-snapshot state (counter value and file content captured by the last pre-snapshot exec), the parent keeps counting, and a second checkpoint of the parent yields a child with the later state; (c) new test: a checkpoint forced to fail after `snapshot/create` (bench/test hook that makes ingest return an error) leaves an env that still execs and whose `checkpoint` and `fork` return the I8 error; (d) `ckpt-stall` with variants {ingest-in-pause, resume-first}, two full runs, results recorded. The claim to check is about `parent_stall` only.
+
+**Task 4: scan method** (only if A13 passed).
+- Add a `FIEMAP` extent scanner next to the SEEK one in `forkvm-pager`, selectable (default SEEK). I1–I3 stay asserted for both.
+- *Adoption rule, fixed now:* make FIEMAP the default iff (i) in a debug mode that runs both scanners on every ingest, the bitmaps are equal on every checkpoint of two full `ckpt-stall` runs and of the M4 and SDK suites; (ii) M4's rebase oracle passes 5/5 with FIEMAP; (iii) the ratio of median `scan` time FIEMAP/SEEK has a 95 % interval entirely below 0.7 in both runs, for both parent backends. Otherwise SEEK stays, the scanner stays selectable for bare-metal reruns, and the result is recorded here.
+- If adopted: ADR-009 amending D6's "(`lseek(SEEK_DATA/SEEK_HOLE)`)" in the same commit, with the CSVs as evidence.
+- *Acceptance:* the rule's three checks are run and their outcome written down either way; pager unit tests cover the FIEMAP scanner on the same sparse-file cases as SEEK (including an all-zero written page, V3).
+
+**Task 5: implement ADR-007.**
+- `recover_nodes`: delete uncommitted node dirs and index-less `.mem` files; quarantine unreadable nodes and skip the reclaim when any exists; `Node::drop_node` removes `node.json` first; `node.json` gains `boot_id`; orchestrator `syncfs` + `synced.json` after an image base node and at clean shutdown; `/stats` gains `quarantined_nodes`.
+- *Acceptance* (non-KVM, in `crates/forkvm-vmm/tests/recover.rs`, built from synthetic layers): one test per crash point, each asserting what is kept and what is deleted: (a) node dir with vmstate only; (b) `.mem` without `.fvl`; (c) `.fvl` + `.mem` + node dir without `node.json`; (d) complete node; (e) flatten interrupted before and after the `node.json` rewrite; (f) drop interrupted after `node.json` removal; (g) corrupt `node.json` beside a healthy node: nothing reclaimed, the healthy node served, the other quarantined; (h) node with a foreign `boot_id`, listed and not listed in `synced.json`. Plus the existing SDK restart test (SIGKILL and SIGTERM) still green 3 times.
+
+**Task 6: harness hooks in `forkvm-vmm`** (ADR-006, ADR-008). Snapshot type selectable per checkpoint (harness-only "always Full"); `Env::take_fault_trace` / `Node::set_fault_trace` with `fault.trace` persistence and loading in `recover_nodes`; resolver and trace recording per spawn rather than only through the `Ctx` template if that is simpler.
+- *Acceptance:* KVM test: record a trace on a donor running a fixed command, spawn again with prefetch, the second env's session reports `prefetched_pages > 0` and fewer demand faults for the same command, and its guest state is correct; a Full checkpoint of a restored env spawns correctly with the File backend.
+
+**Task 7: `rq1-latency`, `rq1-memory`, `rq1-density`** per SPEC §2 and §4 (guest memory 256 MiB–2 GiB, fan-out 1–64, dirty size), with the §10 method. Sweeps that cannot fit a 7 GiB host are capped and the cap is written into the CSV and the metadata, never dropped silently.
+
+**Task 8: `rq2-depth`**, d = 1…32, all five schemes, per-fork rows with latency breakdown, bytes written, layer pages, **pages identical to the parent chain** (ADR-005, computed offline after the run), fault service time p50/p99 from pager stats, time to first exec.
+
+**Task 9: `baselines`** (`scripts/baselines/{docker.sh, criu.sh}`): cold boot, Docker create+start, Docker+CRIU (verify **A11**; if it does not run under WSL2, the CSV row says "not runnable" with the error), naive full-copy clone. Anything here that needs sudo or a package install is given to Aadil as a command, not run.
+
+**Task 10: `scripts/plot.py`, `all --quick`, `via=http` series.**
+- *Acceptance for tasks 7–10 (MILESTONES M6):* `cargo run -p forkvm-bench --release -- all --quick` finishes in < 20 min and writes a non-empty CSV for every subcommand; `python scripts/plot.py results/` produces one PNG per CSV; the metadata JSON is written; `ruff` clean; full suite, clippy and fmt clean.
+
+**Explicitly out of scope for M6:** compaction; any trim or dedup of diff layers; fixing the cause of Y2; any change to §8 (no backend option, no VM size, no file routes, no prewarm route, no queueing); a trace or prefetch policy in the orchestrator; `exec` on a parent during ingest; pager session sharding; durability across host crashes beyond the quarantine guard; bare-metal runs; anything in M7+. Numbers reach README/paper only from `results/` produced by these harness runs.
+
+## Decisions for Aadil (M7; recommendations only, no ADR written)
+
+8. **File access: extend §8** with `GET` and `PUT /envs/{id}/files?path=…` on top of the agent's existing `ReadFile`/`WriteFile`, serialised by the env lock like exec, with a size cap. *Trade-off:* two more routes and an ADR for §8, against pushing model-written file content through shell quoting and argv limits and getting it back as lossy UTF-8, which is the fragile path for exactly the tool the agent uses most.
+9. **Prewarming: not at image-build time.** Keep base nodes owned by the orchestrator and add an explicit prewarm at startup (`--prewarm base,…`), so the first `POST /envs` no longer pays the cold boot. *Trade-off:* a snapshot is tied to the VM size, the Firecracker version and the host CPU, and `build_image.sh` would have to write into `nodes/` and `layers/`, which the orchestrator owns and cleans. The cost is that an image is still not self-contained, and D3's "at build time" wording needs a one-line ADR whichever way you decide.
+10. **Capacity: keep HTTP 429**, and give the SDK an opt-in bounded retry. *Trade-off:* a server-side queue is friendlier to a naive client but can deadlock tree search at the limit (parents hold slots while waiting for their children's slots) and hides the limit from the scheduler that should be sizing its batches. With 429 the client must keep its parallelism under `max_live_envs`, and a `fork(n)` that does not fit fails whole.
+
+## Other open issues
+
 - A dropped `Env` (not `destroy`ed) still leaks its layer pins; the orchestrator always destroys, including on SIGTERM. After SIGKILL the next startup's recovery cleans up.
 - Recovered nodes lose `spawns` counts and timings (in-memory only), so the fanout policy restarts from zero after a restart.
 - `usermod -aG kvm` is still not effective in the login session used here; KVM work needs `sg kvm -c`. The udev ACL race (X9) stands.
+- Tree search (§9) destroys each parent right after its checkpoint, so for RQ3 the quantity that matters is checkpoint latency, which ADR-004 does not shorten. Only task 4 can, and only if FIEMAP passes its rule. If it does not and A14 points at writeback, the remaining ideas (none evaluated) are a design question for a later session.
 
 ## Next exact step
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **M6** `[LABOR]` (after the M6 design session has decided the open questions above): `crates/forkvm-bench`, `scripts/plot.py`, `scripts/baselines/{docker.sh, criu.sh}` per MILESTONES M6, SPEC §2 and §4. Start with `rq1-latency` on top of `forkvm-vmm` directly (`Env::fork`, `Node::timings`, `Env::timings` already give the SPEC §4 breakdown), writing CSV to `results/<host-label>/`. Verify A11 (CRIU under WSL2) as part of `baselines`.
+2. **M6 task 1** (experiments A12–A14, `examples/probe_m6.rs`), then tasks 2–10 of the M6 plan above in order. Do not start task 3 before A12 is recorded, nor task 4 before A13.
 
 ## Verified facts
 
@@ -136,7 +208,10 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 | # | Assumption | Where it matters | How to check |
 |---|---|---|---|
-| A11 | CRIU works under WSL2 for the Docker baseline. | M6 | try; report "not runnable" with the error if not |
+| A11 | CRIU works under WSL2 for the Docker baseline. | M6 task 9 | try; report "not runnable" with the error if not |
+| A12 | After `snapshot/create` returns, Firecracker holds no descriptor on the memory file or vmstate and never writes them again; the dirty log is reset at the snapshot, so pages written after the resume appear in the next Diff. | ADR-004 (§3.2 order) | M6 task 1 |
+| A13 | On the btrfs data fs, `FIEMAP` on a freshly written Diff file gives the same page set as `SEEK_DATA/SEEK_HOLE`, whatever flags the extents carry. | M6 task 4 | M6 task 1 |
+| A14 | The SEEK scan's cost on fresh Diff files comes from data not yet written back (Y4's guess). | choice of remedy | M6 task 1 |
 
 ## Known gaps and gotchas
 
@@ -149,7 +224,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - **Pins (I5/I6) as implemented:** a node holds 1 pin on its `top_layer` (from `store.insert`). A spawned env holds 2: one on its spawn node's top (`spawn_pin`, for life, I6) and one on its current `chain_top` (moves at each checkpoint). A cold-booted env holds only the chain-top pin, from its first checkpoint on. `Env::destroy` releases them; **dropping an `Env` without `destroy` kills Firecracker but leaks its pins** (no `Ctx` in `Drop`).
 - `Node` gained fields `depth`, `timings`, `spawns`; `Env` gained `timings` and private chain state; `Ctx` gained `max_parallel_spawns` (8) and `pager` (session template). `MemBackend` is `Copy`.
 - After a checkpoint, `Env::node` becomes the new node's id (so the next node's `parent` is right).
-- A checkpoint that fails after the pause still resumes the VM and removes the partial node/layer.
+- A checkpoint that fails after the pause still resumes the VM and removes the partial node/layer. **The env is then unsafe to checkpoint again (B1, I8); not yet enforced in code.**
 - Guest clocksource is `tsc`; forcing `clocksource=kvm-clock` in boot args would make `clock_realtime` effective but changes the pinned boot args (not done).
 
 - **Permissions:** run anything that starts VMs in parallel with the `kvm` group (`sg kvm -c "…"`, or a fresh login). The udev `setfacl` rule alone has a race under concurrent VM creation (X9); it is still needed for `/dev/userfaultfd`. A plain `setfacl` on `/dev/kvm` lasts only until the first VM exits (W4). The kvm-group membership added by `usermod` takes effect only in a fresh login (`wsl --shutdown`); this session ran without it.
@@ -172,6 +247,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-11-17, session 5 (design only):** M6 design. ADR-004…008 and matching ARCHITECTURE edits (checkpoint order, I7, I8, crash consistency, trace ownership, benchmark path and method); M6 plan with acceptance per task; Part B recommendations. Found B1–B5 by code reading. No source file changed; suite still 29 passed / 1 ignored.
 - **2026-11-16/17, session 4:** M5 complete (`forkvm-orch`, `recover_nodes`, `python/forkvm_sdk`, 5 SDK acceptance tests); flattener wired to the policy; no design decision changed.
 - **2026-11-16, session 3 (cont.):** experiments A3/A4/A9 (`examples/probe_m4.rs`); M4 complete except optional compaction (Diff checkpoint, Uffd spawn, flattener, `Session::abort`, `tests/m4_deep.rs`); found the extent-scan cost (Y4) and the Uffd dirty-set over-approximation (Y2).
 - **2026-11-16, session 3 (cont.):** M3 complete (`tests/m3_fork.rs`); found the udev ACL race (X9).
