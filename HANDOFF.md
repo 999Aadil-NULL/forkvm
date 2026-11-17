@@ -131,6 +131,8 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
   - SDK tests now use a session-owned data root `$FORKVM_DATA/sdk-tests` (wiped at session start, `images` symlinked): the main data dir's image base node predates `boot_id`, would be quarantined, and would stop every start from reclaiming layers, breaking the "1 layer" check. This makes the tests hermetic; no test assertion changed.
   - *Acceptance:* 3 consecutive rounds: `tests/recover.rs` 8/8 on the temp fs and on the btrfs data fs; `cargo test --workspace` 40 passed / 1 ignored; `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager` 13 / 1; `FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm` 17 passed; SDK 5 passed (incl. restart after SIGKILL and SIGTERM). B2–B5 fixed (B5 as the quarantine guard).
 
+**Task 5b ✅ (session 8): review fixes for task 5 (ADR-010, amends ADR-007).** `synced.json` = node id → top layer (read before `syncfs`); recovery serves a foreign-boot node only on an exact match, so sync → flatten → host crash quarantines (test `crash_i`). Background sync every `--sync-interval-s` (default 30, 0 off). `forkvm-orch discard-quarantined --data <dir>` (no accept). `flock` on `<data>/orch.lock`: one owner per data dir (second orchestrator / discard refused while one runs; test `data_dir_lock_and_discard_quarantined`). `try_exists` everywhere in recovery's delete decisions; an error quarantines, never deletes (test `crash_j`, EACCES on a node dir). `store::remove_files` unlinks `.fvl` before `.mem`. Case (d) checks child counts again. `scripts/README.md`: stop the orchestrator with Ctrl+C before `wsl --shutdown`. Acceptance: `tests/recover.rs` 10/10 × 3 on tmp and on btrfs; `forkvm-orch` API tests 3/3 × 3; full suite with VM and SDK tests green (workspace 43 passed / 1 ignored, pager 13 / 1, vmm KVM 19, SDK 5).
+
 **Task 6: harness hooks in `forkvm-vmm`** (ADR-006, ADR-008). Snapshot type selectable per checkpoint (harness-only "always Full"); `Env::take_fault_trace` / `Node::set_fault_trace` with `fault.trace` persistence and loading in `recover_nodes`; resolver and trace recording per spawn rather than only through the `Ctx` template if that is simpler.
 - *Acceptance:* KVM test: record a trace on a donor running a fixed command, spawn again with prefetch, the second env's session reports `prefetched_pages > 0` and fewer demand faults for the same command, and its guest state is correct; a Full checkpoint of a restored env spawns correctly with the File backend.
 
@@ -161,7 +163,7 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 ## Next exact step
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. M6 tasks 1–5 are done. **Stop for review** before task 6 (harness hooks in `forkvm-vmm`, ADR-006/008), then tasks 7–10 per the M6 plan. Decide what to do with the legacy node in `~/forkvm-data` (see Known gaps).
+2. **M6 task 6** (harness hooks), then 7–10 per the M6 plan. Long benchmark runs go to "Overnight runs".
 
 ## Verified facts
 
@@ -262,7 +264,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - `Node` gained fields `depth`, `timings`, `spawns`; `Env` gained `timings` and private chain state; `Ctx` gained `max_parallel_spawns` (8) and `pager` (session template). `MemBackend` is `Copy`.
 - After a checkpoint, `Env::node` becomes the new node's id (so the next node's `parent` is right).
 - A checkpoint that fails after the pause still resumes the VM and removes the partial node/layer. Since task 3 the env is then marked `chain_broken` (I8) and refuses checkpoint/fork.
-- **Legacy nodes are quarantined.** Nodes written before task 5 have no `boot_id` in `node.json` and are not in `synced.json`, so an orchestrator started on a data dir that holds them quarantines them and keeps every layer (reclaim skipped) until they are resolved. `~/forkvm-data` holds one such node (`nodes/494d60887b57fcdb`, the old `base` image base node, + its 2 layer files). To clear it: with no orchestrator running, delete `~/forkvm-data/nodes/*` and `~/forkvm-data/layers/*` (the next `POST /envs` cold-boots a new base). Left as is on purpose (data outside the repo).
+- **Legacy nodes are quarantined.** Nodes written before task 5 have no `boot_id` in `node.json` and are not in `synced.json`, so an orchestrator started on a data dir that holds them quarantines them and keeps every layer (reclaim skipped) until they are resolved. `~/forkvm-data` holds one such node (`nodes/494d60887b57fcdb`, the old `base` image base node, + its 2 layer files). To clear it: `cargo run -p forkvm-orch -- discard-quarantined --data ~/forkvm-data` (since task 5b; the next start then reclaims its layers and the next `POST /envs` cold-boots a new base). Left as is on purpose (data outside the repo).
 - **A failed resume leaves the VM paused** (review of task 3, finding 5; not fixed): if `PATCH /vm Resumed` fails in `Env::checkpoint`, the env is marked `chain_broken` (I8) but stays paused, so later execs hang until their timeout. Destroying the env is the only way out.
 - Guest clocksource is `tsc`; forcing `clocksource=kvm-clock` in boot args would make `clock_realtime` effective but changes the pinned boot args (not done).
 

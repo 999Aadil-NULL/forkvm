@@ -27,11 +27,19 @@ pub struct OrchConfig {
     pub max_live_envs: usize,
     pub vm: VmConfig,
     pub flatten: FlattenPolicy,
+    /// Seconds between background syncs of the data dir (`syncfs` +
+    /// `synced.json`, ADR-010); 0 disables them (benchmarks).
+    pub sync_interval_s: u64,
 }
 
 impl Default for OrchConfig {
     fn default() -> Self {
-        OrchConfig { max_live_envs: 16, vm: VmConfig::new(2, 512), flatten: FlattenPolicy::default() }
+        OrchConfig {
+            max_live_envs: 16,
+            vm: VmConfig::new(2, 512),
+            flatten: FlattenPolicy::default(),
+            sync_interval_s: 30,
+        }
     }
 }
 
@@ -115,6 +123,8 @@ pub struct Orch {
     /// Committed nodes the startup recovery did not serve (§3.5). Nothing of
     /// them is deleted; an operator must resolve them.
     quarantined: Vec<Quarantined>,
+    /// Exclusive `flock` on `<data>/orch.lock`, held for the process's life.
+    _lock: fs::File,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -153,6 +163,47 @@ fn kill_stray_firecrackers(envs_dir: &Path) -> io::Result<usize> {
         std::thread::sleep(Duration::from_millis(10));
     }
     Ok(pids.len())
+}
+
+/// Take the exclusive lock that makes one process the owner of a data dir
+/// (an orchestrator, or `discard-quarantined`). Fails at once if another
+/// process holds it. Released when the process exits, however it exits.
+pub fn lock_data_dir(data: &Path) -> io::Result<fs::File> {
+    use std::os::fd::AsRawFd;
+    let f = fs::OpenOptions::new().create(true).truncate(false).write(true).open(data.join("orch.lock"))?;
+    // SAFETY: flock(2) on a valid fd.
+    if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        let e = io::Error::last_os_error();
+        return Err(io::Error::new(e.kind(), format!("{} is in use by another orchestrator ({e})", data.display())));
+    }
+    Ok(f)
+}
+
+/// `forkvm-orch discard-quarantined`: run the startup recovery on `ctx.data`
+/// (under the data-dir lock) and delete the node dirs of every quarantined
+/// node (ADR-010). Their layers are reclaimed by the next orchestrator start,
+/// once nothing is quarantined. Returns the discarded nodes.
+pub fn discard_quarantined(ctx: &Ctx) -> io::Result<Vec<Quarantined>> {
+    let _lock = lock_data_dir(&ctx.data)?;
+    let envs_dir = ctx.data.join("envs");
+    fs::create_dir_all(&envs_dir)?;
+    let killed = kill_stray_firecrackers(&envs_dir.canonicalize()?)?;
+    if killed > 0 {
+        eprintln!("forkvm-orch: killed {killed} stray firecracker(s)");
+    }
+    for entry in fs::read_dir(&envs_dir)?.flatten() {
+        fs::remove_dir_all(entry.path())?;
+    }
+    let recovery = forkvm_vmm::recover(ctx)?;
+    let mut discarded = Vec::new();
+    for q in recovery.quarantined {
+        let dir = ctx.data.join("nodes").join(&q.id);
+        match fs::remove_dir_all(&dir) {
+            Ok(()) => discarded.push(q),
+            Err(e) => eprintln!("forkvm-orch: could not delete {}: {e}", dir.display()),
+        }
+    }
+    Ok(discarded)
 }
 
 /// I8: an env whose earlier checkpoint failed after `snapshot/create` can
@@ -213,6 +264,7 @@ impl Orch {
         for d in ["images", "layers", "nodes", "envs"] {
             fs::create_dir_all(ctx.data.join(d))?;
         }
+        let data_lock = lock_data_dir(&ctx.data)?;
         let envs_dir = ctx.data.join("envs").canonicalize()?;
         let killed = kill_stray_firecrackers(&envs_dir)?;
         let mut removed = 0;
@@ -254,6 +306,7 @@ impl Orch {
             flattener,
             stats: Mutex::new(Stats::default()),
             quarantined,
+            _lock: data_lock,
         }))
     }
 
@@ -603,10 +656,15 @@ impl Orch {
     /// `forkvm_vmm::sync_data` for every node in the table. Failures are
     /// reported, not fatal: the only cost is that those nodes would be
     /// quarantined after a host crash.
-    async fn sync_nodes(&self) {
-        let ids: Vec<String> = lock(&self.nodes).keys().cloned().collect();
+    pub async fn sync_nodes(&self) {
+        // Read every node's top layer *before* the syncfs (ADR-010): a flatten
+        // racing with this sync is then recorded with the old top, so after a
+        // host crash the node is quarantined rather than served.
+        let slots: Vec<Arc<NodeSlot>> = lock(&self.nodes).values().cloned().collect();
+        let nodes: Vec<(String, forkvm_vmm::LayerId)> =
+            slots.iter().filter_map(|slot| slot.node.read().ok().map(|n| (n.id.clone(), n.top_layer))).collect();
         let ctx = self.ctx.clone();
-        match blocking(move || forkvm_vmm::sync_data(&ctx, &ids)).await {
+        match blocking(move || forkvm_vmm::sync_data(&ctx, &nodes)).await {
             Ok(Ok(())) => lock(&self.stats).count("data_syncs"),
             Ok(Err(e)) => eprintln!("forkvm-orch: sync of the data dir failed: {e}"),
             Err(e) => eprintln!("forkvm-orch: sync of the data dir failed: {}", e.message),

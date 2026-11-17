@@ -100,3 +100,30 @@ fn quarantined_nodes_are_reported_in_stats() {
     drop(rt);
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// ADR-010: one owner per data dir (a second orchestrator or
+/// `discard-quarantined` is refused while one runs), and
+/// `discard-quarantined` deletes exactly the quarantined nodes, after which
+/// a start serves the rest with nothing quarantined.
+#[test]
+fn data_dir_lock_and_discard_quarantined() {
+    let data: PathBuf = std::env::temp_dir().join(format!("forkvm-orch-discard-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(data.join("nodes/nbroken")).unwrap();
+    std::fs::write(data.join("nodes/nbroken/node.json"), b"{not json").unwrap();
+    let ctx = || Ctx::new(data.clone(), PathBuf::from("/nonexistent/firecracker"));
+
+    let orch = Orch::start(ctx(), OrchConfig::default()).expect("first start");
+    let second = Orch::start(ctx(), OrchConfig::default());
+    assert!(second.is_err(), "a second orchestrator on the same data dir must be refused");
+    assert!(forkvm_orch::state::discard_quarantined(&ctx()).is_err(), "discard must be refused while one runs");
+    drop(orch);
+
+    let gone = forkvm_orch::state::discard_quarantined(&ctx()).expect("discard");
+    assert_eq!(gone.iter().map(|q| q.id.as_str()).collect::<Vec<_>>(), ["nbroken"]);
+    assert!(!data.join("nodes/nbroken").exists());
+    let orch = Orch::start(ctx(), OrchConfig::default()).expect("start after discard");
+    assert_eq!(orch.stats()["quarantined_nodes"].as_u64(), Some(0));
+    drop(orch);
+    let _ = std::fs::remove_dir_all(&data);
+}

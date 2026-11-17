@@ -140,7 +140,11 @@ impl LayerStore {
 }
 
 /// Unlink a reclaimed layer's files.
+/// Index first: a crash in between leaves a `.mem` without an index, which
+/// recovery deletes as an uncommitted leftover (ADR-010); the other order
+/// would leave an index whose data file is gone, which recovery can neither
+/// open nor safely delete.
 pub fn remove_files(layer: &Layer) -> io::Result<()> {
-    std::fs::remove_file(layer.mem_path())?;
-    std::fs::remove_file(layer.idx_path())
+    std::fs::remove_file(layer.idx_path())?;
+    std::fs::remove_file(layer.mem_path())
 }

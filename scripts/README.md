@@ -64,6 +64,20 @@ sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm --test m3_fork -- --nocap
 After the next `wsl --shutdown` your login session has the group already and
 plain `cargo test` works.
 
+### Before `wsl --shutdown`: stop the orchestrator
+
+Stop a running `forkvm-orch` with **Ctrl+C** (or SIGTERM) before
+`wsl --shutdown`. A clean stop syncs the data dir and records every node in
+`synced.json`. `wsl --shutdown` tears the VM down like a host crash: nodes
+created since the last background sync (every 30 s by default) are
+quarantined at the next start, and while any node is quarantined no layer is
+reclaimed (ARCHITECTURE §3.5). Quarantined nodes cannot be accepted; remove
+them with:
+
+```bash
+cargo run -p forkvm-orch -- discard-quarantined --data ~/forkvm-data   # refuses while an orchestrator runs
+```
+
 ## 3. Project scripts
 
 | Script | Status | Purpose |

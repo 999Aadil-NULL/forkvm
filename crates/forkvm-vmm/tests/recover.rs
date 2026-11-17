@@ -208,6 +208,7 @@ fn crash_d_complete_nodes_are_served_and_orphans_reclaimed() {
         let store = c.store.lock().unwrap();
         assert_eq!(store.len(), 3, "only base, d1, d2 survive");
         assert_eq!((store.pins(&base), store.pins(&d1), store.pins(&d2)), (Some(1), Some(0), Some(1)));
+        assert_eq!((store.children(&base), store.children(&d1)), (Some(1), Some(1)));
     }
     for gone in [orphan1, orphan2, lonely_base] {
         assert!(!layer_exists(&data, &gone), "unreferenced layer {} was not reclaimed", id_hex(&gone));
@@ -352,7 +353,9 @@ fn crash_h_foreign_boot_needs_synced_json() {
     node_dir(&data, "nlegacy", &d3, Some("nbase"), None, Boot::Unrecorded, true);
     fs::write(
         data.join(SYNCED_FILE),
-        serde_json::to_vec(&serde_json::json!({"boot_id": "old-boot", "nodes": ["nsynced", "nbase"]})).unwrap(),
+        serde_json::to_vec(&serde_json::json!({"boot_id": "old-boot",
+            "nodes": {"nsynced": id_hex(&d1), "nbase": id_hex(&base)}}))
+        .unwrap(),
     )
     .unwrap();
     let c = ctx(&data);
@@ -371,10 +374,84 @@ fn crash_h_foreign_boot_needs_synced_json() {
     // sync_data records the given nodes for the current boot.
     let data = test_dir("crash-h-sync");
     let c = ctx(&data);
-    sync_data(&c, &["nb".to_string(), "na".to_string()]).unwrap();
+    let (ta, tb) = (new_id().unwrap(), new_id().unwrap());
+    sync_data(&c, &[("nb".to_string(), tb), ("na".to_string(), ta)]).unwrap();
     let v: serde_json::Value = serde_json::from_slice(&fs::read(data.join(SYNCED_FILE)).unwrap()).unwrap();
     assert_eq!(v["boot_id"], boot_id().unwrap());
-    assert_eq!(v["nodes"], serde_json::json!(["na", "nb"]));
+    assert_eq!(v["nodes"], serde_json::json!({"na": id_hex(&ta), "nb": id_hex(&tb)}));
     assert!(!data.join(format!("{SYNCED_FILE}.tmp")).exists());
+    fs::remove_dir_all(&data).unwrap();
+}
+
+/// (i) ADR-010: sync, then flatten, then a host crash. `synced.json` records
+/// the node with its pre-flatten top layer; `node.json` names the new flat
+/// layer, whose data may never have reached the disk. The node must be
+/// quarantined, not served, and nothing reclaimed. The same node with a
+/// matching record is served.
+#[test]
+fn crash_i_flatten_after_sync_then_host_crash() {
+    let data = test_dir("crash-i");
+    let base = full_layer(&data, 1);
+    node_dir(&data, "nbase", &base, None, Some(&base), Boot::Other("old-boot"), true);
+    let d1 = diff_layer(&data, base, &[4], 4);
+    // Synced while nmid still pointed at d1.
+    let synced = serde_json::json!({"boot_id": "old-boot",
+        "nodes": {"nbase": id_hex(&base), "nmid": id_hex(&d1)}});
+    fs::write(data.join(SYNCED_FILE), serde_json::to_vec(&synced).unwrap()).unwrap();
+    // Then flattened (node.json rewritten to the flat layer) in the same,
+    // now crashed, boot.
+    let flat = full_layer(&data, 4);
+    node_dir(&data, "nmid", &flat, Some("nbase"), Some(&flat), Boot::Other("old-boot"), true);
+    let c = ctx(&data);
+    let r = recover(&c).unwrap();
+    assert_eq!(served(&r), ["nbase"]);
+    assert_eq!(r.quarantined.len(), 1);
+    assert_eq!(r.quarantined[0].id, "nmid");
+    assert!(r.quarantined[0].reason.contains(&id_hex(&d1)), "{:?}", r.quarantined);
+    assert!(r.reclaim_skipped);
+    for l in [base, d1, flat] {
+        assert!(layer_exists(&data, &l));
+    }
+    fs::remove_dir_all(&data).unwrap();
+
+    // Control: had the sync happened after the flatten, the node is served.
+    let data = test_dir("crash-i-ok");
+    let base = full_layer(&data, 1);
+    node_dir(&data, "nbase", &base, None, Some(&base), Boot::Other("old-boot"), true);
+    let flat = full_layer(&data, 4);
+    node_dir(&data, "nmid", &flat, Some("nbase"), Some(&flat), Boot::Other("old-boot"), true);
+    let synced = serde_json::json!({"boot_id": "old-boot",
+        "nodes": {"nbase": id_hex(&base), "nmid": id_hex(&flat)}});
+    fs::write(data.join(SYNCED_FILE), serde_json::to_vec(&synced).unwrap()).unwrap();
+    let r = recover(&ctx(&data)).unwrap();
+    assert_eq!(served(&r), ["nbase", "nmid"]);
+    fs::remove_dir_all(&data).unwrap();
+}
+
+/// (j) ADR-010: an I/O error while checking whether a node is committed (here
+/// EACCES on an unreadable node dir) quarantines the node and deletes
+/// nothing, where `Path::exists()` would have read "absent" and deleted it.
+#[test]
+fn crash_j_check_error_quarantines_never_deletes() {
+    // SAFETY: plain geteuid(2).
+    if unsafe { libc::geteuid() } == 0 {
+        eprintln!("crash_j: running as root, permission-based error injection skipped");
+        return;
+    }
+    let data = test_dir("crash-j");
+    let base = with_base(&data);
+    let d1 = diff_layer(&data, base, &[1], 1);
+    node_dir(&data, "nlocked", &d1, Some("nbase"), None, Boot::This, true);
+    let locked = data.join("nodes/nlocked");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    let r = recover(&ctx(&data));
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    let r = r.unwrap();
+    assert_eq!(served(&r), ["nbase"]);
+    assert_eq!(r.quarantined.len(), 1, "{:?}", r.quarantined);
+    assert_eq!(r.quarantined[0].id, "nlocked");
+    assert!(r.deleted.is_empty(), "{:?}", r.deleted);
+    assert!(r.reclaim_skipped);
+    assert!(locked.join("node.json").exists() && layer_exists(&data, &d1));
     fs::remove_dir_all(&data).unwrap();
 }

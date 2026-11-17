@@ -18,10 +18,11 @@ pub mod util;
 
 pub use agent_client::ExecResult;
 pub use env::{Env, SpawnTimings};
+pub use forkvm_pager::LayerId;
 pub use node::{CheckpointOrder, CheckpointTimings, FlatLayer, FlattenPolicy, Flattener, MemBackend, Node};
 pub use recover::{recover, recover_nodes, sync_data, Quarantined, Recovery};
 
-use forkvm_pager::{layer::id_hex, Layer, LayerId, LayerStore};
+use forkvm_pager::{layer::id_hex, Layer, LayerStore};
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU32;

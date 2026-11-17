@@ -4,7 +4,8 @@
 //!
 //! Sources of truth on disk: `layers/<id>.fvl` + `.mem` (layer index and
 //! data), `nodes/<nid>/node.json` (the node's commit record, I7) and
-//! `synced.json` (node ids known to be durable across a host crash).
+//! `synced.json` (node id → top layer id known to be durable across a host
+//! crash, ADR-010).
 
 use crate::{Ctx, Node, VmConfig};
 use forkvm_pager::layer::{id_from_hex, id_hex};
@@ -55,7 +56,7 @@ pub struct Recovery {
 
 /// Parse `nodes/<nid>/node.json` into a `Node` whose chain is already in the
 /// store. Does not pin anything. Errors carry the quarantine reason.
-fn load_node(ctx: &Ctx, dir: &Path, boot: &str, synced: &HashSet<String>) -> io::Result<Node> {
+fn load_node(ctx: &Ctx, dir: &Path, boot: &str, synced: &HashMap<String, String>) -> io::Result<Node> {
     let v: serde_json::Value =
         serde_json::from_slice(&fs::read(dir.join("node.json"))?).map_err(|e| invalid(format!("node.json: {e}")))?;
     let field = |k: &str| v.get(k).ok_or_else(|| invalid(format!("node.json: missing {k}")));
@@ -63,17 +64,23 @@ fn load_node(ctx: &Ctx, dir: &Path, boot: &str, synced: &HashSet<String>) -> io:
     if Some(id.as_str()) != dir.file_name().and_then(|n| n.to_str()) {
         return Err(invalid(format!("node.json id {id} does not match its directory")));
     }
-    // Host-crash guard (§3.5): a node written in another boot must be listed
-    // in synced.json, else its memory data may not have reached the disk.
+    let top_hex = field("top_layer")?.as_str().ok_or_else(|| invalid("node.json: top_layer".into()))?;
+    let top_layer: LayerId = id_from_hex(top_hex).ok_or_else(|| invalid("node.json: top_layer".into()))?;
+    // Host-crash guard (§3.5, ADR-010): a node written in another boot is
+    // served only if synced.json records it *with this top layer*; a node
+    // flattened after its last sync points at a flat layer that may not
+    // have reached the disk.
     let node_boot = v.get("boot_id").and_then(|b| b.as_str());
-    if node_boot != Some(boot) && !synced.contains(&id) {
+    if node_boot != Some(boot) && synced.get(&id).map(String::as_str) != Some(top_hex) {
+        let why = match synced.get(&id) {
+            Some(t) => format!("{SYNCED_FILE} records top layer {t}, node.json names {top_hex}"),
+            None => format!("not listed in {SYNCED_FILE}"),
+        };
         return Err(invalid(format!(
-            "written in boot {} and not listed in {SYNCED_FILE}; its files may be incomplete after a host crash",
+            "written in boot {} and {why}; its files may be incomplete after a host crash",
             node_boot.unwrap_or("<unrecorded>")
         )));
     }
-    let top_layer: LayerId =
-        field("top_layer")?.as_str().and_then(id_from_hex).ok_or_else(|| invalid("node.json: top_layer".into()))?;
     let cfg = field("config")?;
     let config = VmConfig {
         vcpus: cfg["vcpus"].as_u64().ok_or_else(|| invalid("node.json: config.vcpus".into()))? as u8,
@@ -109,16 +116,22 @@ fn load_node(ctx: &Ctx, dir: &Path, boot: &str, synced: &HashSet<String>) -> io:
     })
 }
 
-fn read_synced(data: &Path) -> HashSet<String> {
-    let Ok(raw) = fs::read(data.join(SYNCED_FILE)) else { return HashSet::new() };
+/// `synced.json` as node id → top layer hex. A missing, unreadable or
+/// old-format (id list without top layers) file reads as empty, which can
+/// only cause quarantine, never a wrong node being served.
+fn read_synced(data: &Path) -> HashMap<String, String> {
+    let Ok(raw) = fs::read(data.join(SYNCED_FILE)) else { return HashMap::new() };
     match serde_json::from_slice::<serde_json::Value>(&raw) {
-        Ok(v) => v["nodes"]
-            .as_array()
-            .map(|a| a.iter().filter_map(|n| n.as_str().map(str::to_string)).collect())
-            .unwrap_or_default(),
+        Ok(v) => match v["nodes"].as_object() {
+            Some(m) => m.iter().filter_map(|(id, t)| Some((id.clone(), t.as_str()?.to_string()))).collect(),
+            None => {
+                eprintln!("forkvm: {SYNCED_FILE} has no node → top layer map; treating it as empty");
+                HashMap::new()
+            }
+        },
         Err(e) => {
             eprintln!("forkvm: {SYNCED_FILE} is unreadable ({e}); treating it as empty");
-            HashSet::new()
+            HashMap::new()
         }
     }
 }
@@ -157,11 +170,26 @@ pub fn recover(ctx: &Ctx) -> io::Result<Recovery> {
     //   belongs to an interrupted checkpoint or flatten;
     // - nodes/<nid>/ without node.json: an interrupted checkpoint, or a drop
     //   that had already un-committed the node (I7).
+    // Existence is checked with `try_exists`: only a definite "absent" lets
+    // something be deleted; an error (EACCES, EIO, ...) keeps the file and,
+    // for a node, quarantines it (ADR-010).
+    let mut unknown_nodes: HashSet<String> = HashSet::new();
     for entry in fs::read_dir(&layers_dir)?.flatten() {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
-        let leftover = name.ends_with(".tmp")
-            || name.strip_suffix(".mem").is_some_and(|hex| !layers_dir.join(format!("{hex}.fvl")).exists());
+        let leftover = if name.ends_with(".tmp") {
+            true
+        } else if let Some(hex) = name.strip_suffix(".mem") {
+            match layers_dir.join(format!("{hex}.fvl")).try_exists() {
+                Ok(exists) => !exists,
+                Err(e) => {
+                    eprintln!("forkvm: cannot check the index of layers/{name} ({e}); kept");
+                    false
+                }
+            }
+        } else {
+            false
+        };
         if leftover {
             remove_any(&path)?;
             out.deleted.push(format!("layers/{name}"));
@@ -169,9 +197,21 @@ pub fn recover(ctx: &Ctx) -> io::Result<Recovery> {
     }
     for entry in fs::read_dir(&nodes_dir)?.flatten() {
         let path = entry.path();
-        if path.is_dir() && !path.join("node.json").exists() {
-            remove_any(&path)?;
-            out.deleted.push(format!("nodes/{}", entry.file_name().to_string_lossy()));
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+            continue;
+        }
+        match path.join("node.json").try_exists() {
+            Ok(true) => {}
+            Ok(false) => {
+                remove_any(&path)?;
+                out.deleted.push(format!("nodes/{name}"));
+            }
+            Err(e) => {
+                eprintln!("forkvm: node {name} quarantined: cannot check node.json ({e})");
+                out.quarantined.push(Quarantined { id: name.clone(), reason: format!("cannot check node.json: {e}") });
+                unknown_nodes.insert(name);
+            }
         }
     }
 
@@ -218,6 +258,9 @@ pub fn recover(ctx: &Ctx) -> io::Result<Recovery> {
     dirs.sort();
     for dir in dirs {
         let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if unknown_nodes.contains(&name) {
+            continue;
+        }
         match load_node(ctx, &dir, &boot, &synced) {
             Ok(node) => {
                 ctx.lock_store()?.pin(&node.top_layer)?;
@@ -255,19 +298,22 @@ pub fn recover_nodes(ctx: &Ctx) -> io::Result<Vec<Node>> {
     Ok(recover(ctx)?.nodes)
 }
 
-/// Host-crash guard (ARCHITECTURE §3.5): `syncfs` the data dir's
-/// filesystem, then record `node_ids` as durable in `synced.json` (temp
-/// file, fsync, rename, directory fsync). Called by the orchestrator after
-/// creating an image base node and at clean shutdown.
-pub fn sync_data(ctx: &Ctx, node_ids: &[String]) -> io::Result<()> {
+/// Host-crash guard (ARCHITECTURE §3.5, ADR-010): `syncfs` the data dir's
+/// filesystem, then record `nodes` (id, top layer) as durable in
+/// `synced.json` (temp file, fsync, rename, directory fsync). The caller
+/// must read each node's top layer *before* calling, so a flatten that races
+/// with the sync is recorded with the old top and the node counts as
+/// unsynced. Called by the orchestrator periodically, after creating an
+/// image base node, and at clean shutdown.
+pub fn sync_data(ctx: &Ctx, nodes: &[(String, LayerId)]) -> io::Result<()> {
     let dir = File::open(&ctx.data)?;
     // SAFETY: syncfs on a valid fd.
     if unsafe { libc::syncfs(dir.as_raw_fd()) } != 0 {
         return Err(io::Error::last_os_error());
     }
-    let mut ids: Vec<&String> = node_ids.iter().collect();
-    ids.sort();
-    let v = serde_json::json!({"boot_id": boot_id()?, "nodes": ids});
+    let map: serde_json::Map<String, serde_json::Value> =
+        nodes.iter().map(|(id, top)| (id.clone(), serde_json::Value::String(id_hex(top)))).collect();
+    let v = serde_json::json!({"boot_id": boot_id()?, "nodes": map});
     let tmp = ctx.data.join(format!("{SYNCED_FILE}.tmp"));
     let mut f = File::create(&tmp)?;
     f.write_all(&serde_json::to_vec_pretty(&v).map_err(io::Error::other)?)?;
