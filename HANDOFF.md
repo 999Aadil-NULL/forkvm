@@ -2,11 +2,11 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-11-17, end of session 5: M0–M5 done, M6 designed, no M6 code yet)
+## Current state (2026-11-17, end of session 7: M0–M5 done, M6 tasks 1–5 done)
 
 Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
 
-- **Session 5 was design only.** It changed `ARCHITECTURE.md` (ADR-004…008, §3.2, §3.4, new §3.5, §4.1, §4.6, §10; new invariants I7, I8) and this file. No Rust or Python file changed, so **the code at this commit still implements the old §3.2 order and the old recovery**; the M6 plan below brings it in line.
+- **M6 tasks 1–5 done (sessions 6–7):** experiments A12–A14 (+ A12 for Full), `forkvm-bench ckpt-stall`, checkpoint resumes before ingest (ADR-004, I8), FIEMAP extent scan (ADR-009), crash-consistent recovery (ADR-007, I7). Code and ARCHITECTURE.md agree again. Details per task in "M6 plan".
 - **M0, M1** ✅ (session 2). **M2, M3, M4** ✅ (session 3; details in the session log and facts X/Y below). **M5** ✅ (session 4).
 - **M5 — what was built**
   - `crates/forkvm-orch` (tokio 1.54 + axum 0.8): `state.rs` (env table, node tree, per-env mutex, live-env semaphore, image base nodes, flattener wiring, startup recovery, shutdown), `http.rs` (the nine routes of ARCHITECTURE §8), `error.rs`, `main.rs` (flags: `--data --listen --max-live-envs --vcpus --mem-mib --flatten-fanout --flatten-depth --firecracker`).
@@ -61,10 +61,10 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 **Bugs found by reading the code in session 5 (none observed failing; all fixed by the M6 plan, none fixed yet):**
 
 - **B1 (silent, task 3) — fixed in task 3.** `Env::checkpoint` that fails after `snapshot/create` resumes the env and leaves its chain top unchanged, but the dirty log may already be reset. The env's next Diff would then miss pages and produce a wrong node without any error. → I8 (`chain_broken`).
-- **B2 (task 5).** `recover_nodes` skips a node it cannot load and then reclaims the layers only that node referenced, in the same start.
-- **B3 (task 5).** `Node::drop_node` unlinks layers before removing the node dir; a crash between the two leaves a `node.json` that points at a missing layer.
-- **B4 (task 5).** Leaks after a crash in the middle of a checkpoint: `nodes/<nid>/` without `node.json` (holds a reflinked rootfs) and `layers/<lid>.mem` without `.fvl` are never removed.
-- **B5 (task 5, guard only).** Nothing but the layer index is fsynced. After a host crash or a killed WSL VM a `node.json` can exist while its `.mem` lacks data; `Layer::open` would accept it (size and index checksum only).
+- **B2 (task 5) — fixed in task 5.** `recover_nodes` skips a node it cannot load and then reclaims the layers only that node referenced, in the same start.
+- **B3 (task 5) — fixed in task 5.** `Node::drop_node` unlinks layers before removing the node dir; a crash between the two leaves a `node.json` that points at a missing layer.
+- **B4 (task 5) — fixed in task 5.** Leaks after a crash in the middle of a checkpoint: `nodes/<nid>/` without `node.json` (holds a reflinked rootfs) and `layers/<lid>.mem` without `.fvl` are never removed.
+- **B5 (task 5, guard only) — guard added in task 5.** Nothing but the layer index is fsynced. After a host crash or a killed WSL VM a `node.json` can exist while its `.mem` lacks data; `Layer::open` would accept it (size and index checksum only).
 
 ## M6 plan
 
@@ -120,9 +120,16 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
   - A12 for **Full** snapshots (`probe_m6 --case full`, Z6): passed 10/10.
   - `m6_checkpoint::parent_writes_during_ingest_stay_out_of_the_node` strengthened: the writer verifies every page against its previous stamp before overwriting it (errors counted in `/dev/shm/selfcheck`, reported in each digest), and `assert_consistent` (stamps ∈ {c, c+1} and zero self-check errors) now runs on the parent before checkpoint 1, child 1, the parent before checkpoint 2, child 2, and the parent after running on past checkpoint 2. 3/3 green; all 30 digests had 0 self-check errors.
 
-**Task 5: implement ADR-007.**
+**Task 5 ✅ (session 7): implement ADR-007.**
 - `recover_nodes`: delete uncommitted node dirs and index-less `.mem` files; quarantine unreadable nodes and skip the reclaim when any exists; `Node::drop_node` removes `node.json` first; `node.json` gains `boot_id`; orchestrator `syncfs` + `synced.json` after an image base node and at clean shutdown; `/stats` gains `quarantined_nodes`.
 - *Acceptance* (non-KVM, in `crates/forkvm-vmm/tests/recover.rs`, built from synthetic layers): one test per crash point, each asserting what is kept and what is deleted: (a) node dir with vmstate only; (b) `.mem` without `.fvl`; (c) `.fvl` + `.mem` + node dir without `node.json`; (d) complete node; (e) flatten interrupted before and after the `node.json` rewrite; (f) drop interrupted after `node.json` removal; (g) corrupt `node.json` beside a healthy node: nothing reclaimed, the healthy node served, the other quarantined; (h) node with a foreign `boot_id`, listed and not listed in `synced.json`. Plus the existing SDK restart test (SIGKILL and SIGTERM) still green 3 times.
+- *Done (session 7):*
+  - `forkvm-vmm::recover` (now `pub mod`): `recover(ctx) -> Recovery {nodes, quarantined, deleted, reclaimed_layers, reclaim_skipped}`; deletes `layers/*.tmp`, `.mem` without `.fvl`, node dirs without `node.json`; quarantines a committed node whose `node.json` is unreadable, names a missing file or layer, or was written in another boot (or records none) and is not in `synced.json`; reclaims unreferenced layers only when nothing is quarantined. `recover_nodes` kept as a wrapper. `sync_data(ctx, ids)` = `syncfs` + `synced.json` (temp, fsync, rename, dir fsync). `boot_id()` from `/proc/sys/kernel/random/boot_id`.
+  - `Node::write_json` records `boot_id`; `Node::drop_node` removes `node.json` first, then unpins, then removes the dir.
+  - Orchestrator: startup uses `recover` and logs deletions/quarantine/reclaim; `/stats` gains `quarantined_nodes` and `quarantined [{id, reason}]` (SDK `Stats.quarantined_nodes`); `sync_data` over all nodes after an image base node is created and at clean shutdown (failures logged, not fatal).
+  - `tests/recover.rs` rewritten as one test per crash point (a)–(h) (8 tests; (e) covers both sides of the flatten rewrite, (f) also forces `drop_node` to fail after the un-commit with a read-only `layers/` and checks the restart finishes the drop). **Test replaced, with justification:** the M5 test `recovers_nodes_and_reclaims_unreferenced_layers` asserted that a node with a missing layer is skipped *and* the reclaim still runs (bug B2) and that a node dir without `node.json` is kept (B4); ADR-007 reverses both. Its other checks (chains, owner tables, pins, orphan reclaim, drop reclaims everything) moved into (d) unchanged. `crates/forkvm-orch/tests/api.rs` gains `quarantined_nodes_are_reported_in_stats`.
+  - SDK tests now use a session-owned data root `$FORKVM_DATA/sdk-tests` (wiped at session start, `images` symlinked): the main data dir's image base node predates `boot_id`, would be quarantined, and would stop every start from reclaiming layers, breaking the "1 layer" check. This makes the tests hermetic; no test assertion changed.
+  - *Acceptance:* 3 consecutive rounds: `tests/recover.rs` 8/8 on the temp fs and on the btrfs data fs; `cargo test --workspace` 40 passed / 1 ignored; `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager` 13 / 1; `FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm` 17 passed; SDK 5 passed (incl. restart after SIGKILL and SIGTERM). B2–B5 fixed (B5 as the quarantine guard).
 
 **Task 6: harness hooks in `forkvm-vmm`** (ADR-006, ADR-008). Snapshot type selectable per checkpoint (harness-only "always Full"); `Env::take_fault_trace` / `Node::set_fault_trace` with `fault.trace` persistence and loading in `recover_nodes`; resolver and trace recording per spawn rather than only through the `Ctx` template if that is simpler.
 - *Acceptance:* KVM test: record a trace on a donor running a fixed command, spawn again with prefetch, the second env's session reports `prefetched_pages > 0` and fewer demand faults for the same command, and its guest state is correct; a Full checkpoint of a restored env spawns correctly with the File backend.
@@ -154,7 +161,7 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 ## Next exact step
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **M6 task 5** from the drafts in `docs/drafts/m6-task5/` (see its README); delete that directory in the task 5 commit. Then STOP for review.
+2. M6 tasks 1–5 are done. **Stop for review** before task 6 (harness hooks in `forkvm-vmm`, ADR-006/008), then tasks 7–10 per the M6 plan. Decide what to do with the legacy node in `~/forkvm-data` (see Known gaps).
 
 ## Verified facts
 
@@ -255,6 +262,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - `Node` gained fields `depth`, `timings`, `spawns`; `Env` gained `timings` and private chain state; `Ctx` gained `max_parallel_spawns` (8) and `pager` (session template). `MemBackend` is `Copy`.
 - After a checkpoint, `Env::node` becomes the new node's id (so the next node's `parent` is right).
 - A checkpoint that fails after the pause still resumes the VM and removes the partial node/layer. Since task 3 the env is then marked `chain_broken` (I8) and refuses checkpoint/fork.
+- **Legacy nodes are quarantined.** Nodes written before task 5 have no `boot_id` in `node.json` and are not in `synced.json`, so an orchestrator started on a data dir that holds them quarantines them and keeps every layer (reclaim skipped) until they are resolved. `~/forkvm-data` holds one such node (`nodes/494d60887b57fcdb`, the old `base` image base node, + its 2 layer files). To clear it: with no orchestrator running, delete `~/forkvm-data/nodes/*` and `~/forkvm-data/layers/*` (the next `POST /envs` cold-boots a new base). Left as is on purpose (data outside the repo).
 - **A failed resume leaves the VM paused** (review of task 3, finding 5; not fixed): if `PATCH /vm Resumed` fails in `Env::checkpoint`, the env is marked `chain_broken` (I8) but stays paused, so later execs hang until their timeout. Destroying the env is the only way out.
 - Guest clocksource is `tsc`; forcing `clocksource=kvm-clock` in boot args would make `clock_realtime` effective but changes the pinned boot args (not done).
 
@@ -279,7 +287,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 ## Session log
 
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
-- **2026-11-17, session 7:** task 3 review items folded in (A12 Full case Z6, stronger `m6_checkpoint` test); task 4 finished (FIEMAP default, ADR-009).
+- **2026-11-17, session 7:** task 3 review items folded in (A12 Full case Z6, stronger `m6_checkpoint` test); task 4 finished (FIEMAP default, ADR-009); task 5 (ADR-007 recovery, quarantine, `synced.json`, crash-point tests).
 - **2026-11-17, session 5 (design only):** M6 design. ADR-004…008 and matching ARCHITECTURE edits (checkpoint order, I7, I8, crash consistency, trace ownership, benchmark path and method); M6 plan with acceptance per task; Part B recommendations. Found B1–B5 by code reading. No source file changed; suite still 29 passed / 1 ignored.
 - **2026-11-16/17, session 4:** M5 complete (`forkvm-orch`, `recover_nodes`, `python/forkvm_sdk`, 5 SDK acceptance tests); flattener wired to the policy; no design decision changed.
 - **2026-11-16, session 3 (cont.):** experiments A3/A4/A9 (`examples/probe_m4.rs`); M4 complete except optional compaction (Diff checkpoint, Uffd spawn, flattener, `Session::abort`, `tests/m4_deep.rs`); found the extent-scan cost (Y4) and the Uffd dirty-set over-approximation (Y2).

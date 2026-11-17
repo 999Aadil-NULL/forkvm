@@ -97,6 +97,8 @@ class Stats:
     layers: int
     counters: dict[str, int] = field(default_factory=dict)
     latency_ms: dict[str, dict[str, float]] = field(default_factory=dict)
+    #: Committed nodes the orchestrator's startup recovery did not serve.
+    quarantined_nodes: int = 0
 
 
 class Client:
@@ -216,4 +218,5 @@ class Client:
             layers=r["layers"],
             counters=dict(r["counters"]),
             latency_ms={k: dict(v) for k, v in r["latency_ms"].items()},
+            quarantined_nodes=int(r.get("quarantined_nodes", 0)),
         )

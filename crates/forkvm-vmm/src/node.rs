@@ -114,6 +114,9 @@ impl Node {
             "depth": self.depth,
             "flat_mem": self.flat_mem.as_ref().map(|p| rel_to_env_dir(ctx, p)),
             "config": {"vcpus": self.config.vcpus, "mem_mib": self.config.mem_mib, "boot_args": self.config.boot_args},
+            // Host-crash guard (ARCHITECTURE §3.5): recovery serves a node
+            // from another boot only if synced.json lists it.
+            "boot_id": crate::recover::boot_id()?,
         });
         let dir = self.dir(ctx);
         let tmp = dir.join("node.json.tmp");
@@ -287,9 +290,16 @@ impl Node {
         self.adopt_flat(ctx, flat)
     }
 
-    /// Unpin `top_layer`, unlink the files of every reclaimed layer
-    /// (`forkvm_pager::store::remove_files`), remove `nodes/<nid>/`.
+    /// Remove `node.json` first (un-commit, I7), then unpin `top_layer` and
+    /// unlink the files of every reclaimed layer
+    /// (`forkvm_pager::store::remove_files`), then remove `nodes/<nid>/`. A
+    /// crash after the first step leaves an uncommitted node dir, which
+    /// recovery deletes together with its now unreferenced layers (§3.5).
     pub fn drop_node(self, ctx: &Ctx) -> io::Result<()> {
+        match fs::remove_file(self.dir(ctx).join("node.json")) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
         ctx.unpin_layer(&self.top_layer)?;
         match fs::remove_dir_all(self.dir(ctx)) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),

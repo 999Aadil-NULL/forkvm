@@ -5,16 +5,20 @@ and (on WSL2) under the kvm group::
 
     sg kvm -c "FORKVM_KVM_TESTS=1 .venv/bin/pytest python/forkvm_sdk/tests -q"
 
-Each test gets its own orchestrator process on a free port, serving
-``$FORKVM_DATA`` (default ``~/forkvm-data``). An orchestrator owns its data
-directory: at startup it kills stray Firecracker processes there and reclaims
-unreferenced layers, so do not run these tests while another orchestrator or
-the Rust KVM tests use the same directory.
+Each test gets its own orchestrator process on a free port. All of them serve
+one data root owned by the test session, ``$FORKVM_DATA/sdk-tests`` (default
+``~/forkvm-data/sdk-tests``; same filesystem as the images, which it links
+to). It is wiped at session start, so every session starts with no nodes and
+pays one cold boot per image; within a session the image base node is reused.
+A private root keeps the tests independent of whatever an orchestrator left
+in the main data dir (since M6 task 5, nodes the recovery cannot vouch for are
+quarantined and stop it from reclaiming layers, ARCHITECTURE §3.5).
 """
 
 from __future__ import annotations
 
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -48,8 +52,9 @@ def _free_port() -> int:
 class Daemon:
     """One ``forkvm-orch`` process that tests can stop and restart."""
 
-    def __init__(self, binary: Path, extra_args: list[str]) -> None:
+    def __init__(self, binary: Path, data: Path, extra_args: list[str]) -> None:
         self.binary = binary
+        self.data = data
         self.extra_args = extra_args
         self.port = _free_port()
         self.url = f"http://127.0.0.1:{self.port}"
@@ -58,7 +63,14 @@ class Daemon:
 
     def start(self) -> None:
         assert self.proc is None
-        args = [str(self.binary), "--listen", f"127.0.0.1:{self.port}", *self.extra_args]
+        args = [
+            str(self.binary),
+            "--data",
+            str(self.data),
+            "--listen",
+            f"127.0.0.1:{self.port}",
+            *self.extra_args,
+        ]
         self.proc = subprocess.Popen(args, stdout=self.log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 30
         while True:
@@ -106,13 +118,26 @@ def orch_binary() -> Path:
     return REPO / "target" / "debug" / "forkvm-orch"
 
 
+@pytest.fixture(scope="session")
+def data_root() -> Path:
+    """Fresh session data root on the main data filesystem, images linked in."""
+    main = Path(os.environ.get("FORKVM_DATA", Path.home() / "forkvm-data"))
+    root = main / "sdk-tests"
+    if root.exists():
+        shutil.rmtree(root)
+    for d in ("envs", "nodes", "layers"):
+        (root / d).mkdir(parents=True)
+    (root / "images").symlink_to((main / "images").resolve())
+    return root
+
+
 @pytest.fixture
-def make_daemon(orch_binary: Path) -> Iterator[Callable[..., Daemon]]:
+def make_daemon(orch_binary: Path, data_root: Path) -> Iterator[Callable[..., Daemon]]:
     """Factory for orchestrators; each starts from a clean tree (image base nodes only)."""
     daemons: list[Daemon] = []
 
     def make(*extra_args: str) -> Daemon:
-        d = Daemon(orch_binary, list(extra_args))
+        d = Daemon(orch_binary, data_root, list(extra_args))
         daemons.append(d)
         d.start()
         with d.client() as c:

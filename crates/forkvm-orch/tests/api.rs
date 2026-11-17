@@ -70,3 +70,33 @@ fn error_statuses_and_empty_state_over_http() {
 
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// M6 task 5: a node the startup recovery cannot vouch for is reported in
+/// `/stats` (`quarantined_nodes`) and left on disk; an uncommitted node dir
+/// is deleted.
+#[test]
+fn quarantined_nodes_are_reported_in_stats() {
+    let data: PathBuf = std::env::temp_dir().join(format!("forkvm-orch-quarantine-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(data.join("nodes/nbroken")).unwrap();
+    std::fs::write(data.join("nodes/nbroken/node.json"), b"{not json").unwrap();
+    std::fs::create_dir_all(data.join("nodes/nhalf")).unwrap();
+    std::fs::write(data.join("nodes/nhalf/vmstate"), b"x").unwrap();
+    let ctx = Ctx::new(data.clone(), PathBuf::from("/nonexistent/firecracker"));
+    let orch = Orch::start(ctx, OrchConfig::default()).expect("start");
+
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let listener = rt.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+    let addr = listener.local_addr().unwrap();
+    rt.spawn(async move { axum::serve(listener, router(orch)).await });
+
+    let (st, stats) = http(addr, "GET", "/stats", None);
+    assert_eq!(st, 200);
+    assert_eq!(stats["quarantined_nodes"].as_u64(), Some(1), "{stats}");
+    assert_eq!(stats["quarantined"][0]["id"].as_str(), Some("nbroken"));
+    assert_eq!(stats["nodes"].as_u64(), Some(0));
+    assert!(data.join("nodes/nbroken/node.json").exists(), "a quarantined node must not be deleted");
+    assert!(!data.join("nodes/nhalf").exists(), "an uncommitted node dir must be deleted");
+    drop(rt);
+    let _ = std::fs::remove_dir_all(&data);
+}

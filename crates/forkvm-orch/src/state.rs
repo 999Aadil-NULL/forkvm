@@ -5,7 +5,8 @@
 
 use crate::error::ApiError;
 use forkvm_vmm::{
-    CheckpointTimings, Ctx, Env, ExecResult, FlattenPolicy, Flattener, MemBackend, Node, SpawnTimings, VmConfig,
+    CheckpointTimings, Ctx, Env, ExecResult, FlattenPolicy, Flattener, MemBackend, Node, Quarantined, SpawnTimings,
+    VmConfig,
 };
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -111,6 +112,9 @@ pub struct Orch {
     live: Arc<Semaphore>,
     flattener: Flattener,
     stats: Mutex<Stats>,
+    /// Committed nodes the startup recovery did not serve (§3.5). Nothing of
+    /// them is deleted; an operator must resolve them.
+    quarantined: Vec<Quarantined>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -200,8 +204,11 @@ fn spawn_many(ctx: &Ctx, node: &Node, n: usize) -> io::Result<Vec<Env>> {
 }
 
 impl Orch {
-    /// Blocking startup: kill stray Firecracker processes, clear `envs/`,
-    /// rebuild the layer store and node tree from disk.
+    /// Blocking startup (ARCHITECTURE §3.5): kill stray Firecracker
+    /// processes, clear `envs/`, then `forkvm_vmm::recover` (serve committed
+    /// nodes, delete uncommitted leftovers, quarantine what cannot be
+    /// vouched for, reclaim unreferenced layers only if nothing was
+    /// quarantined).
     pub fn start(ctx: Ctx, cfg: OrchConfig) -> io::Result<Arc<Orch>> {
         for d in ["images", "layers", "nodes", "envs"] {
             fs::create_dir_all(ctx.data.join(d))?;
@@ -213,10 +220,11 @@ impl Orch {
             fs::remove_dir_all(entry.path())?;
             removed += 1;
         }
-        let recovered = forkvm_vmm::recover_nodes(&ctx)?;
+        let recovery = forkvm_vmm::recover(&ctx)?;
+        let quarantined = recovery.quarantined;
         let mut nodes = HashMap::new();
         let mut image_bases = HashMap::new();
-        for node in recovered {
+        for node in recovery.nodes {
             let image_base =
                 fs::read_to_string(node.dir(&ctx).join(IMAGE_BASE_MARKER)).ok().map(|s| s.trim().to_string());
             if let Some(image) = &image_base {
@@ -225,9 +233,13 @@ impl Orch {
             nodes.insert(node.id.clone(), Arc::new(NodeSlot { node: Arc::new(RwLock::new(node)), image_base }));
         }
         eprintln!(
-            "forkvm-orch: startup: killed {killed} stray firecracker(s), removed {removed} stale env dir(s), recovered {} node(s), {} layer(s)",
+            "forkvm-orch: startup: killed {killed} stray firecracker(s), removed {removed} stale env dir(s), recovered {} node(s), {} layer(s); deleted {} uncommitted leftover(s); quarantined {} node(s); reclaimed {} layer(s){}",
             nodes.len(),
-            ctx.store.lock().map(|s| s.len()).unwrap_or(0)
+            ctx.store.lock().map(|s| s.len()).unwrap_or(0),
+            recovery.deleted.len(),
+            quarantined.len(),
+            recovery.reclaimed_layers,
+            if recovery.reclaim_skipped { " (reclaim skipped: quarantined nodes)" } else { "" }
         );
         let ctx = Arc::new(ctx);
         let flattener = Flattener::start(ctx.clone(), cfg.flatten)?;
@@ -241,6 +253,7 @@ impl Orch {
             image_locks: Mutex::new(HashMap::new()),
             flattener,
             stats: Mutex::new(Stats::default()),
+            quarantined,
         }))
     }
 
@@ -319,7 +332,11 @@ impl Orch {
         .await??;
         lock(&self.stats).count("image_cold_boots");
         lock(&self.image_bases).insert(image.to_string(), node.id.clone());
-        Ok(self.register_node(node, Some(image.to_string())))
+        let slot = self.register_node(node, Some(image.to_string()));
+        // Host-crash guard (§3.5): an image base node is long-lived, so make
+        // it (and every other node so far) durable now.
+        self.sync_nodes().await;
+        Ok(slot)
     }
 
     pub async fn create_env(&self, image: &str) -> Result<String, ApiError> {
@@ -564,18 +581,35 @@ impl Orch {
             "max_live_envs": self.cfg.max_live_envs,
             "nodes": lock(&self.nodes).len(),
             "layers": self.ctx.store.lock().map(|s| s.len()).unwrap_or(0),
+            "quarantined_nodes": self.quarantined.len(),
+            "quarantined": self.quarantined.iter().map(|q| serde_json::json!({"id": q.id, "reason": q.reason})).collect::<Vec<_>>(),
             "counters": stats.counters,
             "latency_ms": stats.latency,
         })
     }
 
-    /// Destroy every live env (graceful shutdown). Nodes stay on disk.
+    /// Destroy every live env (graceful shutdown), then make every node
+    /// durable (`syncfs` + `synced.json`, §3.5). Nodes stay on disk.
     pub async fn shutdown(&self) {
         let ids: Vec<String> = lock(&self.envs).keys().cloned().collect();
         for id in ids {
             if let Err(e) = self.delete_env(&id).await {
                 eprintln!("forkvm-orch: shutdown: env {id}: {}", e.message);
             }
+        }
+        self.sync_nodes().await;
+    }
+
+    /// `forkvm_vmm::sync_data` for every node in the table. Failures are
+    /// reported, not fatal: the only cost is that those nodes would be
+    /// quarantined after a host crash.
+    async fn sync_nodes(&self) {
+        let ids: Vec<String> = lock(&self.nodes).keys().cloned().collect();
+        let ctx = self.ctx.clone();
+        match blocking(move || forkvm_vmm::sync_data(&ctx, &ids)).await {
+            Ok(Ok(())) => lock(&self.stats).count("data_syncs"),
+            Ok(Err(e)) => eprintln!("forkvm-orch: sync of the data dir failed: {e}"),
+            Err(e) => eprintln!("forkvm-orch: sync of the data dir failed: {}", e.message),
         }
     }
 }
