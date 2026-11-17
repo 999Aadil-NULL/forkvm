@@ -70,7 +70,7 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 `[LABOR]`, but tasks 1–5 touch the checkpoint and recovery paths: do them in order, one commit each, and stop on any failed gate. Everything that boots VMs runs under `sg kvm -c "…"`. All CSVs go to `results/<host-label>/` (keep each under 5 MB) with a run-metadata JSON next to them.
 
-**Task 1: experiments, before any product code changes.** New `crates/forkvm-vmm/examples/probe_m6.rs`; results go into "Verified facts" as Z1…, and A12–A14 below are closed.
+**Task 1 ✅ (session 6): experiments, before any product code changes.** New `crates/forkvm-vmm/examples/probe_m6.rs`; results go into "Verified facts" as Z1…, and A12–A14 below are closed.
 - *A12 (gates task 3).* After a Diff `snapshot/create` returns and the VM is resumed: `/proc/<fc pid>/fd` holds no descriptor on `<lid>.mem` or `vmstate`; a guest helper then dirties 64 MiB; the SHA-256, size, mtime and extent bitmap of `<lid>.mem` are unchanged 5 s later. Then a second Diff contains the helper's pages (the dirty log was reset at the first snapshot, not lost at resume). 5 runs, File-restored and Uffd-restored parent.
 - *A13 (gates task 4).* On ≥ 20 fresh Diff files (both parent backends, idle and 64 MiB dirty): the bitmap built from one `FIEMAP` walk equals the `SEEK_DATA/SEEK_HOLE` bitmap, scanning in both orders. Record every extent flag seen (`DELALLOC`, `UNWRITTEN`, `ENCODED`, `NOT_ALIGNED`, …) and the extent count. No timing conclusions here.
 - *A14 (information only).* Where does the scan time go: time the SEEK scan on a fresh Diff as is, after `fdatasync`, and 2 s later. This tells whether the cost is tied to unwritten-back data (Y4's guess).
@@ -132,7 +132,7 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 ## Next exact step
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **M6 task 1** (experiments A12–A14, `examples/probe_m6.rs`), then tasks 2–10 of the M6 plan above in order. Do not start task 3 before A12 is recorded, nor task 4 before A13.
+2. **M6 task 2** (`forkvm-bench` skeleton + `ckpt-stall`), then tasks 3–5. Task 1 is done: A12 and A13 passed (Z1, Z2), so tasks 3 and 4 are unblocked.
 
 ## Verified facts
 
@@ -194,6 +194,15 @@ Observed on the target machine, session 3, M4 (`examples/probe_m4.rs`, `tests/m4
 | Y6 | Flattening a depth-8 chain of a 512 MiB guest (`Chain::materialize` + ingest as a new base) took ≈ 0.9–1.0 s (3 runs). An env spawned before its node was flattened keeps working from the old chain (I6), and the old layers are reclaimed once it is destroyed. |
 | Y7 | When a pager session ends with an error, the session thread SIGKILLs the Firecracker pid from the handshake's `SO_PEERCRED`; the process is gone within the 5 s the test allows (typically immediately). |
 
+Observed on the target machine, session 6, M6 task 1 (`examples/probe_m6.rs`, 5 invocations × 5 runs × {File, Uffd parent}, 2 vCPU / 512 MiB guest; raw output in `results/wsl2-nested/m6-task1/`). Timings are probe printouts, not benchmark results.
+
+| # | Fact |
+|---|---|
+| Z1 (A12 ✓, 50/50 runs) | After a Diff `snapshot/create` returns, Firecracker has **no** fd and no mapping on the memory file or vmstate (checked while still paused, right after resume, and ≥ 5 s later). While a guest job wrote 64 MiB into tmpfs after the resume (concurrently with the host scanning the file), the memory file's sha256, size, `st_blocks`, mtime, ctime and extent map and the vmstate's sha256/mtime/ctime stayed identical. A second Diff then held ≥ 16 384 pages; end to end, a Uffd child of the first node does not see the tmpfs file and a Uffd child of the second (base + d1 + d2) sees it with the parent's sha256. So the dirty log is reset at `snapshot/create` and nothing written after the resume is lost or leaks backwards. ADR-004's precondition holds. |
+| Z2 (A13 ✓, 100/100 files) | On fresh Diff files (both parent backends; idle 4.1k–9.7k pages, 64 MiB dirty 19k–22k pages; 984–1 928 extents) one `FS_IOC_FIEMAP` walk without `FIEMAP_FLAG_SYNC` (1 024 extents per call, 2 calls) gives exactly the SEEK page set, whichever scanner runs first, and both are stable across 4 rescans. Before writeback **every** extent carries `DELALLOC|UNKNOWN` (no `UNWRITTEN`, `ENCODED`, `NOT_ALIGNED`, `SHARED` seen); after `fdatasync` no flags but `LAST`. No misaligned extents (I2). Counting DELALLOC extents as data is therefore required, and correct here. |
+| Z3 (A14 ✓) | The SEEK scan cost is tied to delayed-allocation (not yet written back) data, and is paid on **every** scan, not only the first: as is 50–1 035 ms (typ. 230–350 ms), rescans equally slow; 2 s later still 228–1 053 ms (writeback had not run); after `fdatasync` (48–143 ms) 1.4–2.9 ms. FIEMAP on the same not-yet-written-back files: 1.2–15 ms. |
+| Z4 | A raw pause → Diff create → reflink → resume took 40–55 ms in these runs; `snapshot/create` alone is most of it. |
+
 Observed by running code in the sandbox (kernel 6.18, ext4):
 
 | # | Fact |
@@ -204,14 +213,11 @@ Observed by running code in the sandbox (kernel 6.18, ext4):
 
 ## To verify by experiment (M2/M4) — do not assume
 
-A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in session 3 (see X1–X8, Y1–Y3); A7 resolved in session 2 (W5).
+A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in session 3 (see X1–X8, Y1–Y3); A7 resolved in session 2 (W5); A12, A13 confirmed and A14 confirmed in M6 task 1 (Z1–Z4).
 
 | # | Assumption | Where it matters | How to check |
 |---|---|---|---|
 | A11 | CRIU works under WSL2 for the Docker baseline. | M6 task 9 | try; report "not runnable" with the error if not |
-| A12 | After `snapshot/create` returns, Firecracker holds no descriptor on the memory file or vmstate and never writes them again; the dirty log is reset at the snapshot, so pages written after the resume appear in the next Diff. | ADR-004 (§3.2 order) | M6 task 1 |
-| A13 | On the btrfs data fs, `FIEMAP` on a freshly written Diff file gives the same page set as `SEEK_DATA/SEEK_HOLE`, whatever flags the extents carry. | M6 task 4 | M6 task 1 |
-| A14 | The SEEK scan's cost on fresh Diff files comes from data not yet written back (Y4's guess). | choice of remedy | M6 task 1 |
 
 ## Known gaps and gotchas
 
@@ -247,6 +253,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4).
 - **2026-11-17, session 5 (design only):** M6 design. ADR-004…008 and matching ARCHITECTURE edits (checkpoint order, I7, I8, crash consistency, trace ownership, benchmark path and method); M6 plan with acceptance per task; Part B recommendations. Found B1–B5 by code reading. No source file changed; suite still 29 passed / 1 ignored.
 - **2026-11-16/17, session 4:** M5 complete (`forkvm-orch`, `recover_nodes`, `python/forkvm_sdk`, 5 SDK acceptance tests); flattener wired to the policy; no design decision changed.
 - **2026-11-16, session 3 (cont.):** experiments A3/A4/A9 (`examples/probe_m4.rs`); M4 complete except optional compaction (Diff checkpoint, Uffd spawn, flattener, `Session::abort`, `tests/m4_deep.rs`); found the extent-scan cost (Y4) and the Uffd dirty-set over-approximation (Y2).

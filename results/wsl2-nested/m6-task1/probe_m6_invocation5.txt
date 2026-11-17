@@ -1,0 +1,60 @@
+probe_m6: base node e2a0682012434b34 (Full), 5 run(s) x {File, Uffd}
+run 0 parent=File
+    d1 (idle): cond=SeekAsIs first=334.5ms seek[334.5/337.0/360.0]ms fiemap[2.3/3.3]ms | seek: 6060 pages, 1180 extents | fiemap: 1180 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1180), ("DELALLOC", 1180)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 49.0ms (create 46.4ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=FdatasyncThenSeek first=1.5ms (fdatasync 94.3ms) seek[1.5/1.6/1.5]ms fiemap[1.1/0.8]ms | seek: 19272 pages, 1067 extents | fiemap: 1067 extents in 2 calls, flags [("LAST", 1)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 0 parent=Uffd
+    d1 (idle): cond=Later2sSeek first=1051.6ms seek[1051.6/1034.0/1008.0]ms fiemap[5.3/5.0]ms | seek: 10437 pages, 1988 extents | fiemap: 1988 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1988), ("DELALLOC", 1988)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 56.5ms (create 53.3ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=FiemapFirst first=13.9ms seek[54.6/54.7]ms fiemap[13.9/1.4/1.6]ms | seek: 19392 pages, 1150 extents | fiemap: 1150 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 148), ("DELALLOC", 148)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 1 parent=File
+    d1 (idle): cond=FdatasyncThenSeek first=1.5ms (fdatasync 54.7ms) seek[1.5/1.5/1.4]ms fiemap[1.1/1.4]ms | seek: 4673 pages, 1030 extents | fiemap: 1030 extents in 2 calls, flags [("LAST", 1)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 54.6ms (create 50.1ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=Later2sSeek first=421.1ms seek[421.1/417.5/411.0]ms fiemap[2.9/2.8]ms | seek: 21589 pages, 1259 extents | fiemap: 1259 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1259), ("DELALLOC", 1259)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 1 parent=Uffd
+    d1 (idle): cond=FiemapFirst first=5.2ms seek[1043.4/985.7]ms fiemap[5.2/5.0/4.7]ms | seek: 10231 pages, 1974 extents | fiemap: 1974 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1974), ("DELALLOC", 1974)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 61.3ms (create 57.9ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=SeekAsIs first=290.1ms seek[290.1/285.9/286.6]ms fiemap[1.6/1.8]ms | seek: 19326 pages, 1102 extents | fiemap: 1102 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1102), ("DELALLOC", 1102)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 2 parent=File
+    d1 (idle): cond=Later2sSeek first=361.4ms seek[361.4/380.5/368.2]ms fiemap[12.1/2.5]ms | seek: 6302 pages, 1232 extents | fiemap: 1232 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1232), ("DELALLOC", 1232)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 59.4ms (create 54.8ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=FiemapFirst first=1.7ms seek[272.0/281.6]ms fiemap[1.7/1.7/1.8]ms | seek: 19270 pages, 1067 extents | fiemap: 1067 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1067), ("DELALLOC", 1067)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 2 parent=Uffd
+    d1 (idle): cond=SeekAsIs first=1035.3ms seek[1035.3/1049.8/1042.6]ms fiemap[5.1/5.1]ms | seek: 10188 pages, 1963 extents | fiemap: 1963 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1963), ("DELALLOC", 1963)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 62.1ms (create 58.3ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=FdatasyncThenSeek first=1.8ms (fdatasync 91.1ms) seek[1.8/1.7/1.7]ms fiemap[1.4/0.9]ms | seek: 19315 pages, 1125 extents | fiemap: 1125 extents in 2 calls, flags [("LAST", 1)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 3 parent=File
+    d1 (idle): cond=FiemapFirst first=1.9ms seek[337.7/340.7]ms fiemap[1.9/1.9/2.1]ms | seek: 6314 pages, 1183 extents | fiemap: 1183 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1183), ("DELALLOC", 1183)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 41.2ms (create 38.7ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=SeekAsIs first=273.0ms seek[273.0/282.7/267.0]ms fiemap[1.6/2.5]ms | seek: 19269 pages, 1057 extents | fiemap: 1057 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1057), ("DELALLOC", 1057)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 3 parent=Uffd
+    d1 (idle): cond=FdatasyncThenSeek first=2.8ms (fdatasync 78.6ms) seek[2.8/2.9/2.8]ms fiemap[1.4/1.2]ms | seek: 10274 pages, 1980 extents | fiemap: 1980 extents in 2 calls, flags [("LAST", 1)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 70.1ms (create 66.7ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=Later2sSeek first=318.9ms seek[318.9/308.5/314.1]ms fiemap[1.8/1.8]ms | seek: 19356 pages, 1134 extents | fiemap: 1134 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1134), ("DELALLOC", 1134)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 4 parent=File
+    d1 (idle): cond=SeekAsIs first=346.4ms seek[346.4/365.3/349.8]ms fiemap[1.9/2.1]ms | seek: 6089 pages, 1205 extents | fiemap: 1205 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1205), ("DELALLOC", 1205)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 63.2ms (create 57.9ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=FdatasyncThenSeek first=1.4ms (fdatasync 71.5ms) seek[1.4/1.3/1.3]ms fiemap[0.8/0.7]ms | seek: 19263 pages, 1074 extents | fiemap: 1074 extents in 2 calls, flags [("LAST", 1)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+run 4 parent=Uffd
+    d1 (idle): cond=Later2sSeek first=963.8ms seek[963.8/952.8/984.1]ms fiemap[4.7/5.1]ms | seek: 10453 pages, 1976 extents | fiemap: 1976 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1976), ("DELALLOC", 1976)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d1: stall 53.7ms (create 51.0ms); refs paused=[] resumed=[] later=[]; mem unchanged=true vmstate unchanged=true bitmap unchanged=true
+    d2 (64 MiB): cond=FiemapFirst first=1.9ms seek[302.5/306.6]ms fiemap[1.9/1.8/1.9]ms | seek: 19415 pages, 1122 extents | fiemap: 1122 extents in 2 calls, flags [("LAST", 1), ("UNKNOWN", 1122), ("DELALLOC", 1122)], misaligned 0 | equal(data)=true equal(all)=true seek_stable=true
+    A12 d2: child of n1 sees tmpfs file: absent; child of n2 sha256 matches the parent's: true
+
+=== summary ===
+A12: 10 of 10 run(s) passed; failures: []
+A13: 20 fresh diff files; FIEMAP(non-UNWRITTEN) == SEEK on 20; FIEMAP(all) == SEEK on 20; SEEK unstable across rescans on 0; FIEMAP flags seen (extent counts): {"DELALLOC": 19590, "LAST": 20, "UNKNOWN": 19590}
+A14: first scan, FdatasyncThenSeek: n=5 values(ms)=["1.4", "1.5", "1.5", "1.8", "2.8"]
+A14: first scan, FiemapFirst: n=5 values(ms)=["1.7", "1.9", "1.9", "5.2", "13.9"]
+A14: first scan, Later2sSeek: n=5 values(ms)=["318.9", "361.4", "421.1", "963.8", "1051.6"]
+A14: first scan, SeekAsIs: n=5 values(ms)=["273.0", "290.1", "334.5", "346.4", "1035.3"]
+A14: fdatasync(ms) = ["94.3", "54.7", "91.1", "78.6", "71.5"]
