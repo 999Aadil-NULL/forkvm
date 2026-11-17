@@ -80,6 +80,7 @@ SUMMARY_METRICS = (
     "disk_reflink_ms",
     "scan_ms",
     "index_write_ms",
+    "scan_verify_ms",
     "table_build_ms",
     "layer_ingest_ms",
     "resume_ms",

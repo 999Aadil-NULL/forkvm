@@ -29,7 +29,8 @@ common options:
   --warmup N         discarded warm-up repetitions per cell (default 3)
   --quick            5 measured repetitions, reduced sweep
   --variants a,b     variants to interleave (subcommand specific)
-  --dirty 0,16,...   dirty sizes in MiB (ckpt-stall)";
+  --dirty 0,16,...   dirty sizes in MiB (ckpt-stall)
+  --verify-scan      run both extent scanners on every ingest; fail on a difference";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

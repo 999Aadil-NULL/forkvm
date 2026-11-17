@@ -10,6 +10,7 @@
 //! round-robin. No row is ever removed.
 
 use crate::harness::{self, bench_ctx, ms, Csv, HostState, Opts};
+use forkvm_pager::ExtentScanner;
 use forkvm_vmm::{CheckpointOrder, Ctx, Env, MemBackend, Node, VmConfig};
 use std::fs;
 use std::io;
@@ -24,17 +25,23 @@ const SETTLE: Duration = Duration::from_millis(200);
 const DIRTY_HELPER: &str =
     "import mmap,sys\nn=int(sys.argv[1])\nm=mmap.mmap(-1,n)\nfor i in range(0,n,4096):\n    m[i]=1\nm.close()";
 
-/// Variants compared by this subcommand; each maps to a `Ctx` setting.
+/// Variants compared by this subcommand; each maps to `Ctx` settings.
 /// `ingest-in-pause` is the pre-ADR-004 pause window (the task-2 baseline
-/// `current`), `resume-first` is ARCHITECTURE §3.2 as amended by ADR-004.
-pub const VARIANTS: &[&str] = &["ingest-in-pause", "resume-first"];
+/// `current`), `resume-first` is ARCHITECTURE §3.2 as amended by ADR-004
+/// with the SEEK scanner, `fiemap` is `resume-first` with the FIEMAP scanner
+/// (M6 task 4). `--verify-scan` runs the other scanner too on every ingest.
+pub const VARIANTS: &[&str] = &["ingest-in-pause", "resume-first", "fiemap"];
+const DEFAULT_VARIANTS: &[&str] = &["ingest-in-pause", "resume-first"];
 
 fn apply_variant(ctx: &mut Ctx, v: &str) -> io::Result<()> {
-    ctx.checkpoint_order = match v {
-        "ingest-in-pause" => CheckpointOrder::IngestInPause,
-        "resume-first" => CheckpointOrder::ResumeFirst,
+    let (order, scanner) = match v {
+        "ingest-in-pause" => (CheckpointOrder::IngestInPause, ExtentScanner::Seek),
+        "resume-first" => (CheckpointOrder::ResumeFirst, ExtentScanner::Seek),
+        "fiemap" => (CheckpointOrder::ResumeFirst, ExtentScanner::Fiemap),
         other => return Err(io::Error::other(format!("unknown ckpt-stall variant {other}; known: {VARIANTS:?}"))),
     };
+    ctx.checkpoint_order = order;
+    ctx.scan.scanner = scanner;
     Ok(())
 }
 
@@ -50,6 +57,7 @@ const HEADER: &[&str] = &[
     "disk_reflink_ms",
     "scan_ms",
     "index_write_ms",
+    "scan_verify_ms",
     "table_build_ms",
     "layer_ingest_ms",
     "resume_ms",
@@ -106,7 +114,8 @@ fn one(ctx: &Ctx, base: &Node, cell: &Cell) -> io::Result<(Duration, forkvm_vmm:
 pub fn run(opts: &Opts) -> io::Result<()> {
     let mut ctx = bench_ctx(opts)?;
     let variants: Vec<String> =
-        opts.variants.clone().unwrap_or_else(|| VARIANTS.iter().map(|s| s.to_string()).collect());
+        opts.variants.clone().unwrap_or_else(|| DEFAULT_VARIANTS.iter().map(|s| s.to_string()).collect());
+    ctx.scan.verify = opts.verify_scan;
     for v in &variants {
         apply_variant(&mut ctx, v)?;
     }
@@ -127,6 +136,7 @@ pub fn run(opts: &Opts) -> io::Result<()> {
         serde_json::json!({
             "subcommand": "ckpt-stall",
             "variants": variants,
+            "verify_scan": opts.verify_scan,
             "dirty_mib": dirties,
             "parent_backends": ["File", "Uffd"],
             "reps": opts.reps,
@@ -172,6 +182,7 @@ pub fn run(opts: &Opts) -> io::Result<()> {
                     ms(t.disk_reflink),
                     ms(t.scan),
                     ms(t.index_write),
+                    ms(t.scan_verify),
                     ms(t.table_build),
                     ms(t.layer_ingest),
                     ms(t.resume),

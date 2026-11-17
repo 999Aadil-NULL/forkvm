@@ -17,6 +17,7 @@ pub struct Opts {
     pub quick: bool,
     pub variants: Option<Vec<String>>,
     pub dirty: Option<Vec<u32>>,
+    pub verify_scan: bool,
     pub argv: Vec<String>,
 }
 
@@ -32,6 +33,7 @@ impl Opts {
             quick: false,
             variants: None,
             dirty: None,
+            verify_scan: false,
             argv: std::env::args().collect(),
         };
         let mut reps_given = false;
@@ -49,6 +51,7 @@ impl Opts {
                 }
                 "--warmup" => o.warmup = val()?.parse().map_err(|e| format!("--warmup: {e}"))?,
                 "--quick" => o.quick = true,
+                "--verify-scan" => o.verify_scan = true,
                 "--variants" => o.variants = Some(val()?.split(',').map(str::to_string).collect()),
                 "--dirty" => {
                     o.dirty = Some(

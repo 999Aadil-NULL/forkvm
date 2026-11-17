@@ -68,6 +68,9 @@ pub struct Ctx {
     /// Where `Env::checkpoint` ingests the layer (ADR-004). Only benchmarks
     /// change the default.
     pub checkpoint_order: CheckpointOrder,
+    /// Extent scanner for diff ingest (D6; M6 task 4). From
+    /// `FORKVM_EXTENT_SCANNER` (`seek` | `fiemap`) and `FORKVM_VERIFY_SCAN=1`.
+    pub scan: forkvm_pager::ScanConfig,
     /// Fault injection for tests. All zero in production.
     pub inject: Injections,
 }
@@ -92,6 +95,7 @@ impl Ctx {
             pager: forkvm_pager::SessionConfig::default(),
             post_fork_on_spawn: true,
             checkpoint_order: CheckpointOrder::default(),
+            scan: forkvm_pager::ScanConfig::default(),
             inject: Injections::default(),
         }
     }
@@ -120,7 +124,9 @@ impl Ctx {
 
     /// `$FORKVM_DATA` (default `~/forkvm-data`), `$FORKVM_FIRECRACKER`
     /// (default: `firecracker` on `PATH`, then `~/.local/bin/firecracker`)
-    /// and `$FORKVM_MAX_PARALLEL_SPAWNS` (default 8).
+    /// `$FORKVM_MAX_PARALLEL_SPAWNS` (default 8), `$FORKVM_EXTENT_SCANNER`
+    /// (`seek` default, or `fiemap`) and `$FORKVM_VERIFY_SCAN` (`1` = run both
+    /// scanners on every ingest and fail on any difference).
     pub fn from_env() -> io::Result<Self> {
         let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))?;
         let data = std::env::var_os("FORKVM_DATA").map(PathBuf::from).unwrap_or_else(|| home.join("forkvm-data"));
@@ -140,6 +146,17 @@ impl Ctx {
         if let Some(n) = std::env::var("FORKVM_MAX_PARALLEL_SPAWNS").ok().and_then(|v| v.parse().ok()) {
             ctx.max_parallel_spawns = n;
         }
+        ctx.scan.scanner = match std::env::var("FORKVM_EXTENT_SCANNER").as_deref() {
+            Err(_) | Ok("") | Ok("seek") => forkvm_pager::ExtentScanner::Seek,
+            Ok("fiemap") => forkvm_pager::ExtentScanner::Fiemap,
+            Ok(other) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("FORKVM_EXTENT_SCANNER must be seek or fiemap, not {other:?}"),
+                ))
+            }
+        };
+        ctx.scan.verify = std::env::var("FORKVM_VERIFY_SCAN").as_deref() == Ok("1");
         Ok(ctx)
     }
 }

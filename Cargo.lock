@@ -88,6 +88,7 @@ dependencies = [
 name = "forkvm-bench"
 version = "0.1.0"
 dependencies = [
+ "forkvm-pager",
  "forkvm-vmm",
  "serde_json",
 ]

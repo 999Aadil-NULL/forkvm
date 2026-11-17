@@ -2,7 +2,7 @@
 
 mod common;
 use common::*;
-use forkvm_pager::layer::{Layer, PAGE_SIZE};
+use forkvm_pager::layer::{ExtentScanner, Layer, ScanConfig, PAGE_SIZE};
 use forkvm_pager::store::remove_files;
 use forkvm_pager::{Chain, LayerStore, OwnerTable};
 
@@ -75,6 +75,40 @@ fn sparse_ingest_recovers_exactly_the_written_pages() {
         assert_eq!(got, want, "layer {i}: extent map disagrees with pages written");
     }
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// M6 task 4: both extent scanners recover exactly the written pages
+/// (including all-zero written pages, V3), on freshly written files (data
+/// not yet written back) and after `fdatasync`, and agree with each other
+/// (verify mode).
+#[test]
+fn seek_and_fiemap_scanners_recover_the_written_pages() {
+    for scanner in [ExtentScanner::Seek, ExtentScanner::Fiemap] {
+        for synced in [false, true] {
+            let dir = test_dir(&format!("scan-{scanner:?}-{synced}"));
+            let (chain, model) = random_chain(&dir, MEM_PAGES, 6, 4321);
+            assert!(model.contains(&ZERO_TAG), "the chain must contain explicitly written zero pages");
+            for (i, l) in chain.layers().iter().enumerate().skip(1) {
+                if synced {
+                    std::fs::File::open(l.mem_path()).unwrap().sync_all().unwrap();
+                }
+                let idx2 = dir.join(format!("rescan-{i}.fvl"));
+                let cfg = ScanConfig { scanner, verify: true };
+                let (re, st) =
+                    Layer::ingest_sparse_with(l.mem_path(), &idx2, l.id(), l.parent().unwrap(), MEM_PAGES, cfg)
+                        .unwrap();
+                let want: Vec<u64> = l.present_iter().collect();
+                let got: Vec<u64> = re.present_iter().collect();
+                assert!(!want.is_empty());
+                assert_eq!(
+                    got, want,
+                    "{scanner:?} (synced {synced}), layer {i}: extent map disagrees with pages written"
+                );
+                assert!(st.extents > 0);
+            }
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
 }
 
 #[test]

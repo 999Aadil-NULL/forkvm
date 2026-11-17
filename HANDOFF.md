@@ -105,11 +105,17 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
   - *Acceptance (a):* 3 consecutive rounds of `cargo test --workspace` (31 passed, 1 ignored; the 2 new KVM tests count as passed when skipped), `FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm` (10 passed) and the 5 SDK tests: all green. (b) and (c) passed 3/3 after the test fix (plus 3 earlier runs of (c)). Note: the vmm KVM count of 10 = fc_api 1 + m1 1 + m2 1 + m3 1 + m4 3 + recover 1 + m6 2.
   - *Acceptance (d):* `results/wsl2-nested/ckpt-stall-20261117T050827Z.csv` and `…T060227Z.csv` (2 variants × 8 cells × (3 + 100); ≈ 54 min each). The two runs were made back to back in one agent session with nothing else running, not in two separate login sessions. Ratio of median **parent stall** resume-first / ingest-in-pause, 95 % bootstrap interval, run 1 | run 2: File 0 MiB 0.128 [0.118, 0.132] | 0.154 [0.147, 0.158]; File 16 0.139 | 0.156; File 64 0.218 | 0.247; File 256 0.450 [0.436, 0.471] | 0.428 [0.413, 0.442]; Uffd 0 0.052 [0.049, 0.055] | 0.061 [0.059, 0.064]; Uffd 16 0.063 | 0.075; Uffd 64 0.094 | 0.103; Uffd 256 0.234 | 0.216. Every interval excludes 1 in both runs: **the parent stall is shorter in every cell.** Median stall with resume-first: 42–44 ms (File, idle) to 292–414 ms (256 MiB dirty, where the snapshot write dominates). **Checkpoint latency** (`checkpoint_total`): no measurable difference (ratios 0.97–1.00; one cell per run excluded 1, a different cell each time and by ≤ 3 %), as ADR-004 said.
 
-**Task 4: scan method** (only if A13 passed).
+**Task 4 ⏳ (session 6, stopped before adoption): scan method** (A13 passed).
 - Add a `FIEMAP` extent scanner next to the SEEK one in `forkvm-pager`, selectable (default SEEK). I1–I3 stay asserted for both.
 - *Adoption rule, fixed now:* make FIEMAP the default iff (i) in a debug mode that runs both scanners on every ingest, the bitmaps are equal on every checkpoint of two full `ckpt-stall` runs and of the M4 and SDK suites; (ii) M4's rebase oracle passes 5/5 with FIEMAP; (iii) the ratio of median `scan` time FIEMAP/SEEK has a 95 % interval entirely below 0.7 in both runs, for both parent backends. Otherwise SEEK stays, the scanner stays selectable for bare-metal reruns, and the result is recorded here.
 - If adopted: ADR-009 amending D6's "(`lseek(SEEK_DATA/SEEK_HOLE)`)" in the same commit, with the CSVs as evidence.
 - *Acceptance:* the rule's three checks are run and their outcome written down either way; pager unit tests cover the FIEMAP scanner on the same sparse-file cases as SEEK (including an all-zero written page, V3).
+- *Done (session 6):* `forkvm-pager`: `ExtentScanner {Seek (default), Fiemap}`, `ScanConfig {scanner, verify}`, `Layer::ingest_sparse_with`, `fiemap_bitmap` (no `FIEMAP_FLAG_SYNC`; DELALLOC = data, UNWRITTEN = hole, NOT_ALIGNED/INLINE/TAIL refused, I2 alignment checked), `IngestStats::verify`. `Ctx::scan` from `FORKVM_EXTENT_SCANNER` (`seek`|`fiemap`) and `FORKVM_VERIFY_SCAN=1`; `CheckpointTimings::scan_verify`; bench variant `fiemap`, flag `--verify-scan`, CSV column `scan_verify_ms`. Pager test `seek_and_fiemap_scanners_recover_the_written_pages` (both scanners, fresh and fdatasynced files, verify on; passes on tmp and on the btrfs data fs).
+- *Adoption rule, all three checks PASS:*
+  - (i) verify mode (both scanners on every ingest, any difference fails the checkpoint): no difference in 2 × 1 648 diff ingests of the two full runs below, in 5 runs of the M4 suite and in the SDK suite (both with `FORKVM_EXTENT_SCANNER=fiemap FORKVM_VERIFY_SCAN=1`).
+  - (ii) M4 incl. the rebase oracle with FIEMAP: 5/5.
+  - (iii) `results/wsl2-nested/ckpt-stall-20261117T065939Z.csv` and `…T074240Z.csv` (variants resume-first vs fiemap, `--verify-scan`, 8 cells × (3 + 100), ≈ 46 min each, back to back in one session): ratio of median `scan` FIEMAP/SEEK 0.005–0.007 in every cell in both runs, all 95 % intervals ≤ 0.007 (File: median 204–313 ms → 1.3–2.1 ms; Uffd: 908–941 ms → 4.6–4.8 ms).
+- **Not done (where session 6 stopped):** FIEMAP is still **not** the default; ADR-009 (amending D6's `lseek(SEEK_DATA/SEEK_HOLE)` wording) is not written; the suites have not been run with FIEMAP as default.
 
 **Task 5: implement ADR-007.**
 - `recover_nodes`: delete uncommitted node dirs and index-less `.mem` files; quarantine unreadable nodes and skip the reclaim when any exists; `Node::drop_node` removes `node.json` first; `node.json` gains `boot_id`; orchestrator `syncfs` + `synced.json` after an image base node and at clean shutdown; `/stats` gains `quarantined_nodes`.
@@ -144,8 +150,16 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 ## Next exact step
 
+Session 6 stopped on request in the middle of M6 task 4, after the adoption measurements and before adoption. Commit "WIP: M6 task 4 incomplete – …". Nothing is running.
+
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **M6 task 4** (FIEMAP scanner under the adoption rule), then task 5. Tasks 1–3 are done.
+2. **Finish task 4 (adopt FIEMAP; the rule passed, see the M6 plan):**
+   - flip the default: `#[default]` on `ExtentScanner::Fiemap` in `crates/forkvm-pager/src/layer.rs`, and in `Ctx::from_env` (`crates/forkvm-vmm/src/lib.rs`) treat unset/empty `FORKVM_EXTENT_SCANNER` as `fiemap`; update the doc comments that say SEEK is the default; in `forkvm-bench`, `resume-first` still pins SEEK explicitly (keep).
+   - write ADR-009 in ARCHITECTURE.md and amend D6 / §4.2 (`lseek(SEEK_DATA/SEEK_HOLE)` → one `FS_IOC_FIEMAP` walk without SYNC, delalloc = data, unwritten = hole; SEEK selectable; evidence = the two CSVs + checks (i)/(ii)).
+   - re-run with the new default: `cargo test --workspace`, `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager`, `sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm -- --test-threads 1"` and the SDK suite, 3× each; clippy/fmt/ruff; commit task 4.
+   - Untested so far: the default flip itself, and `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager` since task 4's pager changes.
+3. **Task 5** from the drafts in `docs/drafts/m6-task5/` (README there lists what is drafted and what is still missing; nothing in it has been compiled). Delete that directory in the task 5 commit.
+4. Then STOP for review (tasks 6+ were out of scope for session 6).
 
 ## Verified facts
 
@@ -267,7 +281,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
-- **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5.
+- **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
 - **2026-11-17, session 5 (design only):** M6 design. ADR-004…008 and matching ARCHITECTURE edits (checkpoint order, I7, I8, crash consistency, trace ownership, benchmark path and method); M6 plan with acceptance per task; Part B recommendations. Found B1–B5 by code reading. No source file changed; suite still 29 passed / 1 ignored.
 - **2026-11-16/17, session 4:** M5 complete (`forkvm-orch`, `recover_nodes`, `python/forkvm_sdk`, 5 SDK acceptance tests); flattener wired to the policy; no design decision changed.
 - **2026-11-16, session 3 (cont.):** experiments A3/A4/A9 (`examples/probe_m4.rs`); M4 complete except optional compaction (Diff checkpoint, Uffd spawn, flattener, `Session::abort`, `tests/m4_deep.rs`); found the extent-scan cost (Y4) and the Uffd dirty-set over-approximation (Y2).

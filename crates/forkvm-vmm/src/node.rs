@@ -48,6 +48,8 @@ pub struct CheckpointTimings {
     pub scan: Duration,
     /// Writing and fsyncing the layer index.
     pub index_write: Duration,
+    /// Second, checking extent scan (`Ctx::scan.verify`), else 0.
+    pub scan_verify: Duration,
     /// Building the new chain's owner table from the parent's.
     pub table_build: Duration,
     pub resume: Duration,
@@ -416,8 +418,9 @@ pub(crate) fn ingest_layer(
             Ok((Arc::new(layer), Arc::new(OwnerTable::base(mem_pages))))
         }
         Some((pid, ptable, depth)) => {
-            let (layer, st) = Layer::ingest_sparse_with_stats(&mem, &idx, id, pid, mem_pages)?;
+            let (layer, st) = Layer::ingest_sparse_with(&mem, &idx, id, pid, mem_pages, ctx.scan)?;
             tm.scan = st.scan;
+            tm.scan_verify = st.verify;
             tm.index_write = st.index_write;
             tm.extents = st.extents;
             // The new layer sits at chain index `depth` (old chain length).

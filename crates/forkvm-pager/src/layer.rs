@@ -100,6 +100,132 @@ pub struct IngestStats {
     pub index_write: Duration,
     /// Data extents found by the scan.
     pub extents: u64,
+    /// Time of the second, checking scan (`ScanConfig::verify`), else 0.
+    pub verify: Duration,
+}
+
+/// How the presence bitmap of a sparse diff is derived from its extent map
+/// (D6). M6 task 4: `Fiemap` is selectable; see HANDOFF for the adoption rule.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ExtentScanner {
+    /// `lseek(SEEK_DATA/SEEK_HOLE)` loop (D6 as written).
+    #[default]
+    Seek,
+    /// `FS_IOC_FIEMAP` without `FIEMAP_FLAG_SYNC`; delayed-allocation extents
+    /// count as data, unwritten (preallocated) extents as holes (HANDOFF Z2).
+    Fiemap,
+}
+
+/// Scanner choice for `Layer::ingest_sparse_with`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScanConfig {
+    pub scanner: ExtentScanner,
+    /// Also run the other scanner and fail the ingest unless both give the
+    /// same bitmap (adoption rule (i), debug mode).
+    pub verify: bool,
+}
+
+impl ExtentScanner {
+    fn other(self) -> ExtentScanner {
+        match self {
+            ExtentScanner::Seek => ExtentScanner::Fiemap,
+            ExtentScanner::Fiemap => ExtentScanner::Seek,
+        }
+    }
+
+    fn scan(self, mem: &File, mem_pages: u64) -> io::Result<(Bitmap, u64)> {
+        match self {
+            ExtentScanner::Seek => extent_bitmap(mem, mem_pages),
+            ExtentScanner::Fiemap => fiemap_bitmap(mem, mem_pages),
+        }
+    }
+}
+
+const FS_IOC_FIEMAP: libc::c_ulong = 0xC020_660B;
+const FIEMAP_EXTENT_LAST: u32 = 0x1;
+const FIEMAP_EXTENT_NOT_ALIGNED: u32 = 0x100;
+const FIEMAP_EXTENT_DATA_INLINE: u32 = 0x200;
+const FIEMAP_EXTENT_DATA_TAIL: u32 = 0x400;
+const FIEMAP_EXTENT_UNWRITTEN: u32 = 0x800;
+const FIEMAP_BATCH: usize = 1024;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct FiemapExtent {
+    fe_logical: u64,
+    fe_physical: u64,
+    fe_length: u64,
+    fe_reserved64: [u64; 2],
+    fe_flags: u32,
+    fe_reserved: [u32; 3],
+}
+
+#[repr(C)]
+struct Fiemap {
+    fm_start: u64,
+    fm_length: u64,
+    fm_flags: u32,
+    fm_mapped_extents: u32,
+    fm_extent_count: u32,
+    fm_reserved: u32,
+    fm_extents: [FiemapExtent; FIEMAP_BATCH],
+}
+
+/// Presence bitmap from `FS_IOC_FIEMAP`. Returns the bitmap and the number of
+/// data extents. Refuses extents whose data is not block-mapped at page
+/// granularity (inline, tail, not aligned) and unaligned boundaries (I2).
+fn fiemap_bitmap(mem: &File, mem_pages: u64) -> io::Result<(Bitmap, u64)> {
+    let size = mem_pages * PAGE_SIZE as u64;
+    let page = PAGE_SIZE as u64;
+    let mut bitmap = Bitmap::new(mem_pages);
+    let mut extents = 0;
+    let mut start = 0u64;
+    let mut fm = Box::new(Fiemap {
+        fm_start: 0,
+        fm_length: 0,
+        fm_flags: 0,
+        fm_mapped_extents: 0,
+        fm_extent_count: FIEMAP_BATCH as u32,
+        fm_reserved: 0,
+        fm_extents: [FiemapExtent::default(); FIEMAP_BATCH],
+    });
+    'calls: while start < size {
+        fm.fm_start = start;
+        fm.fm_length = size - start;
+        fm.fm_flags = 0; // no FIEMAP_FLAG_SYNC: do not force writeback
+        fm.fm_mapped_extents = 0;
+        // SAFETY: `fm` is a valid fiemap header followed by FIEMAP_BATCH extent
+        // slots, as fm_extent_count says; the fd is valid for the call.
+        if unsafe { libc::ioctl(mem.as_raw_fd(), FS_IOC_FIEMAP, &mut *fm as *mut Fiemap) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let n = fm.fm_mapped_extents as usize;
+        if n == 0 {
+            break;
+        }
+        for e in &fm.fm_extents[..n.min(FIEMAP_BATCH)] {
+            let flags = e.fe_flags;
+            if flags & (FIEMAP_EXTENT_NOT_ALIGNED | FIEMAP_EXTENT_DATA_INLINE | FIEMAP_EXTENT_DATA_TAIL) != 0 {
+                return invalid(format!(
+                    "I2 violated: extent at {} has flags {flags:#x} (data not block-mapped)",
+                    e.fe_logical
+                ));
+            }
+            let end = (e.fe_logical + e.fe_length).min(size);
+            if !e.fe_logical.is_multiple_of(page) || !end.is_multiple_of(page) {
+                return invalid(format!("I2 violated: extent [{}, {end}) is not page aligned", e.fe_logical));
+            }
+            if flags & FIEMAP_EXTENT_UNWRITTEN == 0 && e.fe_logical < end {
+                bitmap.set_range(e.fe_logical / page, end / page);
+                extents += 1;
+            }
+            start = e.fe_logical + e.fe_length;
+            if flags & FIEMAP_EXTENT_LAST != 0 {
+                break 'calls;
+            }
+        }
+    }
+    Ok((bitmap, extents))
 }
 
 pub struct Layer {
@@ -214,6 +340,20 @@ impl Layer {
         parent: LayerId,
         mem_pages: u64,
     ) -> io::Result<(Layer, IngestStats)> {
+        Self::ingest_sparse_with(mem_path, idx_path, id, parent, mem_pages, ScanConfig::default())
+    }
+
+    /// [`Layer::ingest_sparse_with_stats`] with an explicit extent scanner.
+    /// With `scan.verify` the other scanner runs too and the ingest fails
+    /// unless both bitmaps are equal.
+    pub fn ingest_sparse_with(
+        mem_path: &Path,
+        idx_path: &Path,
+        id: LayerId,
+        parent: LayerId,
+        mem_pages: u64,
+        scan: ScanConfig,
+    ) -> io::Result<(Layer, IngestStats)> {
         let mem = File::open(mem_path)?;
         let size = mem.metadata()?.len();
         // I3
@@ -232,9 +372,25 @@ impl Layer {
         }
         let mut stats = IngestStats::default();
         let t = Instant::now();
-        let (bitmap, extents) = extent_bitmap(&mem, mem_pages)?;
+        let (bitmap, extents) = scan.scanner.scan(&mem, mem_pages)?;
         stats.scan = t.elapsed();
         stats.extents = extents;
+        if scan.verify {
+            let t = Instant::now();
+            let other = scan.scanner.other();
+            let (check, _) = other.scan(&mem, mem_pages)?;
+            stats.verify = t.elapsed();
+            if check != bitmap {
+                let first = (0..mem_pages).find(|&p| check.get(p) != bitmap.get(p)).unwrap_or(0);
+                return invalid(format!(
+                    "extent scanners disagree on {}: {:?} {} pages, {other:?} {} pages, first difference at pfn {first}",
+                    mem_path.display(),
+                    scan.scanner,
+                    bitmap.count_ones(),
+                    check.count_ones()
+                ));
+            }
+        }
         let present = bitmap.count_ones();
         let t = Instant::now();
         write_index(idx_path, id, Some(parent), mem_pages, present, Some(&bitmap))?;
