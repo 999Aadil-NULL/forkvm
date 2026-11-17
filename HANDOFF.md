@@ -139,7 +139,10 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
   - Tests: `tests/m6_hooks.rs` — `fault_trace_recorded_by_donor_is_prefetched_by_later_spawns` (Diff node depth 2; donor with recording runs a fixed Python workload; trace stored and persisted; next Uffd spawn prefetched ≈ 20k pages and took 137 demand faults vs the donor's 3 654 in one printout, same output and marker; `prefetch: false` prefetches nothing) and `always_full_checkpoint_of_a_restored_env` (Uffd and File parents; Full node depth 1 with all 131 072 pages, File child sees disk + tmpfs state; the next Diff chains on it). `tests/recover.rs` + `fault_trace_is_recovered_and_malformed_ones_ignored`. 4/4 runs green.
   - Suite: workspace 46 passed / 1 ignored; pager (REQUIRE_UFFD) 13 / 1; vmm KVM 22; SDK 5.
 
-**Task 7: `rq1-latency`, `rq1-memory`, `rq1-density`** per SPEC §2 and §4 (guest memory 256 MiB–2 GiB, fan-out 1–64, dirty size), with the §10 method. Sweeps that cannot fit a 7 GiB host are capped and the cap is written into the CSV and the metadata, never dropped silently.
+**Task 7 ✅ (session 9, code + quick runs; full runs overnight): `rq1-latency`, `rq1-memory`, `rq1-density`** per SPEC §2 and §4 (guest memory 256 MiB–2 GiB, fan-out 1–64, dirty size), with the §10 method. Sweeps that cannot fit a 7 GiB host are capped and the cap is written into the CSV and the metadata, never dropped silently.
+
+- *Done (session 9):* `crates/forkvm-bench/src/rq1.rs`. Schemes (ADR-008, pinned per repetition): `diff-uffd` (default fork: Diff + Uffd children) and `full-file` (`SnapshotMode::AlwaysFull`, File children sharing the page cache). Every repetition forks a fresh parent spawned from the Full base node of its guest size (one cold boot per size per run). Cap rule (in metadata; capped cells written once as `status=capped` rows): `(clones + 1) × 128 MiB > 0.6 × MemAvailable at start` — on this host fan-outs ≥ 32 are capped. `rq1-latency`: guest 256/512/1024/2048 MiB × fan-out 1/4/8/16/32/64 × dirty 0/64 MiB; metric = `Env::fork` call → all children answered PostFork, plus checkpoint and per-child spawn breakdown. `rq1-memory`: 8 clones of a 512 MiB guest, workloads `idle` and `python` (stdlib imports + compute; **stand-in for SPEC's "run test suite" until M7's task images exist**); per child PSS/RSS/Private_Dirty/Shared_Clean and bench-process RSS ÷ clones (the pager lives in the bench process). `rq1-density`: idle clones of one node spawned until ΣPSS + bench RSS growth > 2048 MiB, 64 clones, or MemAvailable < 1 GiB. Shared helpers moved to `harness.rs` (`dirty`, `sh`, `base_node`, `smaps_kib`). Default reps: 30 (latency, memory), 5 (density).
+- *Acceptance (quick):* each `--quick` run finished and wrote CSV + metadata: latency 27 s, memory 82 s, density 52 s (`results/wsl2-nested-quick/`; smoke output, not results). Full runs: see "Overnight runs".
 
 **Task 8: `rq2-depth`**, d = 1…32, all five schemes, per-fork rows with latency breakdown, bytes written, layer pages, **pages identical to the parent chain** (ADR-005, computed offline after the run), fault service time p50/p99 from pager stats, time to first exec.
 
@@ -173,7 +176,14 @@ Session 8 stopped after task 6 because its context was running low (tasks 5b and
 
 ## Overnight runs
 
-None yet. (Tasks 7–10 will add the full `rq1-*`, `rq2-depth`, `baselines` and `all` commands here.)
+Run in a terminal, **one at a time, nothing else running** (no orchestrator, tests or builds), in this order. Each writes `results/wsl2-nested/<name>-<UTC>.csv` + `.meta.json`. Durations are estimates from the quick runs.
+
+```bash
+cd ~/forkvm && cargo build --release -p forkvm-bench
+# RQ1, sequential (≈ 2–3 h total: latency 1.5–2.5 h, memory ≈ 15 min, density ≈ 15 min)
+nohup sg kvm -c "set -e; for c in rq1-latency rq1-memory rq1-density; do target/release/forkvm-bench \$c --host-label wsl2-nested; done" > ~/forkvm-rq1.log 2>&1 &
+```
+Check `tail ~/forkvm-rq1.log` in the morning: it must end with `rq1-density: full-file rep 5: …`; a failure stops the chain (`set -e`).
 
 ## Verified facts
 

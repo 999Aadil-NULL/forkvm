@@ -18,6 +18,8 @@ pub struct Opts {
     pub variants: Option<Vec<String>>,
     pub dirty: Option<Vec<u32>>,
     pub verify_scan: bool,
+    /// `--reps` was given (subcommands with another default keep theirs otherwise).
+    pub reps_given: bool,
     pub argv: Vec<String>,
 }
 
@@ -34,6 +36,7 @@ impl Opts {
             variants: None,
             dirty: None,
             verify_scan: false,
+            reps_given: false,
             argv: std::env::args().collect(),
         };
         let mut reps_given = false;
@@ -70,6 +73,7 @@ impl Opts {
         if o.quick && !reps_given {
             o.reps = 5;
         }
+        o.reps_given = reps_given;
         Ok(o)
     }
 }
@@ -262,4 +266,55 @@ pub fn out_paths(opts: &Opts, name: &str) -> (PathBuf, PathBuf) {
 
 pub fn ms(d: std::time::Duration) -> String {
     format!("{:.3}", d.as_secs_f64() * 1e3)
+}
+
+/// Guest dirty helper: write one byte into every page of `argv[1]` bytes of
+/// fresh anonymous memory, then exit. The pages are dirty in the guest's
+/// physical memory (and so in the next Diff) whether or not the process lives
+/// on. tmpfs is not used because it is capped at half the guest RAM.
+pub const DIRTY_HELPER: &str =
+    "import mmap,sys\nn=int(sys.argv[1])\nm=mmap.mmap(-1,n)\nfor i in range(0,n,4096):\n    m[i]=1\nm.close()";
+
+/// Dirty `mib` MiB of fresh guest memory (no-op for 0).
+pub fn dirty(env: &forkvm_vmm::Env, mib: u32) -> io::Result<()> {
+    if mib == 0 {
+        return Ok(());
+    }
+    let n = (mib as u64) << 20;
+    let r = env.exec(&["python3", "-c", DIRTY_HELPER, &n.to_string()], 300_000)?;
+    if r.code != Some(0) {
+        return Err(io::Error::other(format!("dirty helper failed: {}", String::from_utf8_lossy(&r.stderr))));
+    }
+    Ok(())
+}
+
+/// Run a shell command in the guest; error unless it exits 0. Returns stdout.
+pub fn sh(env: &forkvm_vmm::Env, cmd: &str, timeout_ms: u64) -> io::Result<String> {
+    let r = env.exec(&["sh", "-c", cmd], timeout_ms)?;
+    if r.code != Some(0) {
+        return Err(io::Error::other(format!("{cmd:?} failed: {}", String::from_utf8_lossy(&r.stderr))));
+    }
+    Ok(String::from_utf8_lossy(&r.stdout).trim().to_string())
+}
+
+/// Cold-boot `image` with `config` and take its Full checkpoint (D3): the
+/// fixed starting node of a run.
+pub fn base_node(ctx: &Ctx, image: &str, config: &forkvm_vmm::VmConfig) -> io::Result<forkvm_vmm::Node> {
+    let mut cold = forkvm_vmm::Env::create(ctx, image, config)?;
+    let base = cold.checkpoint(ctx);
+    cold.destroy(ctx)?;
+    base
+}
+
+/// A `kB` field of `/proc/<pid>/smaps_rollup` (e.g. "Pss:"), 0 if unreadable.
+pub fn smaps_kib(pid: u32, key: &str) -> u64 {
+    fs::read_to_string(format!("/proc/{pid}/smaps_rollup"))
+        .ok()
+        .and_then(|s| s.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()))
+        .unwrap_or(0)
+}
+
+/// `MemAvailable` in KiB.
+pub fn mem_available_kib() -> u64 {
+    meminfo("MemAvailable:")
 }

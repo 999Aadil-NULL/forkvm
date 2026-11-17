@@ -18,13 +18,6 @@ use std::time::{Duration, Instant};
 
 const SETTLE: Duration = Duration::from_millis(200);
 
-/// Guest dirty helper: write one byte into every page of `argv[1]` bytes of
-/// fresh anonymous memory, then exit. The pages are dirty in the guest's
-/// physical memory (and so in the next Diff) whether or not the process lives
-/// on. tmpfs is not used because it is capped at half the guest RAM.
-const DIRTY_HELPER: &str =
-    "import mmap,sys\nn=int(sys.argv[1])\nm=mmap.mmap(-1,n)\nfor i in range(0,n,4096):\n    m[i]=1\nm.close()";
-
 /// Variants compared by this subcommand; each maps to `Ctx` settings.
 /// `ingest-in-pause` is the pre-ADR-004 pause window (the task-2 baseline
 /// `current`), `resume-first` is ARCHITECTURE §3.2 as amended by ADR-004
@@ -80,23 +73,11 @@ struct Cell {
     dirty_mib: u32,
 }
 
-fn dirty(env: &Env, mib: u32) -> io::Result<()> {
-    if mib == 0 {
-        return Ok(());
-    }
-    let n = (mib as u64) << 20;
-    let r = env.exec(&["python3", "-c", DIRTY_HELPER, &n.to_string()], 120_000)?;
-    if r.code != Some(0) {
-        return Err(io::Error::other(format!("dirty helper failed: {}", String::from_utf8_lossy(&r.stderr))));
-    }
-    Ok(())
-}
-
 fn one(ctx: &Ctx, base: &Node, cell: &Cell) -> io::Result<(Duration, forkvm_vmm::CheckpointTimings, HostState)> {
     let host = HostState::now();
     let mut env = base.spawn(ctx, cell.backend)?;
     let r = (|| {
-        dirty(&env, cell.dirty_mib)?;
+        harness::dirty(&env, cell.dirty_mib)?;
         std::thread::sleep(SETTLE);
         let t = Instant::now();
         let node = env.checkpoint(ctx)?;
@@ -144,7 +125,7 @@ pub fn run(opts: &Opts) -> io::Result<()> {
             "settle_ms": SETTLE.as_millis() as u64,
             "guest": {"vcpus": config.vcpus, "mem_mib": config.mem_mib},
             "fixed_node": "Full checkpoint of a cold-booted env, made once per run",
-            "dirty_helper": DIRTY_HELPER,
+            "dirty_helper": harness::DIRTY_HELPER,
         }),
     );
     fs::create_dir_all(meta_path.parent().unwrap_or(&opts.out))?;

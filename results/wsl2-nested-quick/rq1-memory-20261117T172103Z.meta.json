@@ -1,0 +1,40 @@
+{
+  "command_line": [
+    "target/release/forkvm-bench",
+    "rq1-memory",
+    "--quick",
+    "--host-label",
+    "wsl2-nested"
+  ],
+  "cpu_model": "Intel(R) Core(TM) i7-14650HX",
+  "data_root": "/home/aadil/forkvm-data/bench",
+  "firecracker": "Firecracker v1.18.0",
+  "git_commit": "2c3e8af40cb4a0e964fbbeca5919b44a6fcf3f36",
+  "git_diff_sha256": "6aabd4121e32d99dd1c38ecada4ae04e8006688b4ee22e3a654e12ae7d0a07fd",
+  "git_dirty": true,
+  "host_kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "host_label": "wsl2-nested",
+  "image": "base",
+  "mem_total_kib": 7977940,
+  "nproc": "24",
+  "params": {
+    "bench_rss": "VmRSS of the bench process (holds the pager sessions and layer mmaps; SPEC §4 'pager RSS'), divided by clones",
+    "cap_rule": "a cell is capped (status=capped, no measurement) when (clones + 1) x 128 MiB exceeds 0.6 x MemAvailable at start = 3277 MiB",
+    "clones": 4,
+    "measured_reps": 5,
+    "mem_mib": 512,
+    "pss": "Pss of each Firecracker process from /proc/<pid>/smaps_rollup after the workload + 1 s",
+    "reps": 5,
+    "schemes": [
+      "diff-uffd",
+      "full-file"
+    ],
+    "subcommand": "rq1-memory",
+    "warmup": 3,
+    "workloads": {
+      "idle": "1 s after the fork",
+      "python": "python3 -c 'import json, email, http.client, sqlite3, decimal, unittest; print(sum(len(json.dumps(list(range(i)))) for i in range(400)))'"
+    }
+  },
+  "started_utc": "20261117T172103Z"
+}

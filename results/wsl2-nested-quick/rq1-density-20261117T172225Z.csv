@@ -1,0 +1,7 @@
+scheme,mem_mib,budget_mib,rep,warmup,clones,total_pss_kib,bench_rss_kib,stop_reason,mem_available_end_kib
+diff-uffd,512,512,0,1,6,418576,89288,budget,5129708
+full-file,512,512,0,1,17,507374,16,budget,5079056
+diff-uffd,512,512,1,0,7,490636,5392,budget,5086244
+full-file,512,512,1,0,17,512680,8,budget,5073756
+diff-uffd,512,512,2,0,7,491376,4140,budget,5060908
+full-file,512,512,2,0,17,510250,0,budget,4956904

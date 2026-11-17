@@ -12,6 +12,7 @@
 
 mod ckpt_stall;
 mod harness;
+mod rq1;
 
 use std::process::ExitCode;
 
@@ -19,6 +20,9 @@ const USAGE: &str = "usage: forkvm-bench <subcommand> [options]
 
 subcommands:
   ckpt-stall   parent stall and checkpoint latency (M6 task 2)
+  rq1-latency  fork latency vs guest memory, fan-out, dirty size (SPEC RQ1)
+  rq1-memory   per-clone PSS after idle / python workload (SPEC RQ1)
+  rq1-density  clones that fit a fixed RAM budget (SPEC RQ1)
 
 common options:
   --host-label L     label for results/<L>/ (required)
@@ -47,6 +51,9 @@ fn main() -> ExitCode {
     };
     let r = match cmd.as_str() {
         "ckpt-stall" => ckpt_stall::run(&opts),
+        "rq1-latency" => rq1::latency(&opts),
+        "rq1-memory" => rq1::memory(&opts),
+        "rq1-density" => rq1::density(&opts),
         "-h" | "--help" | "help" => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

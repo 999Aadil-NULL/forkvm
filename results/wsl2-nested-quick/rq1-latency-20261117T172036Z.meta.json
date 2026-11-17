@@ -1,0 +1,44 @@
+{
+  "command_line": [
+    "target/release/forkvm-bench",
+    "rq1-latency",
+    "--quick",
+    "--host-label",
+    "wsl2-nested"
+  ],
+  "cpu_model": "Intel(R) Core(TM) i7-14650HX",
+  "data_root": "/home/aadil/forkvm-data/bench",
+  "firecracker": "Firecracker v1.18.0",
+  "git_commit": "2c3e8af40cb4a0e964fbbeca5919b44a6fcf3f36",
+  "git_diff_sha256": "6aabd4121e32d99dd1c38ecada4ae04e8006688b4ee22e3a654e12ae7d0a07fd",
+  "git_dirty": true,
+  "host_kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "host_label": "wsl2-nested",
+  "image": "base",
+  "mem_total_kib": 7977940,
+  "nproc": "24",
+  "params": {
+    "cap_rule": "a cell is capped (status=capped, no measurement) when (clones + 1) x 128 MiB exceeds 0.6 x MemAvailable at start = 3207 MiB",
+    "dirty_helper": "import mmap,sys\nn=int(sys.argv[1])\nm=mmap.mmap(-1,n)\nfor i in range(0,n,4096):\n    m[i]=1\nm.close()",
+    "dirty_mib": [
+      0
+    ],
+    "fanout": [
+      1,
+      4
+    ],
+    "measured_reps": 5,
+    "mem_mib": [
+      512
+    ],
+    "metric": "Env::fork call -> all children answered PostFork (SPEC §4 fork latency)",
+    "reps": 5,
+    "schemes": [
+      "diff-uffd",
+      "full-file"
+    ],
+    "subcommand": "rq1-latency",
+    "warmup": 3
+  },
+  "started_utc": "20261117T172036Z"
+}
