@@ -2,30 +2,65 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-11-16, end of session 3: M0–M4 done)
+## Current state (2026-11-17, end of session 4: M0–M5 done)
 
 Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
 
-- **M0, M1** ✅ (session 2). **M2, M3, M4** ✅ (session 3).
-- **M2** `tests/m2_snapshot.rs` (4/4 runs): Full checkpoint of a cold-booted 512 MiB env, File-backed spawn; marker / counter loop / 64 MiB Python heap sha256 identical in the child; clock skew −0.04 s after PostFork; per-env disk paths; parent keeps running; full reclamation.
-- **M3** `tests/m3_fork.rs` (3/3 parallel runs + 1 serial): fork n = 8, 512 MiB; isolation, identity, PSS sum 187–273 MiB (limit 2048), ≈ 0.8 MiB exclusive disk per child (limit 16).
-- **M4** `tests/m4_deep.rs` (3 tests, 4/4 runs of the file):
-  - *rebase oracle*: base + 4 diff layers (the chain crosses a restore-of-restore); `Chain::materialize` is byte-identical to `snapshot-editor edit-memory rebase` applied in order; cached incremental owner table == table rebuilt from scratch; a spawn through the chain sees identical tmpfs checksums.
-  - *deep chain*: d = 1…8 with fork(2) at every level, continuing in one child and destroying the other and the previous env; at depth 8 all eight values are present in a long-lived process's memory and on disk; sibling isolation at depth 5 (disk, tmpfs, process memory); flatten (direct and via the background `Flattener`) then File-backed spawn and a new short chain below it; GC leaves exactly the base layer's two files, then none.
-  - *pager failure*: `Session::abort` makes the session end as failed and Firecracker is killed (no hung VM).
-  - `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager` green (12 passed, 1 ignored).
-- `cargo test --workspace` → 27 passed, 0 failed, 1 ignored (`compaction_preserves_resolution`). With `FORKVM_KVM_TESTS=1` under `sg kvm` all 7 KVM tests pass. clippy/fmt clean.
-- **KVM tests must run under the kvm group**: `sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm -- --nocapture"` (or from a fresh login after `wsl --shutdown`).
+- **M0, M1** ✅ (session 2). **M2, M3, M4** ✅ (session 3; details in the session log and facts X/Y below). **M5** ✅ (session 4).
+- **M5 — what was built**
+  - `crates/forkvm-orch` (tokio 1.54 + axum 0.8): `state.rs` (env table, node tree, per-env mutex, live-env semaphore, image base nodes, flattener wiring, startup recovery, shutdown), `http.rs` (the nine routes of ARCHITECTURE §8), `error.rs`, `main.rs` (flags: `--data --listen --max-live-envs --vcpus --mem-mib --flatten-fanout --flatten-depth --firecracker`).
+  - `forkvm-vmm::recover_nodes` (`src/recover.rs`): rebuilds the `LayerStore` from `layers/*.fvl` and the nodes from `nodes/*/node.json`, leaves exactly one pin per node top, reclaims layers no node reaches, skips (never deletes) unreadable nodes.
+  - `python/forkvm_sdk` (requests, frozen dataclasses, typed errors `NotFoundError`/`ConflictError`/`CapacityError`), ruff clean.
+- **M5 acceptance** (`python/forkvm_sdk/tests/test_orchestrator.py`, 5 tests, **5/5 consecutive runs green**, each run on a fresh orchestrator process per test):
+  - create env, exec, fork 4, fork one child 4 again, isolation on disk and tmpfs across all 9 envs, inheritance down the tree, destroy everything → `/stats` reports 0 live envs, 1 layer, 1 node;
+  - fork **and** checkpoint return HTTP 409 while an exec runs; the exec is undisturbed; the same fork succeeds afterwards;
+  - orchestrator restart preserves nodes, after SIGKILL (2 stray Firecrackers killed, stale env dirs removed) and after SIGTERM; the recovered nodes spawn with the right state at each level and no new cold boot happens;
+  - flatten policy wired: with `--flatten-fanout 2` a node forked twice becomes File-backed in the background; earlier children keep working; a later spawn sees the same state.
+- **Full suite:** `cargo test --workspace` → **29 passed, 0 failed, 1 ignored** (`compaction_preserves_resolution`). With `FORKVM_KVM_TESTS=1` under `sg kvm`: the 7 Rust KVM tests pass, plus the 5 SDK tests. `FORKVM_REQUIRE_UFFD=1 cargo test -p forkvm-pager` → 12 passed, 1 ignored. `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, `ruff check`, `ruff format --check` clean.
 
-Not done: M4 task 5 (compaction, optional: `LayerStore::compact_into_child` is still `todo!()` with its ignored test), M5–M10.
+How to run:
+
+```bash
+cargo run -p forkvm-orch -- --data ~/forkvm-data --listen 127.0.0.1:7878     # under `sg kvm -c "…"` until a fresh login
+python3 -m venv .venv && .venv/bin/pip install -e python/forkvm_sdk pytest
+sg kvm -c "FORKVM_KVM_TESTS=1 .venv/bin/pytest python/forkvm_sdk/tests -q"   # starts its own orchestrators on free ports
+sg kvm -c "FORKVM_KVM_TESTS=1 cargo test -p forkvm-vmm -- --nocapture"
+```
+
+Not done: M4 task 5 (compaction, optional), M6–M10.
 
 All latency figures in this file are single test printouts on a noisy 7 GiB WSL2 box. **None is a benchmark result**; nothing here may be quoted in README/paper/résumé (project rule "Numbers are measured").
+
+## M5: choices beyond the written spec
+
+None changes a decision D1–D9 or an invariant; no ADR was written. Review these in the M6 design session.
+
+1. **Image base nodes (D3).** `POST /envs {image}` spawns from the image's base node. The first use of an image cold-boots it once, takes a Full checkpoint, destroys the cold-booted env, and marks the node with a file `nodes/<nid>/image_base` containing the image name. This is why "destroy everything" leaves 1 layer. Base nodes cannot be deleted through the API (409). Nothing prewarms an image at build time; the first `POST /envs` after a fresh data dir pays the cold boot.
+2. **One VM shape per orchestrator.** vCPUs and memory come from `--vcpus/--mem-mib` (default 2 / 512) and are baked into each image's base node. The API has no per-env size. Changing the flags does not rebuild an existing base node.
+3. **Exec default timeout 120 s** when the request has no `timeout_ms` (so a stuck command cannot hold the env mutex forever); `timeout_ms: 0` still means none. The exec response also carries `signal`; stdout/stderr are returned as lossy UTF-8 strings.
+4. **D4 semantics as implemented.** exec waits for the env mutex; fork and checkpoint use try-lock and return 409 if an exec, fork or checkpoint is in flight. `DELETE /envs/{id}` on a busy env SIGKILLs its Firecracker first, so the exec in flight fails fast, then destroys it.
+5. **`max_live_envs` is enforced with HTTP 429**, not by queueing (default 16). The transient cold-booted env of item 1 is not counted.
+6. **Orchestrator owns its data dir.** At startup it kills every Firecracker whose cwd is under `envs/`, deletes `envs/*`, and deletes layers no node reaches. Never start one against a data dir that another orchestrator or a running Rust KVM test is using.
+7. **Flattening.** After every fork and spawn the orchestrator calls `Flattener::maybe_submit` (fanout ≥ 8 spawns, or depth > 16, configurable). `DELETE /nodes/{id}` waits (up to 120 s) for a flatten or spawn in flight on that node.
+8. **Fork all-or-nothing.** If any child fails to spawn, the children already started are destroyed and the new node is dropped (this was already `Env::fork` behaviour).
+9. `/stats` latency entries are running count/mean/last/max per phase (`checkpoint.*`, `spawn.*`, `fork.total`, `exec.total`), reset at restart. They are operational counters, **not** benchmark output.
+
+## Open issues (deliberately not touched in M5)
+
+- **Y4 extent-scan stall**: the `SEEK_DATA/SEEK_HOLE` scan dominates a Diff checkpoint's parent stall. Untouched. Remedies to evaluate in M6: `FIEMAP`, or resuming before ingest (the latter changes §3.2's order and needs an ADR).
+- **Y2 Uffd diff over-approximation (A3)**: diffs of Uffd-restored VMs include read-touched pages. Untouched.
+- **Compaction** (M4 task 5): `LayerStore::compact_into_child` is still `todo!()`.
+- **No read/write-file route.** §8 has none, so the SDK has none; M7's `read_file`/`write_file` tools must go through `exec` or §8 must be extended (design question).
+- **No fault-trace recording / prefetch in the orchestrator** (`Ctx::pager.record_trace` is off, `Node::fault_trace` is never set), so scheme S-table+pf cannot be driven through the HTTP API yet.
+- **Backend pinning for RQ2**: the orchestrator always uses `Node::default_backend()`. M6's five schemes need to pin File/Uffd/Walk/Table; `forkvm-bench` can do that by calling `forkvm-vmm` directly rather than through HTTP.
+- A dropped `Env` (not `destroy`ed) still leaks its layer pins; the orchestrator always destroys, including on SIGTERM. After SIGKILL the next startup's recovery cleans up.
+- Recovered nodes lose `spawns` counts and timings (in-memory only), so the fanout policy restarts from zero after a restart.
+- `usermod -aG kvm` is still not effective in the login session used here; KVM work needs `sg kvm -c`. The udev ACL race (X9) stands.
 
 ## Next exact step
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **M5** `[LABOR]`: `crates/forkvm-orch` (tokio + axum) + `python/forkvm_sdk` per ARCHITECTURE §8 and MILESTONES M5. Building blocks ready in `forkvm-vmm`: `Ctx` (owns the `LayerStore`), `Env::{create, exec_full, checkpoint, fork, destroy}`, `Node::{spawn, drop_node, needs_flatten}`, `Flattener` (takes `Arc<RwLock<Node>>`), `node.json` written at checkpoint (id, top_layer, parent, depth, flat_mem, config) for rebuilding the tree at startup. All VMM calls block: use `spawn_blocking`. The orchestrator must (a) serialise exec/fork per env (D4) and return 409 for a fork during an exec, (b) kill stray firecracker processes and rebuild `LayerStore` from `layers/*.fvl` (`Chain::open` / `Layer::open`) + `nodes/*/node.json` at startup, (c) always `destroy` envs (a dropped `Env` leaks its layer pins).
-3. Before or during M6, look at the extent-scan cost (Y4 below): it is the largest part of a Diff checkpoint's parent stall.
+2. **M6** `[LABOR]` (after the M6 design session has decided the open questions above): `crates/forkvm-bench`, `scripts/plot.py`, `scripts/baselines/{docker.sh, criu.sh}` per MILESTONES M6, SPEC §2 and §4. Start with `rq1-latency` on top of `forkvm-vmm` directly (`Env::fork`, `Node::timings`, `Env::timings` already give the SPEC §4 breakdown), writing CSV to `results/<host-label>/`. Verify A11 (CRIU under WSL2) as part of `baselines`.
 
 ## Verified facts
 
@@ -109,6 +144,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - `Session::abort` (new, pager) ends a session as failed, which kills Firecracker; `Session::stop` is the clean path used by `Env::destroy` (which kills Firecracker first).
 - `Env::fork` picks the backend with `Node::default_backend()` (File iff the node has a flat file). The first fork of a cold-booted env is Full + File; every later fork is Diff + Uffd until a node is flattened.
 - Uffd spawn failure after `snapshot/load` errors leaves the accept thread to end by itself (10 s accept timeout); harmless but it holds a chain reference until then.
+- The data dir normally contains one node and two layer files after the SDK tests: the `base` image's base node. `tests/m4_deep.rs` tolerates pre-existing layer files; delete `nodes/*` and `layers/*` (with no orchestrator running) to force a new cold boot.
 - `examples/probe_m2.rs` and `probe_m4.rs` re-run the experiments behind X1–X6 and Y1–Y3.
 - **Pins (I5/I6) as implemented:** a node holds 1 pin on its `top_layer` (from `store.insert`). A spawned env holds 2: one on its spawn node's top (`spawn_pin`, for life, I6) and one on its current `chain_top` (moves at each checkpoint). A cold-booted env holds only the chain-top pin, from its first checkpoint on. `Env::destroy` releases them; **dropping an `Env` without `destroy` kills Firecracker but leaks its pins** (no `Ctx` in `Drop`).
 - `Node` gained fields `depth`, `timings`, `spawns`; `Env` gained `timings` and private chain state; `Ctx` gained `max_parallel_spawns` (8) and `pager` (session template). `MemBackend` is `Copy`.
@@ -136,6 +172,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-11-16/17, session 4:** M5 complete (`forkvm-orch`, `recover_nodes`, `python/forkvm_sdk`, 5 SDK acceptance tests); flattener wired to the policy; no design decision changed.
 - **2026-11-16, session 3 (cont.):** experiments A3/A4/A9 (`examples/probe_m4.rs`); M4 complete except optional compaction (Diff checkpoint, Uffd spawn, flattener, `Session::abort`, `tests/m4_deep.rs`); found the extent-scan cost (Y4) and the Uffd dirty-set over-approximation (Y2).
 - **2026-11-16, session 3 (cont.):** M3 complete (`tests/m3_fork.rs`); found the udev ACL race (X9).
 - **2026-11-16, session 3:** experiments A1/A2/A6/A8/A10 (`examples/probe_m2.rs`); M2 complete (`Env::checkpoint`, `Node::spawn`, `Node::drop_node`, `tests/m2_snapshot.rs`).

@@ -13,11 +13,13 @@ pub mod agent_client;
 mod env;
 pub mod fc_api;
 mod node;
+mod recover;
 pub mod util;
 
 pub use agent_client::ExecResult;
 pub use env::{Env, SpawnTimings};
 pub use node::{CheckpointTimings, FlatLayer, FlattenPolicy, Flattener, MemBackend, Node};
+pub use recover::recover_nodes;
 
 use forkvm_pager::{layer::id_hex, Layer, LayerId, LayerStore};
 use std::io;

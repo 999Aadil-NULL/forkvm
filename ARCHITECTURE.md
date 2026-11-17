@@ -32,9 +32,9 @@ Pinned versions: see §12.
 | `crates/forkvm-proto` | Guest-agent wire protocol types + framing | M1 (done) |
 | `crates/forkvm-vmm` | Firecracker process + API client, snapshot, restore, fork, flattener | M1–M4 (done) |
 | `crates/forkvm-agent` | Static guest binary serving the protocol over vsock | M1 (done) |
-| `crates/forkvm-orch` | Daemon + HTTP API | M5 |
+| `crates/forkvm-orch` | Daemon + HTTP API | M5 (done) |
 | `crates/forkvm-bench` | RQ1/RQ2 harness | M6 |
-| `python/forkvm_sdk`, `python/agent` | SDK, IR baseline, tree search | M5, M7, M8 |
+| `python/forkvm_sdk`, `python/agent` | SDK (done), IR baseline, tree search | M5, M7, M8 |
 | `scripts/` | env check, storage setup, image build | M0 |
 | `tasks/` | task suite definitions | M7 |
 
