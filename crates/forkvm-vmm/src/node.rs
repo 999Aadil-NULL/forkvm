@@ -25,6 +25,37 @@ pub enum MemBackend {
     Uffd,
 }
 
+/// Snapshot type policy of `Env::checkpoint` (ADR-008: the harness pins it).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SnapshotMode {
+    /// D3: Full for the first checkpoint of a cold-booted env, Diff after.
+    #[default]
+    Auto,
+    /// Full at every checkpoint (scheme S-full). Benchmarks only.
+    AlwaysFull,
+}
+
+/// Per-spawn choices for `Node::spawn_with` (ADR-006, ADR-008).
+#[derive(Clone, Copy, Debug)]
+pub struct SpawnOptions {
+    /// Record the session's first-touch fault order (Uffd only), to be
+    /// harvested with `Env::take_fault_trace`.
+    pub record_trace: bool,
+    /// Override `ctx.pager.resolver` for this spawn (schemes S-walk/S-table).
+    pub resolver: Option<forkvm_pager::Resolver>,
+    /// Prefetch the node's recorded fault trace, if it has one (S-table+pf).
+    pub prefetch: bool,
+}
+
+impl Default for SpawnOptions {
+    fn default() -> Self {
+        SpawnOptions { record_trace: false, resolver: None, prefetch: true }
+    }
+}
+
+/// File holding a node's fault trace: little-endian u64 pfns (ADR-006).
+pub const FAULT_TRACE_FILE: &str = "fault.trace";
+
 /// Where `Env::checkpoint` ingests the new layer (ADR-004).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CheckpointOrder {
@@ -137,6 +168,11 @@ impl Node {
     ///    `store.pin(top_layer)` on behalf of the env (I6)
     /// 6. agent `PostFork {env_id, realtime_ns: now, entropy: 32 random bytes}`
     pub fn spawn(&self, ctx: &Ctx, backend: MemBackend) -> io::Result<Env> {
+        self.spawn_with(ctx, backend, &SpawnOptions::default())
+    }
+
+    /// `spawn` with per-spawn trace recording, resolver and prefetch choices.
+    pub fn spawn_with(&self, ctx: &Ctx, backend: MemBackend, opts: &SpawnOptions) -> io::Result<Env> {
         let id = util::new_id()?;
         let dir = ctx.data.join("envs").join(&id);
         fs::create_dir_all(&dir)?;
@@ -149,7 +185,7 @@ impl Node {
                     return Err(e);
                 }
             };
-        match self.load_into(ctx, &mut env, backend, t_start) {
+        match self.load_into(ctx, &mut env, backend, opts, t_start) {
             Ok(()) => {
                 self.spawns.fetch_add(1, Ordering::Relaxed);
                 Ok(env)
@@ -166,7 +202,14 @@ impl Node {
         }
     }
 
-    fn load_into(&self, ctx: &Ctx, env: &mut Env, backend: MemBackend, t_start: Instant) -> io::Result<()> {
+    fn load_into(
+        &self,
+        ctx: &Ctx,
+        env: &mut Env,
+        backend: MemBackend,
+        opts: &SpawnOptions,
+        t_start: Instant,
+    ) -> io::Result<()> {
         let api = env.api();
         api.wait_ready(Duration::from_secs(5))?;
         let mut timings = SpawnTimings { process_start: t_start.elapsed(), ..Default::default() };
@@ -202,7 +245,11 @@ impl Node {
                 let listener = UnixListener::bind(env.dir.join("uffd.sock"))?;
                 let chain = ctx.lock_store()?.chain(&self.top_layer)?;
                 let table = self.table.clone();
-                let cfg = ctx.pager.clone();
+                let mut cfg = ctx.pager.clone();
+                cfg.record_trace |= opts.record_trace;
+                if let Some(r) = opts.resolver {
+                    cfg.resolver = r;
+                }
                 let helper = std::thread::Builder::new().name("forkvm-uffd-accept".into()).spawn(move || {
                     forkvm_pager::fc::serve_firecracker(&listener, UFFD_ACCEPT_TIMEOUT, chain, Some(table), cfg)
                 })?;
@@ -213,7 +260,7 @@ impl Node {
                 // its session stops when the Firecracker process is killed).
                 api.snapshot_load(&vmstate, "Uffd", "uffd.sock", true)?;
                 let session = helper.join().map_err(|_| io::Error::other("uffd accept thread panicked"))??;
-                if let Some(trace) = &self.fault_trace {
+                if let Some(trace) = self.fault_trace.as_ref().filter(|_| opts.prefetch) {
                     session.prefetch(trace)?;
                 }
                 env.session = Some(session);
@@ -229,6 +276,19 @@ impl Node {
         }
         timings.first_reply = t.elapsed();
         env.timings = timings;
+        Ok(())
+    }
+
+    /// Store `trace` as this node's fault trace (ADR-006): in memory, and in
+    /// `nodes/<nid>/fault.trace` (temp + rename; optional, not part of I7).
+    /// Later Uffd spawns prefetch it unless `SpawnOptions::prefetch` is off.
+    pub fn set_fault_trace(&mut self, ctx: &Ctx, trace: Vec<u64>) -> io::Result<()> {
+        let bytes: Vec<u8> = trace.iter().flat_map(|p| p.to_le_bytes()).collect();
+        let path = self.dir(ctx).join(FAULT_TRACE_FILE);
+        let tmp = path.with_extension("trace.tmp");
+        fs::write(&tmp, bytes)?;
+        fs::rename(tmp, path)?;
+        self.fault_trace = Some(Arc::new(trace));
         Ok(())
     }
 
@@ -280,6 +340,11 @@ impl Node {
         self.depth = 1;
         self.flat_mem = Some(flat.mem);
         self.fault_trace = None;
+        // ADR-006: a flattened node spawns File-backed and needs no trace.
+        match fs::remove_file(self.dir(ctx).join(FAULT_TRACE_FILE)) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
         self.write_json(ctx)?;
         ctx.unpin_layer(&old)
     }

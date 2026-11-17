@@ -455,3 +455,23 @@ fn crash_j_check_error_quarantines_never_deletes() {
     assert!(locked.join("node.json").exists() && layer_exists(&data, &d1));
     fs::remove_dir_all(&data).unwrap();
 }
+
+/// ADR-006: a node's `fault.trace` is loaded back by recovery; a malformed
+/// one is ignored (the trace is an optimisation and never quarantines).
+#[test]
+fn fault_trace_is_recovered_and_malformed_ones_ignored() {
+    let data = test_dir("trace");
+    let base = with_base(&data);
+    let d1 = diff_layer(&data, base, &[1], 1);
+    node_dir(&data, "ntrace", &d1, Some("nbase"), None, Boot::This, true);
+    let pfns: Vec<u64> = vec![3, 1, 4, 15, 9];
+    let bytes: Vec<u8> = pfns.iter().flat_map(|p| p.to_le_bytes()).collect();
+    fs::write(data.join("nodes/ntrace").join(forkvm_vmm::FAULT_TRACE_FILE), bytes).unwrap();
+    fs::write(data.join("nodes/nbase").join(forkvm_vmm::FAULT_TRACE_FILE), b"odd").unwrap();
+    let r = recover(&ctx(&data)).unwrap();
+    assert_eq!(served(&r), ["nbase", "ntrace"]);
+    let nt = r.nodes.iter().find(|n| n.id == "ntrace").unwrap();
+    assert_eq!(nt.fault_trace.as_deref(), Some(&pfns));
+    assert!(r.nodes.iter().find(|n| n.id == "nbase").unwrap().fault_trace.is_none());
+    fs::remove_dir_all(&data).unwrap();
+}

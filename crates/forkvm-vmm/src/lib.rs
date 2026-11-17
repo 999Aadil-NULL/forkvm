@@ -19,7 +19,11 @@ pub mod util;
 pub use agent_client::ExecResult;
 pub use env::{Env, SpawnTimings};
 pub use forkvm_pager::LayerId;
-pub use node::{CheckpointOrder, CheckpointTimings, FlatLayer, FlattenPolicy, Flattener, MemBackend, Node};
+pub use forkvm_pager::Resolver;
+pub use node::{
+    CheckpointOrder, CheckpointTimings, FlatLayer, FlattenPolicy, Flattener, MemBackend, Node, SnapshotMode,
+    SpawnOptions, FAULT_TRACE_FILE,
+};
 pub use recover::{recover, recover_nodes, sync_data, Quarantined, Recovery};
 
 use forkvm_pager::{layer::id_hex, Layer, LayerStore};
@@ -69,6 +73,8 @@ pub struct Ctx {
     /// Where `Env::checkpoint` ingests the layer (ADR-004). Only benchmarks
     /// change the default.
     pub checkpoint_order: CheckpointOrder,
+    /// Snapshot type policy (D3 by default; `AlwaysFull` for scheme S-full).
+    pub snapshot_mode: SnapshotMode,
     /// Extent scanner for diff ingest (D6; M6 task 4). From
     /// `FORKVM_EXTENT_SCANNER` (`seek` | `fiemap`) and `FORKVM_VERIFY_SCAN=1`.
     pub scan: forkvm_pager::ScanConfig,
@@ -96,6 +102,7 @@ impl Ctx {
             pager: forkvm_pager::SessionConfig::default(),
             post_fork_on_spawn: true,
             checkpoint_order: CheckpointOrder::default(),
+            snapshot_mode: SnapshotMode::default(),
             scan: forkvm_pager::ScanConfig::default(),
             inject: Injections::default(),
         }

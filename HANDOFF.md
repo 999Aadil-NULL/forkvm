@@ -133,8 +133,11 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 **Task 5b ✅ (session 8): review fixes for task 5 (ADR-010, amends ADR-007).** `synced.json` = node id → top layer (read before `syncfs`); recovery serves a foreign-boot node only on an exact match, so sync → flatten → host crash quarantines (test `crash_i`). Background sync every `--sync-interval-s` (default 30, 0 off). `forkvm-orch discard-quarantined --data <dir>` (no accept). `flock` on `<data>/orch.lock`: one owner per data dir (second orchestrator / discard refused while one runs; test `data_dir_lock_and_discard_quarantined`). `try_exists` everywhere in recovery's delete decisions; an error quarantines, never deletes (test `crash_j`, EACCES on a node dir). `store::remove_files` unlinks `.fvl` before `.mem`. Case (d) checks child counts again. `scripts/README.md`: stop the orchestrator with Ctrl+C before `wsl --shutdown`. Acceptance: `tests/recover.rs` 10/10 × 3 on tmp and on btrfs; `forkvm-orch` API tests 3/3 × 3; full suite with VM and SDK tests green (workspace 43 passed / 1 ignored, pager 13 / 1, vmm KVM 19, SDK 5).
 
-**Task 6: harness hooks in `forkvm-vmm`** (ADR-006, ADR-008). Snapshot type selectable per checkpoint (harness-only "always Full"); `Env::take_fault_trace` / `Node::set_fault_trace` with `fault.trace` persistence and loading in `recover_nodes`; resolver and trace recording per spawn rather than only through the `Ctx` template if that is simpler.
+**Task 6 ✅ (session 8): harness hooks in `forkvm-vmm`** (ADR-006, ADR-008). Snapshot type selectable per checkpoint (harness-only "always Full"); `Env::take_fault_trace` / `Node::set_fault_trace` with `fault.trace` persistence and loading in `recover_nodes`; resolver and trace recording per spawn rather than only through the `Ctx` template if that is simpler.
 - *Acceptance:* KVM test: record a trace on a donor running a fixed command, spawn again with prefetch, the second env's session reports `prefetched_pages > 0` and fewer demand faults for the same command, and its guest state is correct; a Full checkpoint of a restored env spawns correctly with the File backend.
+- *Done (session 8):* `Ctx::snapshot_mode` (`SnapshotMode::{Auto, AlwaysFull}`; AlwaysFull makes every checkpoint a Full flat base of depth 1, parent link kept in the tree); `Node::spawn_with(ctx, backend, &SpawnOptions {record_trace, resolver, prefetch})` (`spawn` = defaults: no recording, ctx resolver, prefetch on); `Env::take_fault_trace()`; `Node::set_fault_trace()` writes `nodes/<nid>/fault.trace` (LE u64, temp + rename); recovery loads it (malformed → ignored, never quarantines); `adopt_flat` deletes it. Re-exports `Resolver`, `SnapshotMode`, `SpawnOptions`, `FAULT_TRACE_FILE`.
+  - Tests: `tests/m6_hooks.rs` — `fault_trace_recorded_by_donor_is_prefetched_by_later_spawns` (Diff node depth 2; donor with recording runs a fixed Python workload; trace stored and persisted; next Uffd spawn prefetched ≈ 20k pages and took 137 demand faults vs the donor's 3 654 in one printout, same output and marker; `prefetch: false` prefetches nothing) and `always_full_checkpoint_of_a_restored_env` (Uffd and File parents; Full node depth 1 with all 131 072 pages, File child sees disk + tmpfs state; the next Diff chains on it). `tests/recover.rs` + `fault_trace_is_recovered_and_malformed_ones_ignored`. 4/4 runs green.
+  - Suite: workspace 46 passed / 1 ignored; pager (REQUIRE_UFFD) 13 / 1; vmm KVM 22; SDK 5.
 
 **Task 7: `rq1-latency`, `rq1-memory`, `rq1-density`** per SPEC §2 and §4 (guest memory 256 MiB–2 GiB, fan-out 1–64, dirty size), with the §10 method. Sweeps that cannot fit a 7 GiB host are capped and the cap is written into the CSV and the metadata, never dropped silently.
 
@@ -162,8 +165,15 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 ## Next exact step
 
-1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo).
-2. **M6 task 6** (harness hooks), then 7–10 per the M6 plan. Long benchmark runs go to "Overnight runs".
+Session 8 stopped after task 6 because its context was running low (tasks 5b and 6 done; nothing running).
+
+1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo). Stop any orchestrator with Ctrl+C first (scripts/README.md).
+2. **M6 task 7**: `forkvm-bench rq1-latency`, `rq1-memory`, `rq1-density` (SPEC §2, §4; ARCHITECTURE §10 method). Starting points: `crates/forkvm-bench/src/harness.rs` (Opts, `bench_ctx`, metadata, `HostState`, `Csv`) and `ckpt_stall.rs` (round-robin cells, warm-up flag). Fork latency = `Env::fork` call → all n children answered (SpawnTimings/CheckpointTimings give the breakdown); per-clone PSS from `/proc/<pid>/smaps_rollup` (+ pager RSS / clones for Uffd); density = spawn until a fixed RAM budget, record the count. One `VmConfig` per guest size (256/512/1024/2048 MiB), each with its own cold boot. Cap anything that cannot fit in 7 GiB and write the cap into CSV + metadata. Benchmarks pass `--sync-interval-s 0` if they ever start an orchestrator (`via=http`, task 10).
+3. Then tasks 8–10. Long runs (> 20 min) are **not** run by the agent: write the exact command under "Overnight runs" below and stop.
+
+## Overnight runs
+
+None yet. (Tasks 7–10 will add the full `rq1-*`, `rq2-depth`, `baselines` and `all` commands here.)
 
 ## Verified facts
 
@@ -289,6 +299,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 ## Session log
 
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
+- **2026-11-17, session 8:** task 5b (ADR-010: synced top layers, background sync, discard-quarantined, data-dir lock, try_exists, index-first unlink); task 6 (snapshot mode, spawn options, fault traces). Stopped before task 7 (context).
 - **2026-11-17, session 7:** task 3 review items folded in (A12 Full case Z6, stronger `m6_checkpoint` test); task 4 finished (FIEMAP default, ADR-009); task 5 (ADR-007 recovery, quarantine, `synced.json`, crash-point tests).
 - **2026-11-17, session 5 (design only):** M6 design. ADR-004…008 and matching ARCHITECTURE edits (checkpoint order, I7, I8, crash consistency, trace ownership, benchmark path and method); M6 plan with acceptance per task; Part B recommendations. Found B1–B5 by code reading. No source file changed; suite still 29 passed / 1 ignored.
 - **2026-11-16/17, session 4:** M5 complete (`forkvm-orch`, `recover_nodes`, `python/forkvm_sdk`, 5 SDK acceptance tests); flattener wired to the policy; no design decision changed.

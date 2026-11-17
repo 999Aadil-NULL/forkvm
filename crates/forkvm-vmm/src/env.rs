@@ -3,7 +3,7 @@
 
 use crate::agent_client::{self, ExecResult};
 use crate::fc_api::FcApi;
-use crate::node::{self, CheckpointOrder, CheckpointTimings};
+use crate::node::{self, CheckpointOrder, CheckpointTimings, SnapshotMode};
 use crate::util;
 use crate::{Ctx, Node, VmConfig, GUEST_CID};
 use forkvm_pager::{LayerId, OwnerTable, Session, PAGE_SIZE};
@@ -291,6 +291,9 @@ impl Env {
     /// a layer recording those pages.
     ///
     /// Precondition (D4): no `request` in flight on this env.
+    ///
+    /// `ctx.snapshot_mode == AlwaysFull` (benchmarks only) makes every
+    /// checkpoint Full: the new node is a flat base of depth 1.
     pub fn checkpoint(&mut self, ctx: &Ctx) -> io::Result<Node> {
         if self.chain_broken {
             return Err(chain_broken_error(&self.id));
@@ -307,7 +310,7 @@ impl Env {
                 // nothing below may undo the node any more.
                 let old = self.chain_top.replace(lid);
                 self.table = Some(node.table.clone());
-                self.depth += 1;
+                self.depth = node.depth;
                 self.node = Some(nid);
                 if let Some(old) = old {
                     if let Err(e) = ctx.unpin_layer(&old) {
@@ -365,11 +368,15 @@ impl Env {
             None => None,
         };
         let depth = self.depth;
+        // D3: the first checkpoint of a cold-booted env is Full; the harness
+        // can force Full for every checkpoint (scheme S-full, ADR-008). A
+        // Full layer is a new base: no parent layer, flat memory file.
+        let full = parent.is_none() || ctx.snapshot_mode == SnapshotMode::AlwaysFull;
         let order = ctx.checkpoint_order;
         let api = self.api();
         let mut tm = CheckpointTimings::default();
         let ingest = |tm: &mut CheckpointTimings, prog: &mut Progress| {
-            let p = parent.zip(parent_table.as_deref()).map(|(pid, t)| (pid, t, depth));
+            let p = if full { None } else { parent.zip(parent_table.as_deref()).map(|(pid, t)| (pid, t, depth)) };
             ingest_with_retry(ctx, lid, p, mem_pages, tm, prog)
         };
 
@@ -382,7 +389,7 @@ impl Env {
             let t = Instant::now();
             prog.snapshot_sent = true;
             api.snapshot_create(
-                if parent.is_none() { "Full" } else { "Diff" },
+                if full { "Full" } else { "Diff" },
                 &format!("../../nodes/{nid}/vmstate"),
                 &node::rel_to_env_dir(ctx, &mem_path),
             )?;
@@ -428,11 +435,11 @@ impl Env {
             top_layer: lid,
             table,
             // A Full snapshot's memory file is itself a flat file (D5).
-            flat_mem: parent.is_none().then(|| mem_path.clone()),
+            flat_mem: full.then(|| mem_path.clone()),
             parent: self.node.clone(),
             config: self.config.clone(),
             fault_trace: None,
-            depth: depth + 1,
+            depth: if full { 1 } else { depth + 1 },
             timings: tm,
             spawns: AtomicU32::new(0),
         };
@@ -440,6 +447,14 @@ impl Env {
         node.write_json(ctx)?;
         node.timings.checkpoint_total = t_call.elapsed();
         Ok(node)
+    }
+
+    /// The fault trace recorded by this env's pager session (first-touch
+    /// order of pfns), if it was spawned with `SpawnOptions::record_trace`.
+    /// The harness harvests it from a donor env and stores it on the node
+    /// the env was spawned from (`Node::set_fault_trace`, ADR-006).
+    pub fn take_fault_trace(&self) -> Option<Vec<u64>> {
+        self.session.as_ref().map(|s| s.trace()).filter(|t| !t.is_empty())
     }
 
     /// True once a checkpoint failed after `snapshot/create` was sent (I8).

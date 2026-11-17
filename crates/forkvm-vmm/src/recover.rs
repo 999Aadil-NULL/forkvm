@@ -109,7 +109,7 @@ fn load_node(ctx: &Ctx, dir: &Path, boot: &str, synced: &HashMap<String, String>
         flat_mem,
         parent: v["parent"].as_str().map(str::to_string),
         config,
-        fault_trace: None,
+        fault_trace: load_fault_trace(dir),
         depth: chain.depth() as u16,
         timings: Default::default(),
         spawns: AtomicU32::new(0),
@@ -119,6 +119,25 @@ fn load_node(ctx: &Ctx, dir: &Path, boot: &str, synced: &HashMap<String, String>
 /// `synced.json` as node id → top layer hex. A missing, unreadable or
 /// old-format (id list without top layers) file reads as empty, which can
 /// only cause quarantine, never a wrong node being served.
+/// `nodes/<nid>/fault.trace` if present and well-formed (ADR-006). The
+/// trace is an optimisation, so a problem only loses it, it never quarantines.
+fn load_fault_trace(dir: &Path) -> Option<Arc<Vec<u64>>> {
+    let raw = match fs::read(dir.join(crate::FAULT_TRACE_FILE)) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
+        Err(e) => {
+            eprintln!("forkvm: {}: cannot read fault trace ({e}); ignored", dir.display());
+            return None;
+        }
+    };
+    if raw.is_empty() || raw.len() % 8 != 0 {
+        eprintln!("forkvm: {}: fault trace has {} bytes; ignored", dir.display(), raw.len());
+        return None;
+    }
+    let (chunks, _) = raw.as_chunks::<8>();
+    Some(Arc::new(chunks.iter().map(|c| u64::from_le_bytes(*c)).collect()))
+}
+
 fn read_synced(data: &Path) -> HashMap<String, String> {
     let Ok(raw) = fs::read(data.join(SYNCED_FILE)) else { return HashMap::new() };
     match serde_json::from_slice::<serde_json::Value>(&raw) {
