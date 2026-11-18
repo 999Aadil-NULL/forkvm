@@ -221,6 +221,7 @@ pub fn latency(opts: &Opts) -> io::Result<()> {
         "via_http": format!("scheme http = POST /envs/{{id}}/fork round trip on a forkvm-orch process (own data root, --sync-interval-s 0, default policy), guest {HTTP_MEM_MIB} MiB only")});
     let (mut ctx, mut csv, budget_kib) = start(opts, "rq1-latency", LAT_HEADER, params)?;
     let bases = bases(&ctx, opts, &mems)?;
+    harness::arm_test_injection(&ctx);
     let http = if schemes.iter().any(|s| s == "http") {
         let images = ctx.data.join("images").canonicalize()?;
         let limit = orch_live_limit(&http_fanouts, budget_kib);

@@ -525,11 +525,36 @@ impl Env {
     /// dir, and release the env's pin on its spawn node's top layer (I6),
     /// unlinking any layers that reclaims.
     pub fn destroy(mut self, ctx: &Ctx) -> io::Result<()> {
+        // Did Firecracker exit on its own before we kill it? That is never
+        // expected; say so with the evidence (exit status, log tail) before
+        // the env dir and its fc.log are removed.
+        let early_exit = self.process.as_mut().and_then(|c| c.try_wait().ok().flatten());
+        if let Some(status) = early_exit {
+            eprintln!(
+                "forkvm: env {} (firecracker pid {}) had already exited ({status}) before destroy; fc.log tail:\n{}",
+                self.id,
+                self.pid,
+                self.log_tail(30)
+            );
+        }
+        // Tell the pager first: a fault or prefetch in flight when the
+        // process dies is then a deliberate end, not a session failure.
+        if let Some(session) = &self.session {
+            session.expect_exit();
+        }
         self.kill()?;
         let stopped = match self.session.take() {
             Some(session) => session.stop(),
             None => Ok(()),
         };
+        if let Err(e) = &stopped {
+            eprintln!(
+                "forkvm: env {} (firecracker pid {}): pager session ended with error: {e} (process had exited before destroy: {})",
+                self.id,
+                self.pid,
+                early_exit.is_some()
+            );
+        }
         // Release the env's pins: its chain top, and its spawn node's top (I6).
         for id in [self.chain_top.take(), self.spawn_pin.take()].into_iter().flatten() {
             ctx.unpin_layer(&id)?;

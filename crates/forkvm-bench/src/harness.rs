@@ -85,6 +85,8 @@ impl Opts {
 pub fn bench_ctx(opts: &Opts) -> io::Result<Ctx> {
     let mut ctx = Ctx::from_env()?;
     let main_data = ctx.data.clone();
+    // Startup guard: a run on an unmounted data dir fails late and confusingly.
+    forkvm_vmm::util::check_data_dir(&main_data, forkvm_vmm::util::ImageCheck::Named(&opts.image))?;
     let root = opts.data.clone().unwrap_or_else(|| main_data.join("bench"));
     for d in ["envs", "nodes", "layers"] {
         fs::create_dir_all(root.join(d))?;
@@ -317,4 +319,14 @@ pub fn smaps_kib(pid: u32, key: &str) -> u64 {
 /// `MemAvailable` in KiB.
 pub fn mem_available_kib() -> u64 {
     meminfo("MemAvailable:")
+}
+
+/// Test hook (not for measurements), armed by a subcommand once its base
+/// nodes exist: `FORKVM_BENCH_INJECT_FAIL_INGEST=N` makes the next N layer
+/// ingests fail, to exercise per-cell error handling end to end.
+pub fn arm_test_injection(ctx: &Ctx) {
+    if let Some(n) = std::env::var("FORKVM_BENCH_INJECT_FAIL_INGEST").ok().and_then(|v| v.parse::<u32>().ok()) {
+        eprintln!("forkvm-bench: TEST HOOK: the next {n} layer ingest(s) will fail");
+        ctx.inject.fail_ingest.store(n, std::sync::atomic::Ordering::SeqCst);
+    }
 }

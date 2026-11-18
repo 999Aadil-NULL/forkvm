@@ -1,0 +1,8 @@
+probe_teardown: chain depth 23 (top node 2302134fb241a4aa), 300 rounds
+  50 rounds, 10 s
+  100 rounds, 21 s
+  150 rounds, 32 s
+  200 rounds, 43 s
+  250 rounds, 54 s
+  300 rounds, 65 s
+=== summary: 300 rounds; destroy/spawn failures 0 (of which Firecracker was alive when destroy began: 0); Firecracker exited before destroy: 0

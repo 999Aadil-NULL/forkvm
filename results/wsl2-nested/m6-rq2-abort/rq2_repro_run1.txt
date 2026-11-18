@@ -1,0 +1,10 @@
+rq2-depth: 5 scheme(s) x 9 chain(s) x depth 32 -> /tmp/scratch/repro/rq2-repro/rq2-depth-20261118T045946Z.csv
+rq2-depth: chain 1/9 done (174 s)
+rq2-depth: chain 2/9 done (342 s)
+rq2-depth: chain 3/9 done (510 s)
+rq2-depth: chain 4/9 done (673 s)
+rq2-depth: chain 5/9 done (839 s)
+rq2-depth: chain 6/9 done (1013 s)
+rq2-depth: chain 7/9 done (1178 s)
+rq2-depth: chain 8/9 done (1339 s)
+rq2-depth: chain 9/9 done (1521 s)

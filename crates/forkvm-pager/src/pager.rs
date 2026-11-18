@@ -116,6 +116,27 @@ struct Inner {
     state: Mutex<State>,
     /// Set by [`Session::abort`]: the serving thread must end as *failed*.
     aborted: std::sync::atomic::AtomicBool,
+    /// Set by [`Session::expect_exit`] (the owner is about to kill the
+    /// faulting process) and by stop: from then on, "the process is gone"
+    /// (ESRCH from an install) ends serving and prefetch quietly.
+    exiting: std::sync::atomic::AtomicBool,
+    /// pidfd of `cfg.kill_on_failure`, opened when the session starts, so the
+    /// failure kill can never hit a different process that reused the pid.
+    kill_fd: Option<OwnedFd>,
+}
+
+/// An install failed because the target process's address space is gone
+/// (the process exited or was killed).
+fn process_gone(e: &io::Error) -> bool {
+    e.raw_os_error() == Some(libc::ESRCH)
+}
+
+/// `pidfd_open(2)`; `None` if the process is already gone or the call fails.
+fn pidfd_open(pid: i32) -> Option<OwnedFd> {
+    // SAFETY: plain syscall; returns a new fd or -1.
+    let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
+    // SAFETY: a non-negative return is a fresh fd we own.
+    (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd as i32) })
 }
 
 impl Inner {
@@ -241,9 +262,51 @@ impl Inner {
                 return Ok(()); // the faulting process is gone
             }
             while let Some(ev) = self.uffd.read_event()? {
-                self.handle(ev)?;
+                match self.handle(ev) {
+                    Ok(()) => {}
+                    // The owner killed the process while this fault was in
+                    // flight: a deliberate end, not a failure.
+                    Err(e) if process_gone(&e) && self.exiting.load(std::sync::atomic::Ordering::SeqCst) => {
+                        return Ok(());
+                    }
+                    Err(e) => return Err(e),
+                }
             }
         }
+    }
+}
+
+/// Prefetch handle for a session (see [`Session::prefetcher`]).
+pub struct Prefetcher {
+    inner: Arc<Inner>,
+}
+
+impl Prefetcher {
+    /// Install the given pages ahead of demand, each with the session's
+    /// read-ahead window. Pages already populated or removed are skipped.
+    /// Returns the pages installed. Stops early, quietly, once the session is
+    /// stopping (`expect_exit`/stop) — at the next page, or when an install
+    /// finds the process gone.
+    pub fn prefetch(&self, pfns: &[u64]) -> io::Result<u64> {
+        let exiting = || self.inner.exiting.load(std::sync::atomic::Ordering::SeqCst);
+        let mut installed = 0;
+        for &pfn in pfns {
+            if exiting() {
+                break;
+            }
+            let mut st = self.inner.state.lock().unwrap();
+            if pfn >= self.inner.chain.mem_pages() || st.populated.get(pfn) || st.removed.get(pfn) {
+                continue;
+            }
+            let n = match self.inner.install_run(&mut st, pfn, self.inner.cfg.readahead_pages.max(1)) {
+                Ok(n) => n,
+                Err(e) if process_gone(&e) && exiting() => break,
+                Err(e) => return Err(e),
+            };
+            st.stats.prefetched_pages += n;
+            installed += n;
+        }
+        Ok(installed)
     }
 }
 
@@ -295,6 +358,7 @@ impl Session {
         let (rx, tx) = unsafe { (OwnedFd::from_raw_fd(pipe[0]), OwnedFd::from_raw_fd(pipe[1])) };
 
         let n = chain.mem_pages();
+        let cfg_kill_pid = cfg.kill_on_failure;
         let inner = Arc::new(Inner {
             uffd,
             regions,
@@ -308,14 +372,39 @@ impl Session {
                 stats: Stats::default(),
             }),
             aborted: std::sync::atomic::AtomicBool::new(false),
+            exiting: std::sync::atomic::AtomicBool::new(false),
+            kill_fd: cfg_kill_pid.and_then(pidfd_open),
         });
         let worker = inner.clone();
         let thread = std::thread::Builder::new().name("forkvm-pager".into()).spawn(move || {
             let res = worker.serve(&rx);
-            if let (Err(e), Some(pid)) = (&res, worker.cfg.kill_on_failure) {
-                eprintln!("forkvm-pager: session failed ({e}); killing pid {pid}");
-                // SAFETY: plain kill(2); a stale pid at worst returns ESRCH.
-                unsafe { libc::kill(pid, libc::SIGKILL) };
+            if let Err(e) = &res {
+                match (&worker.kill_fd, worker.cfg.kill_on_failure) {
+                    // The process is already gone: nothing to kill, and its pid
+                    // may belong to someone else by now.
+                    (_, Some(pid)) if process_gone(e) => {
+                        eprintln!("forkvm-pager: session failed ({e}); firecracker pid {pid} had already exited")
+                    }
+                    (Some(fd), Some(pid)) => {
+                        eprintln!("forkvm-pager: session failed ({e}); killing firecracker pid {pid} (via pidfd)");
+                        // SAFETY: pidfd_send_signal on our pidfd; it targets
+                        // exactly the process opened at start, or fails with
+                        // ESRCH if that process is gone. Never a reused pid.
+                        unsafe {
+                            libc::syscall(
+                                libc::SYS_pidfd_send_signal,
+                                fd.as_raw_fd(),
+                                libc::SIGKILL,
+                                std::ptr::null::<libc::siginfo_t>(),
+                                0,
+                            )
+                        };
+                    }
+                    (None, Some(pid)) => {
+                        eprintln!("forkvm-pager: session failed ({e}); pidfd for pid {pid} unavailable, not killing")
+                    }
+                    (_, None) => eprintln!("forkvm-pager: session failed ({e})"),
+                }
             }
             res
         })?;
@@ -327,17 +416,20 @@ impl Session {
     /// were served. Pages already populated or removed are skipped. Returns
     /// pages installed.
     pub fn prefetch(&self, pfns: &[u64]) -> io::Result<u64> {
-        let mut installed = 0;
-        for &pfn in pfns {
-            let mut st = self.inner.state.lock().unwrap();
-            if pfn >= self.inner.chain.mem_pages() || st.populated.get(pfn) || st.removed.get(pfn) {
-                continue;
-            }
-            let n = self.inner.install_run(&mut st, pfn, self.inner.cfg.readahead_pages.max(1))?;
-            st.stats.prefetched_pages += n;
-            installed += n;
-        }
-        Ok(installed)
+        self.prefetcher().prefetch(pfns)
+    }
+
+    /// A handle that can prefetch from another thread while the session
+    /// lives (and stops by itself once the session is stopping).
+    pub fn prefetcher(&self) -> Prefetcher {
+        Prefetcher { inner: self.inner.clone() }
+    }
+
+    /// The owner is about to kill the faulting process (e.g. `Env::destroy`):
+    /// from now on, installs that fail because the process is gone end the
+    /// session and any prefetch quietly instead of as failures.
+    pub fn expect_exit(&self) {
+        self.inner.exiting.store(true, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Pages in first-demand order (empty unless `record_trace`).
@@ -374,6 +466,7 @@ impl Session {
     }
 
     fn stop_inner(&mut self) -> io::Result<()> {
+        self.inner.exiting.store(true, std::sync::atomic::Ordering::SeqCst);
         drop(self.shutdown_tx.take()); // closing the write end wakes poll()
         match self.thread.take() {
             Some(t) => t.join().unwrap_or_else(|_| Err(io::Error::other("pager thread panicked"))),

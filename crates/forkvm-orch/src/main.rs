@@ -52,6 +52,11 @@ fn main() -> io::Result<()> {
         }
     }
 
+    // Startup guard (data dir mounted, reflink works, images present).
+    forkvm_vmm::util::check_data_dir(
+        &ctx.data,
+        if discard { forkvm_vmm::util::ImageCheck::None } else { forkvm_vmm::util::ImageCheck::Any },
+    )?;
     if discard {
         let gone = forkvm_orch::state::discard_quarantined(&ctx)?;
         for q in &gone {
