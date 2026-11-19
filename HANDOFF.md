@@ -2,7 +2,9 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-11-17, end of session 7: M0–M5 done, M6 tasks 1–5 done)
+## Current state (2026-11-19, end of session 12: M0–M6 done)
+
+- **M6 ✅ (session 12):** full rq1-latency and rq2-depth runs valid; headline RQ1/RQ2 numbers in "M6 plan" → "M6 full runs (session 12)". The bullets below describe the state at session 7 and are kept for reference.
 
 Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
 
@@ -179,6 +181,32 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 - *Acceptance:* `rq2-depth --quick` 3/3 (60 / 62 / 59 s, 60 ok rows, 0 error rows each); `m6_teardown` 3/3; workspace 50 passed / 1 ignored; pager (REQUIRE_UFFD) 14 / 1; vmm KVM 24; SDK 5; clippy, fmt, ruff clean.
 - *Also:* the rq1-latency rerun of 2026-11-18 04:48 never ran: it started right after a WSL restart on the unmounted `~/forkvm-data` and died with "No such file or directory" — the guard now catches that.
 
+**M6 full runs (session 12) — M6 ✅.**
+- *Valid:* `results/wsl2-nested/rq1-latency-20261118T055320Z.csv` (commit 5a7b2f1; 3 warm-up + 30 reps; 2 376 `ok`, 36 `capped` = every fan-out 32/64 cell per the cap rule, **0 `error`**) and `results/wsl2-nested/rq2-depth-20261119T181423Z.csv` (commit 5a7b2f1, clean tree; 3 warm-up + 30 chains × 5 schemes × depth 32 = 5 280 rows, **all `ok`**; log ends `chain 33/33 done (5925 s)`). Together with `rq1-memory-20261117T182223Z`, `rq1-density-20261117T182956Z`, `baselines-20261117T173153Z` and the ckpt-stall runs these are the M6 result set. `python3 scripts/plot.py results/wsl2-nested` made 13 PNGs from 14 CSVs (the one skip is the aborted `rq1-latency-20261117T182009Z`, which has no `ok` rows; that is why the exit code is 1).
+- *Aborted, do not use (Aadil's account):* `rq1-latency-20261118T053705Z.csv` — killed by a second, concurrent overnight chain started at 05:53 (its last row is `status=error`, "No such file or directory"; the trailing two "No such file or directory" lines in `~/forkvm-rq1-latency.log` and the `FAILED` lines at the top of `~/forkvm-overnight.status` are from that collision, not from the valid run, which logged `rq1-latency ok`). `rq2-depth-20261118T065854Z.csv` — killed when the host went to sleep after 30 of 33 chains; rerun as `…20261119T181423Z`.
+- *Method:* warm-up rows dropped, `status=ok` only, p50/p99 = type-7 percentiles over the 30 measured reps (`scripts/plot.py`). One noisy nested-virt WSL2 box (7 GiB); no bare metal.
+- **RQ1 headline** (fork = `Env::fork` call → all children answered PostFork; `rq1-latency-20261118T055320Z`):
+
+  | fork_ms p50 / p99 | 256 MiB n=1 | 512 MiB n=1 | 2048 MiB n=1 | 512 MiB n=16 | 512 MiB n=1, dirty 64 MiB |
+  |---|---|---|---|---|---|
+  | diff-uffd (default) | 109 / 234 | 113 / 142 | 104 / 150 | 438 / 1040 | 166 / 203 |
+  | full-file | 266 / 337 | 681 / 1474 | 2858 / 3536 | 918 / 3277 | 504 / 1083 |
+  | http (`POST /envs/{id}/fork`) | – | 143 / 231 | – | 522 / 3764 | 202 / 264 |
+
+  diff-uffd fork latency is flat in guest size (104–116 ms p50 at n=1, 256 MiB–2 GiB); full-file grows with it (266 → 2858 ms). The HTTP path adds ≈ 30 ms p50 at n=1. Fan-out 32/64 is capped on this host. full-file at 512 MiB has a higher p50 at n=1 (681 ms) than at n=4 (433 ms); not explained, not investigated.
+  Per-clone memory (`rq1-memory-20261117T182223Z`, 8 clones of 512 MiB, 240 samples, PSS median): diff-uffd idle 69.1 MiB, python 86.7 MiB; full-file idle 33.1 MiB, python 50.1 MiB (page-cache sharing, SPEC §"Uffd copies defeat page sharing"). Density (`rq1-density-20261117T182956Z`, 2 GiB budget, 5 reps): diff-uffd 28 clones (budget-bound, every rep); full-file 64 (the max-clones stop, so 64 is a lower bound).
+- **RQ2 headline** (`rq2-depth-20261119T181423Z`, 512 MiB guest, 16 MiB dirtied per level; fork = checkpoint (+ rebase) + spawn of one child):
+
+  | scheme | fork_ms p50 / p99, d=1 | d=32 | bytes written per fork, d=32 (median) | first exec p50, d=32 | fault p50 / p99 bucket, d=32 (median of per-run bounds) |
+  |---|---|---|---|---|---|
+  | s-full | 766 / 1540 | 839 / 1946 | 512.0 MiB | 125 ms | – (File) |
+  | s-rebase | 1095 / 1705 | 878 / 4041 | 535.0 MiB | 120 ms | – (File) |
+  | s-walk | 233 / 646 | 224 / 710 | 33.5 MiB | 143 ms | ≤ 16 / ≤ 64 µs |
+  | s-table | 179 / 452 | 189 / 312 | 33.5 MiB | 137 ms | ≤ 16 / ≤ 64 µs |
+  | s-table-pf | 148 / 262 | 140 / 222 | 33.5 MiB | 55 ms | ≤ 32 / ≤ 8192 µs |
+
+  Fork cost of the layered schemes stays flat from d=1 to d=32; s-table+pf is the fastest fork and the fastest first exec (prefetch moves fault time off the critical path, but the faults that remain wait behind prefetch, hence its larger p99 bucket). The layered schemes write ≈ 15× fewer bytes per fork than s-full. Fault quantiles are log2-bucket upper bounds (pager `Stats::fault_hist`), not exact values.
+
 **Explicitly out of scope for M6:** compaction; any trim or dedup of diff layers; fixing the cause of Y2; any change to §8 (no backend option, no VM size, no file routes, no prewarm route, no queueing); a trace or prefetch policy in the orchestrator; `exec` on a parent during ingest; pager session sharding; durability across host crashes beyond the quarantine guard; bare-metal runs; anything in M7+. Numbers reach README/paper only from `results/` produced by these harness runs.
 
 ## Decisions for Aadil (M7; recommendations only, no ADR written)
@@ -196,9 +224,8 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 ## Next exact step
 
-1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo) — the binaries now refuse to start without it. Stop any orchestrator with Ctrl+C first (scripts/README.md).
-2. **Aadil: run the overnight chain** below (rq1-latency, then rq2-depth).
-3. With valid rq1-latency and rq2-depth CSVs (plus the valid rq1-memory/rq1-density of 2026-11-17): `python3 scripts/plot.py results/wsl2-nested`, put the headline numbers (with file names) into HANDOFF, mark M6 ✅ in MILESTONES.md. Check `status=error` rows first: if any appear, their messages (and the bench log) say what failed; an unexpected Firecracker death is logged by `Env::destroy` with its exit status and fc.log tail. Then M7.
+1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo) — the binaries refuse to start without it. Stop any orchestrator with Ctrl+C first (scripts/README.md).
+2. M6 is done (headline numbers in "M6 plan" → "M6 full runs (session 12)"). Next: **M7** (tasks + baseline agent); read "Decisions for Aadil (M7)" first — items 8–10 need Aadil's call before the matching code.
 
 ## Overnight runs
 
@@ -208,7 +235,7 @@ Nothing else running (no orchestrator, tests or builds). One chain: rq1-latency,
 cd ~/forkvm && cargo build --release -p forkvm-bench -p forkvm-orch && rm -f ~/forkvm-overnight.status && nohup sg kvm -c 'for c in rq1-latency rq2-depth; do if target/release/forkvm-bench $c --host-label wsl2-nested > ~/forkvm-$c.log 2>&1; then echo "$c ok" >> ~/forkvm-overnight.status; else echo "$c FAILED" >> ~/forkvm-overnight.status; fi; done; echo ALL_DONE >> ~/forkvm-overnight.status' > /dev/null 2>&1 &
 ```
 
-Logs: `~/forkvm-rq1-latency.log`, `~/forkvm-rq2-depth.log`. Valid results already in hand: rq1-memory, rq1-density (2026-11-17), baselines, ckpt-stall. Aborted, do not use: `rq1-latency-20261117T182009Z`, `rq2-depth-20261117T183603Z`.
+Logs: `~/forkvm-rq1-latency.log`, `~/forkvm-rq2-depth.log`. Done: the chain above produced the valid `rq1-latency-20261118T055320Z` and (rerun) `rq2-depth-20261119T181423Z`. Run only **one** chain at a time and keep the host awake (both 2026-11-18 aborts came from breaking these). Aborted, do not use: `rq1-latency-20261117T182009Z`, `rq2-depth-20261117T183603Z`, `rq1-latency-20261118T053705Z` (concurrent second chain), `rq2-depth-20261118T065854Z` (host sleep after 30/33 chains).
 
 ## Verified facts
 
@@ -334,6 +361,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-11-19, session 12:** recorded the valid full runs (rq1-latency 20261118T055320Z, rq2-depth 20261119T181423Z, 0 error rows) and the two aborted ones; plots; headline RQ1/RQ2 tables; M6 ✅. Workspace 50 passed / 1 ignored. M7 not started.
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
 - **2026-11-18, session 11:** rq2-depth ESRCH abort: not reproduced in 500 stress rounds + 1 440 levels; fixed both possible causes (quiet end after deliberate destroy via `expect_exit`, unexpected death still reported + diagnosed), stale-pid kill → pidfd, prefetch stops with its session; rq2-depth per-level `status=error`; startup guard for unmounted data dir.
 - **2026-11-17, session 10:** overnight chain: rq1-memory/density ok; rq1-latency failed (HTTP 429, fixed: orchestrator live-env limit, per-cell status=error, fan-out 20 in the quick http series); rq2-depth failed (ESRCH on Uffd teardown, not fixed). Both aborted CSVs marked.

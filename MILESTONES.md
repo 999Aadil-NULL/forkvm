@@ -17,7 +17,7 @@ Status legend: ✅ done · 🟡 partly done · ⬜ not started
 | M3 | N-way fork with disk reflink and identity fix-ups | CORE | ✅ |
 | M4 | Fork-of-fork: layer chain + uffd pager + GC | CORE | ✅ (optional task 5, compaction, not done) |
 | M5 | Orchestrator daemon, HTTP API, Python SDK | LABOR | ✅ |
-| M6 | Benchmark harness, baselines, plots (RQ1, RQ2) | LABOR | ⬜ |
+| M6 | Benchmark harness, baselines, plots (RQ1, RQ2) | LABOR | ✅ |
 | M7 | Task suite + independent-rollout baseline | LABOR | ⬜ |
 | M8 | Tree-search agent | LABOR (algorithm fixed in ARCHITECTURE §9) | ⬜ |
 | M9 | RQ3 experiments | LABOR | ⬜ |
@@ -131,7 +131,7 @@ FORKVM_KVM_TESTS=1 pytest python/forkvm_sdk/tests -q
 
 **Acceptance:** SDK test creates an env, execs, forks 4, forks one child 4 again, checks isolation, destroys everything, and `/stats` reports 0 live envs and 1 layer. Concurrent `exec` + `fork` on the same env: the fork returns HTTP 409 while the exec runs. Orchestrator restart preserves nodes.
 
-## M6 — Benchmarks `[LABOR]` — code ✅ (acceptance `all --quick` passed 3×); full RQ1/RQ2 runs pending (HANDOFF "Overnight runs")
+## M6 — Benchmarks `[LABOR]` ✅ (acceptance `all --quick` passed 3×; full runs `rq1-latency-20261118T055320Z`, `rq2-depth-20261119T181423Z`, headline numbers in HANDOFF)
 
 **Ordered task list, gates and per-task acceptance: `HANDOFF.md` → "M6 plan" (session 5 design, ADR-004…008).** The text below is the original scope and final acceptance.
 
