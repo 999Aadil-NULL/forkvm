@@ -71,7 +71,7 @@ $FORKVM_DATA/
 3. Configure: `PUT /machine-config {vcpu_count, mem_size_mib, track_dirty_pages: true}`, `/boot-source`, `/drives/rootfs`, `/vsock {guest_cid: 3, uds_path: "v.sock"}`, then `PUT /actions InstanceStart`.
 4. Wait for agent `Ping`.
 
-A cold-booted env has no node yet. **D3 — the first fork of a cold-booted env takes a `Full` snapshot** and creates the tree's *base layer*. Images get a pre-warmed base node at build time so that `create_env` is normally "spawn from the image's base node" and cold boot happens once per image.
+A cold-booted env has no node yet. **D3 — the first fork of a cold-booted env takes a `Full` snapshot** and creates the tree's *base layer*. Images get a pre-warmed base node — made by the orchestrator, at startup for images named with `--prewarm`, otherwise on first use (ADR-011) — so that `create_env` is normally "spawn from the image's base node" and cold boot happens once per image.
 
 ### 3.2 checkpoint(env) → node
 Precondition: no `Exec` in flight on this env (**D4**: creating a snapshot resets the vsock device and kills open connections, for the parent too; the orchestrator serialises exec and fork per env and rejects a fork while an exec is running).
@@ -277,8 +277,10 @@ HTTP/JSON on `127.0.0.1:7878`.
 | POST | `/nodes/{id}/spawn` | `{n}` → `{envs:[…]}` |
 | DELETE | `/envs/{id}`, `/nodes/{id}` | |
 | GET | `/tree`, `/stats` | tree of nodes/envs; counters and latency breakdowns |
+| GET | `/envs/{id}/files?path=…` | → raw bytes (`application/octet-stream`); 404 if the guest file does not exist, 413 over the cap (ADR-011) |
+| PUT | `/envs/{id}/files?path=…&mode=…` | raw bytes → 204; creates/truncates, `mode` octal, default 0644 (ADR-011) |
 
-Per-env operations are serialised by a per-env mutex (D4). A global semaphore caps live envs (`max_live_envs`).
+Per-env operations are serialised by a per-env mutex (D4). A global semaphore caps live envs (`max_live_envs`). File routes take the env mutex like `exec` (they wait; they are not snapshot operations). A request that would exceed `max_live_envs` fails with HTTP 429 before anything is created; there is no server-side queue (ADR-011).
 
 ## 9. Tree-search agent (M8)
 
@@ -369,3 +371,9 @@ How the harness drives the system (ADR-008):
   *Why:* review of task 5 (`354297f`): (1) a node synced, then flattened, then hit by a host crash was served from a flat layer whose data may not have reached the disk, because `synced.json` held only ids; (2) with syncs only at image-base creation and clean shutdown, a `wsl --shutdown` (routine here) quarantined every node made since, and one quarantined node disables reclaim at every start; (3) `Path::exists()` reads an I/O error as "absent", so recovery could delete a committed node; (4) unlinking `.mem` before `.fvl` could leave an index without data that recovery can neither open nor delete.
   *Evidence:* code review; tests `crash_i_flatten_after_sync_then_host_crash`, `crash_j_check_error_quarantines_never_deletes` (crates/forkvm-vmm/tests/recover.rs), `data_dir_lock_and_discard_quarantined` (crates/forkvm-orch/tests/api.rs). No failure was observed in practice.
   *Rejected:* an "accept quarantined node" action (its files may be incomplete; there is no check that could vouch for them).
+- **ADR-011 (2026-11-19, M7; decided by Aadil). File routes in §8; base nodes prewarmed at orchestrator startup; HTTP 429 kept, SDK retry opt-in.** *Status: decided, not yet implemented (M7).*
+  *What:* (1) §8 gains `GET` and `PUT /envs/{id}/files?path=…` over the agent's existing `ReadFile`/`WriteFile` frames (`forkvm-vmm` `Env::read_file`/`write_file`). Bodies are raw bytes, not JSON; cap 8 MiB per request (below `MAX_FRAME` = 16 MiB; reads are assembled from `MAX_CHUNK` = 1 MiB frames), 413 above it; `path` must be absolute. The routes wait for the env mutex like `exec` (D4). The SDK gets `read_file(env, path) -> bytes` and `write_file(env, path, data, mode=0o644)`; the agent's `read_file`/`write_file` tools use them, never `exec`. (2) `forkvm-orch --prewarm base,…` cold-boots and checkpoints each named image that has no recovered base node before the listener opens; a prewarm failure aborts startup. Images not named still get their base node on first use. D3's "at build time" wording is amended. (3) `max_live_envs` exhaustion stays an immediate HTTP 429 (`CapacityError`). The SDK gains an opt-in bounded retry (`Client(..., retry_429=RetryPolicy(max_attempts, base_delay_s, max_delay_s))`, exponential backoff with jitter, default off) for `create_env`, `spawn` and `fork`; it is safe because the orchestrator takes all live-env permits before any VMM work, so a 429 has changed nothing.
+  *Why:* (1) model-written file contents through `sh -c` quoting and argv limits, read back as lossy UTF-8, is the fragile path for the agent's most used tools. (2) A snapshot is tied to VM size, Firecracker version and host CPU, and `nodes/`/`layers/` belong to the orchestrator, so `build_image.sh` must not write them; prewarming at startup keeps the first `POST /envs` of an experiment off the cold-boot path (≈ 1.8 s, HANDOFF W2). (3) A server-side queue can deadlock tree search at the limit (parents hold slots while waiting for children's) and hides the limit from the scheduler that sizes batches.
+  *Evidence:* HANDOFF "Decisions for Aadil (M7)" items 8–10 (session 5 recommendations); Aadil's decision recorded in the session 13 log. No measurement involved.
+  *Not changed:* D4 (file ops are serialised with exec, and still conflict with snapshots in the same way exec does); no per-request VM size or backend option.
+

@@ -18,7 +18,7 @@ Status legend: ✅ done · 🟡 partly done · ⬜ not started
 | M4 | Fork-of-fork: layer chain + uffd pager + GC | CORE | ✅ (optional task 5, compaction, not done) |
 | M5 | Orchestrator daemon, HTTP API, Python SDK | LABOR | ✅ |
 | M6 | Benchmark harness, baselines, plots (RQ1, RQ2) | LABOR | ✅ |
-| M7 | Task suite + independent-rollout baseline | LABOR | ⬜ |
+| M7 | Task suite + independent-rollout baseline | LABOR | 🟡 (planned; HANDOFF "M7 plan") |
 | M8 | Tree-search agent | LABOR (algorithm fixed in ARCHITECTURE §9) | ⬜ |
 | M9 | RQ3 experiments | LABOR | ⬜ |
 | M10 | Write-up, README, demo | LABOR | ⬜ |

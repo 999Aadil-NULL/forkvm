@@ -2,8 +2,9 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-11-19, end of session 12: M0–M6 done)
+## Current state (2026-11-19, end of session 13: M0–M6 done, M7 planned)
 
+- **M7 🟡 planned only (session 13):** LLM endpoint verified (L1–L4), ADR-011 written (docs only, not implemented), plan in "M7 plan". No task, image or agent code exists yet.
 - **M6 ✅ (session 12):** full rq1-latency and rq2-depth runs valid; headline RQ1/RQ2 numbers in "M6 plan" → "M6 full runs (session 12)". The bullets below describe the state at session 7 and are kept for reference.
 
 Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
@@ -209,11 +210,49 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 
 **Explicitly out of scope for M6:** compaction; any trim or dedup of diff layers; fixing the cause of Y2; any change to §8 (no backend option, no VM size, no file routes, no prewarm route, no queueing); a trace or prefetch policy in the orchestrator; `exec` on a parent during ingest; pager session sharding; durability across host crashes beyond the quarantine guard; bare-metal runs; anything in M7+. Numbers reach README/paper only from `results/` produced by these harness runs.
 
-## Decisions for Aadil (M7; recommendations only, no ADR written)
+## Decisions for Aadil (M7) — resolved
 
-8. **File access: extend §8** with `GET` and `PUT /envs/{id}/files?path=…` on top of the agent's existing `ReadFile`/`WriteFile`, serialised by the env lock like exec, with a size cap. *Trade-off:* two more routes and an ADR for §8, against pushing model-written file content through shell quoting and argv limits and getting it back as lossy UTF-8, which is the fragile path for exactly the tool the agent uses most.
-9. **Prewarming: not at image-build time.** Keep base nodes owned by the orchestrator and add an explicit prewarm at startup (`--prewarm base,…`), so the first `POST /envs` no longer pays the cold boot. *Trade-off:* a snapshot is tied to the VM size, the Firecracker version and the host CPU, and `build_image.sh` would have to write into `nodes/` and `layers/`, which the orchestrator owns and cleans. The cost is that an image is still not self-contained, and D3's "at build time" wording needs a one-line ADR whichever way you decide.
-10. **Capacity: keep HTTP 429**, and give the SDK an opt-in bounded retry. *Trade-off:* a server-side queue is friendlier to a naive client but can deadlock tree search at the limit (parents hold slots while waiting for their children's slots) and hides the limit from the scheduler that should be sizing its batches. With 429 the client must keep its parallelism under `max_live_envs`, and a `fork(n)` that does not fit fails whole.
+Items 8–10 decided by Aadil in session 13 as recommended: file routes in §8, prewarm at orchestrator startup (`--prewarm`), keep 429 + opt-in SDK retry. Recorded as **ADR-011** (ARCHITECTURE; §8 table and D3 amended). Not implemented yet.
+
+## M7 plan (session 13; nothing below is built yet)
+
+**Fixed inputs.** LLM: `FORKVM_LLM_BASE_URL=http://localhost:11434/v1`, `FORKVM_LLM_MODEL=qwen2.5-coder:7b`, `FORKVM_LLM_API_KEY=ollama` (local Ollama in WSL, weights in GPU VRAM). Budget B counts `prompt_tokens + completion_tokens` from each response's `usage` (L1); `prompt_tokens` already includes cached tokens (L3), so no adjustment. Sampling diversity comes from `seed` (L2), since `n > 1` is ignored (L2): for M8, §9's "one request, k samples" becomes k requests with distinct seeds — check against §9 before M8 and write an ADR if the wording must change.
+
+**Order of work.**
+1. ADR-011 code: `files` routes + `--prewarm` in `forkvm-orch`, SDK `read_file`/`write_file`/`RetryPolicy`, tests (orch `tests/api.rs`, SDK test, KVM-gated), run 3×.
+2. `scripts/build_task_image.sh tierA`: reflink `base/rootfs.ext4` → `images/tierA/`, grow it if needed, copy in the five repos at pinned commits (cloned on the host into `$FORKVM_DATA/cache/repos/`, `.git` kept so the guest can `git diff`) under `/work/<repo>`. No sudo: use `debugfs -w` like `update_agent.sh`, or `mkfs.ext4 -d` from an unpacked tree. Repos run from source via `PYTHONPATH`; no pip in the guest, fully offline (SPEC §6).
+3. `python/agent/tasks.py prepare`: per task, `create_env(tierA)` → `git apply bug.patch` → delete hidden test files → `git commit -qam task-start` → checkpoint → node id in `$FORKVM_DATA/tasks/nodes.json` (data dir, not repo). The per-task node is the rollout root.
+4. `grade.py`: `--selfcheck` (reference state = buggy node + `git apply -R bug.patch` passes hidden; buggy node fails hidden), and `grade(candidate_node)` = spawn → write hidden test files via the file route → run `hidden_tests.txt` → destroy. Resolved = every hidden test passes.
+5. `llm.py` (OpenAI-compatible client, `usage` per call, seed, temperature; **`LLM_CACHE=1`** enables an on-disk cache keyed on sha256 of the canonical request JSON (model, messages, seed, temperature, max_tokens) under `$FORKVM_DATA/cache/llm/`; off by default; every result record stores `llm_cache: bool`, and RQ3 analysis must reject records with `true`), `tools.py` (`bash` via exec, `read_file`/`write_file` via the file routes, `run_visible_tests`, `submit`), `rollout.py` (linear ReAct loop, S_max, T_max, budget; writes `results/rq3/ir/<run>.jsonl` with per-step `prompt_tokens`/`completion_tokens`/wall time). Selection rule shared with M8 (§9: highest visible-test value, then fewest steps).
+6. Size `max_live_envs` (see L4 below), then calibration (below), then M7 acceptance.
+
+**Files.** `tasks/<task_id>/{task.json, issue.md, bug.patch, visible_tests.txt, hidden_tests.txt}` plus `tasks/<task_id>/hidden/*.py` for test files we write ourselves. `task.json`: `{id, repo, commit, workdir, test_cmd, tier: "A", difficulty: "E|M|H", edit_sites, calibration: [ {date, change, reason} ]}`. Reference fix = `bug.patch` reversed (no separate file). `visible_tests.txt`/`hidden_tests.txt` = pytest node ids; hidden ⊇ the bug-exposing tests and the module's regression tests; hidden files are absent from the task node.
+
+**The 10 tasks** (5 repos × 2; all pure Python, permissive licence, stdlib-only at runtime, pytest-runnable on the guest's Python 3.12). Tags are the intended pins; the exact commit is resolved and recorded in `task.json` at image build, and a task is swapped if its function does not exist at that tag.
+
+| id | repo @ tag (licence) | injected bug (multi-line) | sites | tier | why it suits a 7B model |
+|---|---|---|---|---|---|
+| mi-chunked-strict | more-itertools @ v10.5.0 (MIT) | `chunked(..., strict=True)` no longer raises on a short final chunk (check moved past the yield) | 1 | E | one generator, issue gives a reproducer |
+| mi-windowed-step | more-itertools @ v10.5.0 | `windowed(seq, n, step>1)` drops the last padded window (fill-count arithmetic) | 1 | M | small loop, but the arithmetic must be reasoned about |
+| tz-partition-all | toolz @ 1.0.0 (BSD-3) | `partition_all` truncates the last partition when the input is a sequence (fast path slice bound) | 1 | E | two code paths, only one broken; visible repro |
+| tz-merge-with | toolz @ 1.0.0 | `merge_with` applies `func` only to keys of the first dict | 1–2 | M | needs reading the accumulation loop |
+| tl-unicode-escape | tomli @ 2.0.2 (MIT) | `\U` escapes parsed with 4 instead of 8 hex digits | 2 | M | parser file is long; issue names the symptom, not the file |
+| tl-tz-offset | tomli @ 2.0.2 | negative UTC offsets get the wrong sign in `match_to_datetime` | 1 | M | small function, but in `_re.py`, not where the agent looks first |
+| sc-bisect-key | sortedcontainers @ v2.4.0 (Apache-2.0) | `SortedKeyList.bisect_key_right` off by one at a sublist boundary | 1–2 | H | index math over `_maxes`/`_lists`; only fails for > load-factor sizes |
+| sc-delitem-slice | sortedcontainers @ v2.4.0 | `SortedList.__delitem__` with an extended slice deletes the wrong elements | 2 | H | two-level index translation |
+| ct-ttl-expire | cachetools @ v5.5.0 (MIT) | `TTLCache.expire` and `__contains__` disagree at exactly the expiry time (`<` vs `<=`) | 2 | M | fix must keep two sites consistent |
+| ct-lru-get | cachetools @ v5.5.0 | `LRUCache.get()` hit does not refresh recency (`__getitem__` override bypassed) | 1–2 | H | requires understanding the class hierarchy, symptom-only issue |
+
+Planned mix 2 E / 5 M / 3 H. Default visible split: E and M tasks include one visible test reproducing the issue (fails before the fix); H tasks have no failing visible test (the agent must reproduce it). Issue texts describe behaviour, never the file or line.
+
+**Calibration procedure** (goal: IR-4 resolves 20–60 % = 2–6 of 10 tasks; numbers here are protocol settings, not measurements).
+1. `python -m agent.grade --selfcheck` green for all 10.
+2. IR-1, seed 0, once per task at the calibration budget (B_cal = 100k tokens per task, S_max = 30 steps, T_max = 15 min; temperature 0.7). Report per task: resolved, tokens, steps, wall time.
+3. IR-4 at the same B_cal (25k per rollout), seed 0, selection rule applied. Calibration runs are not RQ3 results and stay out of `results/rq3/ir/` reported sets (`results/rq3/calibration/`).
+4. If IR-4 resolves > 6: harden the easiest resolved tasks one knob at a time — drop the visible reproducer → make the issue symptom-only → add a second edit site → move the bug into a helper. If < 2: apply the same knobs in reverse to the unresolved tasks. Never change the protocol, budget definition, prompts or tools to calibrate (SPEC §7). Record each change in `task.json` → `calibration`. Rerun steps 1–3. Stop at 10 tasks (no growth to 30 in M7).
+5. `LLM_CACHE=1` may be used to replay calibration runs while debugging the agent; never for reported numbers.
+
+**Acceptance** = MILESTONES M7 (selfcheck; IR-1 end to end on ≥ 3 tasks writing `results/rq3/ir/*.jsonl` with per-step tokens) + the calibration report + ADR-011 tests run 3×.
 
 ## Other open issues
 
@@ -225,7 +264,7 @@ None changes a decision D1–D9 or an invariant; no ADR was written. Review thes
 ## Next exact step
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo) — the binaries refuse to start without it. Stop any orchestrator with Ctrl+C first (scripts/README.md).
-2. M6 is done (headline numbers in "M6 plan" → "M6 full runs (session 12)"). Next: **M7** (tasks + baseline agent); read "Decisions for Aadil (M7)" first — items 8–10 need Aadil's call before the matching code.
+2. M7, step 1 of "M7 plan": implement ADR-011 (file routes, `--prewarm`, SDK file methods + `RetryPolicy`) with tests. Then steps 2–6 in order.
 
 ## Overnight runs
 
@@ -309,6 +348,15 @@ Observed on the target machine, session 6, M6 task 1 (`examples/probe_m6.rs`, 5 
 | Z7 | (task 10c, `tests/m6_teardown.rs`) `UFFDIO_COPY` into a Uffd-backed Firecracker that has been SIGKILLed fails with **ESRCH** (5/5); after a deliberate `Env::destroy` the pager now treats that as a quiet end. |
 | Z5 | (task 3, `examples/probe_m6_zero.rs`) A guest Python loop that stamps pages with `struct.pack_into` and is SIGSTOPped at random shows a 0 stamp in ≈ 1 of 15–25 stops, always at exactly the page being stamped, in a cold-booted VM as well as File/Uffd restored ones, with and without checkpoints; the pager reported no zero pages and no REMOVE events, and the writer's own verification never saw a wrong page. Cause: CPython zero-fills the target of `pack_into` before writing it. Guest-side artefact, not a memory fault. |
 
+Observed on the target machine, session 13 (LLM endpoint and memory, `curl` against Ollama; single probes, not benchmarks):
+
+| # | Fact |
+|---|---|
+| L1 | `POST $FORKVM_LLM_BASE_URL/chat/completions` (Ollama, `qwen2.5-coder:7b`, Q4_K_M, 7.6B) returns `usage {prompt_tokens, completion_tokens, total_tokens, prompt_tokens_details.cached_tokens}`. RQ3's budget accounting can use it. |
+| L2 | `n: 3` is **ignored** (always 1 choice). `seed` is honoured: same seed + prompt at temperature 1.0 gave the same text twice, another seed a different one. |
+| L3 | `prompt_tokens` counts the full prompt even when `cached_tokens` > 0 (37 prompt tokens with 24 and 36 cached). |
+| L4 | Ollama runs inside WSL; `llama-server` is started with `-c 32768 -np 1` (32k context, **one request slot**: concurrent requests are served one at a time) and the weights sit in VRAM (RTX 4060 Laptop, 8 GiB). With the model loaded: llama-server RSS 0.8 GiB, `MemAvailable` 6.06 GiB of 7.6 GiB, swap 1 GiB used. `max_live_envs` is still the default 16; set it in M7 from measured PSS of task envs under pytest. |
+
 Observed by running code in the sandbox (kernel 6.18, ext4):
 
 | # | Fact |
@@ -361,6 +409,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-11-19, session 13 (short, docs only):** verified the Ollama endpoint (L1–L4); Aadil decided Part B items 8–10 → ADR-011 (§8 file routes, `--prewarm`, 429 + opt-in SDK retry; D3 wording amended), not implemented; wrote "M7 plan" (10 Tier A tasks, layout, calibration). Workspace 50 passed / 1 ignored. No code changed.
 - **2026-11-19, session 12:** recorded the valid full runs (rq1-latency 20261118T055320Z, rq2-depth 20261119T181423Z, 0 error rows) and the two aborted ones; plots; headline RQ1/RQ2 tables; M6 ✅. Workspace 50 passed / 1 ignored. M7 not started.
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
 - **2026-11-18, session 11:** rq2-depth ESRCH abort: not reproduced in 500 stress rounds + 1 440 levels; fixed both possible causes (quiet end after deliberate destroy via `expect_exit`, unexpected death still reported + diagnosed), stale-pid kill → pidfd, prefetch stops with its session; rq2-depth per-level `status=error`; startup guard for unmounted data dir.
