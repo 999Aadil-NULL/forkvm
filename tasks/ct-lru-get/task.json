@@ -1,0 +1,20 @@
+{
+  "id": "ct-lru-get",
+  "tier": "A",
+  "repo": "cachetools",
+  "url": "https://github.com/tkem/cachetools",
+  "tag": "v5.5.0",
+  "commit": "6c78a8ff67b21834c3873cc918d87b2c5cb22e5c",
+  "licence": "MIT",
+  "workdir": "/work/cachetools",
+  "pythonpath": "src",
+  "tests_dir": "tests",
+  "difficulty": "H",
+  "edit_sites": 1,
+  "bug_files": [
+    "src/cachetools/__init__.py"
+  ],
+  "visible_reproducer": false,
+  "removed_tests": [],
+  "calibration": []
+}

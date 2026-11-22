@@ -1,0 +1,13 @@
+diff --git a/more_itertools/more.py b/more_itertools/more.py
+index 64fab26..10290a5 100755
+--- a/more_itertools/more.py
++++ b/more_itertools/more.py
+@@ -917,7 +917,7 @@ def windowed(seq, n, fillvalue=None, step=1):
+ 
+     # Create the filler for the next windows. The padding ensures
+     # we have just enough elements to fill the last window.
+-    padding = (fillvalue,) * (n - 1 if step >= n else step - 1)
++    padding = (fillvalue,) * (n - 2 if step >= n else step - 2)
+     filler = map(window.append, chain(iterable, padding))
+ 
+     # Generate the rest of the windows

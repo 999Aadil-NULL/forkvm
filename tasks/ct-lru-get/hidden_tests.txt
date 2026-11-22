@@ -1,0 +1,2 @@
+tests/test_lru.py
+tests/test_hidden.py

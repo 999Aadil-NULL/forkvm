@@ -1,0 +1,16 @@
+diff --git a/src/cachetools/__init__.py b/src/cachetools/__init__.py
+index 2d2e2cf..c949835 100644
+--- a/src/cachetools/__init__.py
++++ b/src/cachetools/__init__.py
+@@ -220,6 +220,11 @@ class LRUCache(Cache):
+         cache_delitem(self, key)
+         del self.__order[key]
+ 
++    def get(self, key, default=None, cache_getitem=Cache.__getitem__):
++        if key in self:
++            return cache_getitem(self, key)
++        return default
++
+     def popitem(self):
+         """Remove and return the `(key, value)` pair least recently used."""
+         try:

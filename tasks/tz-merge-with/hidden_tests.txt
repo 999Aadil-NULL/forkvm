@@ -1,0 +1,2 @@
+toolz/tests/test_dicttoolz.py
+toolz/tests/test_hidden.py

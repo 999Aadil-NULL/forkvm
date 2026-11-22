@@ -1,0 +1,20 @@
+{
+  "id": "tl-unicode-escape",
+  "tier": "A",
+  "repo": "tomli",
+  "url": "https://github.com/hukkin/tomli",
+  "tag": "2.0.2",
+  "commit": "3ec6775b118f2ae030d5b12c90939c7f65668e7e",
+  "licence": "MIT",
+  "workdir": "/work/tomli",
+  "pythonpath": "src",
+  "tests_dir": "tests",
+  "difficulty": "M",
+  "edit_sites": 1,
+  "bug_files": [
+    "src/tomli/_parser.py"
+  ],
+  "visible_reproducer": true,
+  "removed_tests": [],
+  "calibration": []
+}

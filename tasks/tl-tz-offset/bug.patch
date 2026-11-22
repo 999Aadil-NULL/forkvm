@@ -1,0 +1,13 @@
+diff --git a/src/tomli/_re.py b/src/tomli/_re.py
+index 994bb74..0ead523 100644
+--- a/src/tomli/_re.py
++++ b/src/tomli/_re.py
+@@ -90,7 +90,7 @@ def cached_tz(hour_str: str, minute_str: str, sign_str: str) -> timezone:
+     return timezone(
+         timedelta(
+             hours=sign * int(hour_str),
+-            minutes=sign * int(minute_str),
++            minutes=int(minute_str),
+         )
+     )
+ 

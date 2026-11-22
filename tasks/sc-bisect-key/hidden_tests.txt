@@ -1,0 +1,4 @@
+tests/test_coverage_sortedkeylist_modulo.py
+tests/test_coverage_sortedkeylist_negate.py
+tests/test_stress_sortedkeylist.py
+tests/test_hidden.py

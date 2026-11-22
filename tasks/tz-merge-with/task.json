@@ -1,0 +1,22 @@
+{
+  "id": "tz-merge-with",
+  "tier": "A",
+  "repo": "toolz",
+  "url": "https://github.com/pytoolz/toolz",
+  "tag": "1.0.0",
+  "commit": "07f30a9c75e07a4b7095d0ec93ba4e963504f259",
+  "licence": "BSD-3-Clause",
+  "workdir": "/work/toolz",
+  "pythonpath": ".",
+  "tests_dir": "toolz/tests",
+  "difficulty": "M",
+  "edit_sites": 1,
+  "bug_files": [
+    "toolz/dicttoolz.py"
+  ],
+  "visible_reproducer": true,
+  "removed_tests": [
+    "toolz/tests/test_dicttoolz.py::TestDict::test_merge_with"
+  ],
+  "calibration": []
+}

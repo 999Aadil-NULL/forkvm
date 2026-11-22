@@ -1,0 +1,71 @@
+diff --git a/sortedcontainers/sortedlist.py b/sortedcontainers/sortedlist.py
+index e3b58eb..378372a 100644
+--- a/sortedcontainers/sortedlist.py
++++ b/sortedcontainers/sortedlist.py
+@@ -2339,7 +2339,7 @@ class SortedKeyList(SortedList):
+         if not _maxes:
+             return 0
+ 
+-        pos = bisect_right(_maxes, key)
++        pos = bisect_left(_maxes, key)
+ 
+         if pos == len(_maxes):
+             return self._len
+diff --git a/tests/test_coverage_sortedkeylist_modulo.py b/tests/test_coverage_sortedkeylist_modulo.py
+index f654d95..2400886 100644
+--- a/tests/test_coverage_sortedkeylist_modulo.py
++++ b/tests/test_coverage_sortedkeylist_modulo.py
+@@ -458,25 +458,7 @@ def test_bisect_left():
+     assert slt.bisect_left(50) == 0
+     assert slt.bisect_left(0) == 0
+ 
+-def test_bisect():
+-    slt = SortedKeyList(key=modulo)
+-    assert slt.bisect(10) == 0
+-    slt = SortedKeyList(range(100), key=modulo)
+-    slt._reset(17)
+-    slt.update(range(100))
+-    slt._check()
+-    assert slt.bisect(10) == 20
+-    assert slt.bisect(0) == 20
+ 
+-def test_bisect_right():
+-    slt = SortedKeyList(key=modulo)
+-    assert slt.bisect_right(10) == 0
+-    slt = SortedKeyList(range(100), key=modulo)
+-    slt._reset(17)
+-    slt.update(range(100))
+-    slt._check()
+-    assert slt.bisect_right(10) == 20
+-    assert slt.bisect_right(0) == 20
+ 
+ def test_bisect_key_left():
+     slt = SortedKeyList(key=modulo)
+@@ -489,27 +471,7 @@ def test_bisect_key_left():
+     assert slt.bisect_key_left(5) == 100
+     assert slt.bisect_key_left(10) == 200
+ 
+-def test_bisect_key_right():
+-    slt = SortedKeyList(key=modulo)
+-    assert slt.bisect_key_right(0) == 0
+-    slt = SortedKeyList(range(100), key=modulo)
+-    slt._reset(17)
+-    slt.update(range(100))
+-    slt._check()
+-    assert slt.bisect_key_right(0) == 20
+-    assert slt.bisect_key_right(5) == 120
+-    assert slt.bisect_key_right(10) == 200
+ 
+-def test_bisect_key():
+-    slt = SortedKeyList(key=modulo)
+-    assert slt.bisect_key(0) == 0
+-    slt = SortedKeyList(range(100), key=modulo)
+-    slt._reset(17)
+-    slt.update(range(100))
+-    slt._check()
+-    assert slt.bisect_key(0) == 20
+-    assert slt.bisect_key(5) == 120
+-    assert slt.bisect_key(10) == 200
+ 
+ def test_copy():
+     slt = SortedKeyList(range(100), key=modulo)

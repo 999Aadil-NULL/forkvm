@@ -1,0 +1,110 @@
+diff --git a/sortedcontainers/sortedlist.py b/sortedcontainers/sortedlist.py
+index e3b58eb..51f0be2 100644
+--- a/sortedcontainers/sortedlist.py
++++ b/sortedcontainers/sortedlist.py
+@@ -797,10 +797,7 @@ class SortedList(MutableSequence):
+ 
+             indices = range(start, stop, step)
+ 
+-            # Delete items from greatest index to least so
+-            # that the indices remain valid throughout iteration.
+-
+-            if step > 0:
++            if step < 0:
+                 indices = reversed(indices)
+ 
+             _pos, _delete = self._pos, self._delete
+diff --git a/tests/test_stress_sortedkeylist.py b/tests/test_stress_sortedkeylist.py
+index e7069eb..250beaf 100644
+--- a/tests/test_stress_sortedkeylist.py
++++ b/tests/test_stress_sortedkeylist.py
+@@ -242,35 +242,6 @@ def stress_lt(slt):
+     assert values < slt
+     assert not (slt < values)
+ 
+-def test_stress(repeat=1000):
+-    slt = SortedKeyList((random.random() for rpt in range(1000)))
+-
+-    for rpt in range(repeat):
+-        action = random.choice(actions)
+-        action(slt)
+-
+-        slt._check()
+-
+-        while len(slt) > 2000:
+-            # Shorten the sortedlist. This maintains the "jaggedness"
+-            # of the sublists which helps coverage.
+-            pos = random.randrange(len(slt._maxes))
+-            del slt._maxes[pos]
+-            del slt._keys[pos]
+-            del slt._lists[pos]
+-            slt._len = sum(len(sublist) for sublist in slt._lists)
+-            slt._index = []
+-            slt._check()
+-
+-    slt._check()
+-
+-    stress_update(slt)
+-
+-    while len(slt) > 0:
+-        pos = random.randrange(len(slt))
+-        del slt[pos]
+-
+-    slt._check()
+ 
+ if __name__ == '__main__':
+     import sys
+diff --git a/tests/test_stress_sortedlist.py b/tests/test_stress_sortedlist.py
+index c84a8e6..8b7bff5 100644
+--- a/tests/test_stress_sortedlist.py
++++ b/tests/test_stress_sortedlist.py
+@@ -261,49 +261,6 @@ def stress_lt(slt):
+     assert values < slt
+     assert not (slt < values)
+ 
+-def test_stress(repeat=1000):
+-    slt = SortedList((random.random() for rpt in range(1000)))
+-    slt._reset(23)
+-
+-    for rpt in range(repeat):
+-        action = random.choice(actions)
+-        action(slt)
+-
+-        slt._check()
+-
+-        fourth = int(len(slt) / 4)
+-        count = 0 if fourth == 0 else random.randrange(-fourth, fourth)
+-
+-        while count > 0:
+-            slt.add(random.random())
+-            count -= 1
+-
+-        while count < 0:
+-            pos = random.randrange(len(slt))
+-            del slt[pos]
+-            count += 1
+-
+-        while len(slt) > 2000:
+-            # Shorten the sortedlist. This maintains the "jaggedness"
+-            # of the sublists which helps coverage.
+-            pos = random.randrange(len(slt._maxes))
+-            del slt._maxes[pos]
+-            del slt._lists[pos]
+-            slt._len = sum(len(sublist) for sublist in slt._lists)
+-            slt._index = []
+-            slt._check()
+-
+-        slt._check()
+-
+-    slt._check()
+-
+-    stress_update(slt)
+-
+-    while len(slt) > 0:
+-        pos = random.randrange(len(slt))
+-        del slt[pos]
+-
+-    slt._check()
+ 
+ if __name__ == '__main__':
+     import sys
