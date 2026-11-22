@@ -32,6 +32,8 @@ TARBALL = "/opt/forkvm/tierA.tar"
 TEST_TIMEOUT_MS = 300_000
 VISIBLE_NAME = "test_issue.py"
 HIDDEN_NAME = "test_hidden.py"
+#: Bump when build_node changes, so existing task nodes are rebuilt.
+NODE_RECIPE = 3
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,7 @@ class Task:
     def fingerprint(self) -> str:
         """Changes whenever anything that goes into the task node changes."""
         h = hashlib.sha256()
+        h.update(f"recipe {NODE_RECIPE}".encode())
         h.update(self.bug_patch.encode())
         vf = self.visible_file()
         h.update(vf.read_bytes() if vf else b"-")
@@ -129,7 +132,8 @@ def build_node(client: Client, task: Task) -> str:
             client.sh(
                 env,
                 f"set -e; test -d /work || {{ mkdir -p /work && tar -xf {TARBALL} -C /work; }}; "
-                "chown -R root:root /work; git config --system --add safe.directory '*'",
+                "chown -R root:root /work; git config --system --add safe.directory '*'; "
+                "git config --system core.fileMode false; ln -sf /usr/bin/python3 /usr/local/bin/python",
                 timeout_ms=120_000,
             ),
             "unpack",
