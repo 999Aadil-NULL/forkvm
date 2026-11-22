@@ -230,6 +230,12 @@ impl Env {
 
     /// Read a whole file in `MAX_CHUNK` pieces.
     pub fn read_file(&self, path: &str) -> io::Result<Vec<u8>> {
+        self.read_file_limited(path, usize::MAX)
+    }
+
+    /// As [`Env::read_file`], but fails with `ErrorKind::FileTooLarge` as soon
+    /// as more than `limit` bytes have been read (ADR-011 size cap).
+    pub fn read_file_limited(&self, path: &str, limit: usize) -> io::Result<Vec<u8>> {
         let mut out = Vec::new();
         loop {
             let req = Request::ReadFile { path: path.to_string(), offset: out.len() as u64, len: MAX_CHUNK as u64 };
@@ -239,6 +245,12 @@ impl Env {
                         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "bad base64 in File"))?;
                     let empty = chunk.is_empty();
                     out.extend(chunk);
+                    if out.len() > limit {
+                        return Err(io::Error::new(
+                            io::ErrorKind::FileTooLarge,
+                            format!("{path} is larger than {limit} bytes"),
+                        ));
+                    }
                     if eof || empty {
                         return Ok(out);
                     }

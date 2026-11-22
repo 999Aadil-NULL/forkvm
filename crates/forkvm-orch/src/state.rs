@@ -20,6 +20,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 /// Used when an exec request names no `timeout_ms`, so a stuck command cannot
 /// hold an env's mutex forever. `timeout_ms: 0` still means "no timeout".
 pub const DEFAULT_EXEC_TIMEOUT_MS: u64 = 120_000;
+/// Size cap of one file route request (ADR-011); below `MAX_FRAME`.
+pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 /// Marker file in a node dir naming the image whose base node it is (D3).
 const IMAGE_BASE_MARKER: &str = "image_base";
 
@@ -204,6 +206,29 @@ pub fn discard_quarantined(ctx: &Ctx) -> io::Result<Vec<Quarantined>> {
         }
     }
     Ok(discarded)
+}
+
+fn check_guest_path(path: &str) -> Result<(), ApiError> {
+    if !path.starts_with('/') || path.contains('\0') {
+        return Err(ApiError::bad_request(format!("path must be absolute: {path:?}")));
+    }
+    Ok(())
+}
+
+/// Map a file-route failure to a status. The agent reports guest I/O errors
+/// as text (`agent error (io): … (os error N)`), so the errno is matched in
+/// the message: ENOENT → 404, EISDIR/ENOTDIR → 400, the cap → 413.
+fn file_error(path: &str, e: io::Error) -> ApiError {
+    let msg = e.to_string();
+    if e.kind() == io::ErrorKind::FileTooLarge {
+        ApiError::too_large(msg)
+    } else if msg.contains("(os error 2)") {
+        ApiError::not_found(format!("no such file in the guest: {path}"))
+    } else if msg.contains("(os error 21)") || msg.contains("(os error 20)") {
+        ApiError::bad_request(msg)
+    } else {
+        ApiError::internal(msg)
+    }
 }
 
 /// I8: an env whose earlier checkpoint failed after `snapshot/create` can
@@ -455,6 +480,48 @@ impl Orch {
         stats.count("execs");
         stats.time("exec.total", t.elapsed());
         Ok(result)
+    }
+
+    /// `GET /envs/{id}/files` (ADR-011): waits for the env mutex like exec.
+    pub async fn read_file(&self, id: &str, path: String) -> Result<Vec<u8>, ApiError> {
+        check_guest_path(&path)?;
+        let slot = self.env_slot(id)?;
+        let guard = slot.env.clone().lock_owned().await;
+        let gone = format!("env {id} was destroyed");
+        let data = blocking(move || match guard.as_ref() {
+            Some(e) => e.read_file_limited(&path, MAX_FILE_BYTES).map_err(|e| file_error(&path, e)),
+            None => Err(ApiError::not_found(gone)),
+        })
+        .await??;
+        lock(&self.stats).count("file_reads");
+        Ok(data)
+    }
+
+    /// `PUT /envs/{id}/files` (ADR-011): create/truncate with `mode`.
+    pub async fn write_file(&self, id: &str, path: String, mode: u32, data: Vec<u8>) -> Result<(), ApiError> {
+        check_guest_path(&path)?;
+        if data.len() > MAX_FILE_BYTES {
+            return Err(ApiError::too_large(format!("{} bytes exceeds the {MAX_FILE_BYTES}-byte cap", data.len())));
+        }
+        let slot = self.env_slot(id)?;
+        let guard = slot.env.clone().lock_owned().await;
+        let gone = format!("env {id} was destroyed");
+        blocking(move || match guard.as_ref() {
+            Some(e) => e.write_file(&path, mode, &data).map_err(|e| file_error(&path, e)),
+            None => Err(ApiError::not_found(gone)),
+        })
+        .await??;
+        lock(&self.stats).count("file_writes");
+        Ok(())
+    }
+
+    /// `--prewarm` (ADR-011): make sure each image has a base node before the
+    /// listener opens. Images with a recovered base node cost nothing.
+    pub async fn prewarm(&self, images: &[String]) -> Result<(), ApiError> {
+        for image in images {
+            self.image_base(image).await?;
+        }
+        Ok(())
     }
 
     /// The env's mutex for a snapshot operation. D4: a snapshot resets the

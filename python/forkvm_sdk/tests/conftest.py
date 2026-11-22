@@ -35,12 +35,17 @@ from forkvm_sdk import Client
 REPO = Path(__file__).resolve().parents[3]
 
 
+_VM_FIXTURES = {"make_daemon", "daemon", "client", "orch_binary", "data_root"}
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     if os.environ.get("FORKVM_KVM_TESTS") == "1":
         return
     skip = pytest.mark.skip(reason="set FORKVM_KVM_TESTS=1 to run tests that boot microVMs")
     for item in items:
-        item.add_marker(skip)
+        # Tests that start no orchestrator (unit tests) always run.
+        if _VM_FIXTURES & set(getattr(item, "fixturenames", ())):
+            item.add_marker(skip)
 
 
 def _free_port() -> int:

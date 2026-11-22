@@ -1,9 +1,11 @@
 //! HTTP/JSON API (ARCHITECTURE §8).
 
 use crate::error::ApiError;
-use crate::state::Orch;
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use crate::state::{Orch, MAX_FILE_BYTES};
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::http::{header, StatusCode};
+use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -84,6 +86,40 @@ async fn delete_node(State(o): State<Arc<Orch>>, Path(id): Path<String>) -> Resu
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Deserialize)]
+struct FileQuery {
+    path: String,
+    /// Octal permission bits, e.g. `644` or `0755` (PUT only; default 0644).
+    #[serde(default)]
+    mode: Option<String>,
+}
+
+async fn read_file(
+    State(o): State<Arc<Orch>>,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    let data = o.read_file(&id, q.path).await?;
+    Ok(([(header::CONTENT_TYPE, "application/octet-stream")], data))
+}
+
+async fn write_file(
+    State(o): State<Arc<Orch>>,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+    body: Bytes,
+) -> Result<StatusCode, ApiError> {
+    let mode = match q.mode.as_deref() {
+        None => 0o644,
+        Some(m) => u32::from_str_radix(m, 8)
+            .ok()
+            .filter(|m| *m <= 0o7777)
+            .ok_or_else(|| ApiError::bad_request(format!("mode must be octal permission bits, got {m:?}")))?,
+    };
+    o.write_file(&id, q.path, mode, body.to_vec()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn tree(State(o): State<Arc<Orch>>) -> Json<Value> {
     Json(o.tree())
 }
@@ -99,6 +135,9 @@ pub fn router(orch: Arc<Orch>) -> Router {
         .route("/envs/{id}/fork", post(fork))
         .route("/envs/{id}/checkpoint", post(checkpoint))
         .route("/envs/{id}", delete(delete_env))
+        // One byte over the cap still reaches the handler, which answers 413
+        // with a JSON error; larger bodies are cut off by axum (also 413).
+        .route("/envs/{id}/files", get(read_file).put(write_file).layer(DefaultBodyLimit::max(MAX_FILE_BYTES + 1)))
         .route("/nodes/{id}/spawn", post(spawn))
         .route("/nodes/{id}", delete(delete_node))
         .route("/tree", get(tree))

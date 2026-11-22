@@ -24,6 +24,9 @@ impl ApiError {
     pub fn too_many(message: String) -> Self {
         ApiError { status: StatusCode::TOO_MANY_REQUESTS, message }
     }
+    pub fn too_large(message: String) -> Self {
+        ApiError { status: StatusCode::PAYLOAD_TOO_LARGE, message }
+    }
     pub fn internal(message: String) -> Self {
         ApiError { status: StatusCode::INTERNAL_SERVER_ERROR, message }
     }

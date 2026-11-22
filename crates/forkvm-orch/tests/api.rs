@@ -35,6 +35,7 @@ fn error_statuses_and_empty_state_over_http() {
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
     let listener = rt.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
     let addr = listener.local_addr().unwrap();
+    let orch2 = orch.clone();
     rt.spawn(async move { axum::serve(listener, router(orch)).await });
 
     let (st, stats) = http(addr, "GET", "/stats", None);
@@ -67,6 +68,23 @@ fn error_statuses_and_empty_state_over_http() {
     let st = http(addr, "POST", "/envs/deadbeef/fork", Some(r#"{"n":"two"}"#)).0;
     assert!((400..500).contains(&st), "{st}");
     assert_eq!(http(addr, "GET", "/nothing", None).0, 404);
+
+    // File routes (ADR-011): path checks come first, then the env lookup.
+    assert_eq!(http(addr, "GET", "/envs/deadbeef/files?path=/etc/hostname", None).0, 404);
+    assert_eq!(http(addr, "PUT", "/envs/deadbeef/files?path=/root/x", Some("hello")).0, 404);
+    assert_eq!(http(addr, "GET", "/envs/deadbeef/files?path=etc/hostname", None).0, 400);
+    assert_eq!(http(addr, "PUT", "/envs/deadbeef/files?path=relative", Some("x")).0, 400);
+    assert_eq!(http(addr, "PUT", "/envs/deadbeef/files?path=/root/x&mode=999", Some("x")).0, 400);
+    assert_eq!(http(addr, "PUT", "/envs/deadbeef/files?path=/root/x&mode=17777", Some("x")).0, 400);
+    let st = http(addr, "GET", "/envs/deadbeef/files", None).0; // no path
+    assert!((400..500).contains(&st), "{st}");
+    let big = "a".repeat(forkvm_orch::state::MAX_FILE_BYTES + 1);
+    let (st, body) = http(addr, "PUT", "/envs/deadbeef/files?path=/root/x", Some(&big));
+    assert_eq!(st, 413, "{body}");
+
+    // Prewarm of an image that does not exist fails (startup would abort).
+    let err = rt.block_on(orch2.prewarm(&["nope".to_string()])).unwrap_err();
+    assert_eq!(err.status.as_u16(), 404, "{}", err.message);
 
     let _ = std::fs::remove_dir_all(&data);
 }

@@ -4,7 +4,7 @@ Update this file at the end of every session and after every milestone.
 
 ## Current state (2026-11-19, end of session 13: M0–M6 done, M7 planned)
 
-- **M7 🟡 planned only (session 13):** LLM endpoint verified (L1–L4), ADR-011 written (docs only, not implemented), plan in "M7 plan". No task, image or agent code exists yet.
+- **M7 🟡 (session 14):** step 1 done (ADR-011 implemented: `GET`/`PUT /envs/{id}/files`, `--prewarm`, SDK `read_file`/`write_file`/`RetryPolicy`; SDK suite 13 passed ×3). Steps 2–6 in progress, see "M7 plan".
 - **M6 ✅ (session 12):** full rq1-latency and rq2-depth runs valid; headline RQ1/RQ2 numbers in "M6 plan" → "M6 full runs (session 12)". The bullets below describe the state at session 7 and are kept for reference.
 
 Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
