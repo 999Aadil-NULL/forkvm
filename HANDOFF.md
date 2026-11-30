@@ -254,6 +254,20 @@ Planned mix 2 E / 5 M / 3 H. Default visible split: E and M tasks include one vi
 
 **Acceptance** = MILESTONES M7 (selfcheck; IR-1 end to end on ≥ 3 tasks writing `results/rq3/ir/*.jsonl` with per-step tokens) + the calibration report + ADR-011 tests run 3×.
 
+### M7 as built (session 14) — choices beyond the plan
+
+- **Task files:** as planned, plus `visible/test_issue.py` (E/M tasks) and `hidden/test_hidden.py` (every task). `task.json` is *generated* by `scripts/make_tasks.py` (bug edits live there, as exact string replacements; `calibration` history too) — edit the spec there and rerun it, never hand-edit `bug.patch`/`task.json`. The builder runs the module's original test files on the buggy copy and **removes the failing test functions from the guest copy** (AST, `removed_tests` in `task.json`); hidden = those original files restored from the pinned clone + `test_hidden.py`; visible = the stripped files (+ `test_issue.py`). Host checks in the builder, VM checks in `--selfcheck`.
+- **Image:** `scripts/build_task_image.sh` reflinks `base` and writes one tarball of the five clones (with `.git`) to `/opt/forkvm/tierA.tar` with debugfs; the CI rootfs had no `/opt`. Task nodes unpack it to `/work` (≈ 1 s). The tarball sha is in `images/tierA/manifest.json` and in each task node's fingerprint.
+- **Task nodes:** `python -m agent.tasks prepare` / `task_node()`; ids in `$FORKVM_DATA/tasks/nodes.json`, rebuilt when the fingerprint changes (bug.patch, visible test, task.json, tarball sha, `NODE_RECIPE`). Recipe 3: `git config --system safe.directory '*'`, `core.fileMode false`, `/usr/local/bin/python → python3`, repo committed and tagged `task-start`.
+- **Tools:** `write_file` has a second, exact-replace form (`<old>`/`<new>`; must match once). It accepts `<old>` text carrying read_file's line-number prefixes, and refuses a whole-file write that would halve a file of > 100 lines. `read_file` takes `start`/`end` (≤ 400 lines). Visible tests always run from their `task-start` content (`git checkout task-start -- <visible files>` first), so editing tests cannot raise the value. These apply to IR and TS alike.
+- **Loop:** text actions (XML-style tags; llama-server runs `--no-jinja --chat-template chatml`, so no native tool calls). Observations older than the last 3 are collapsed to 300 chars; an exact repeat of one of the last 3 actions is not executed (error observation). Budget: a request is sent only if `est_prompt + 256 ≤ remaining`, `est_prompt` = characters × the tokens/char ratio measured on the previous request × 1.05; `max_tokens = min(1024, remaining − est)`. So a rollout never exceeds B/N (checked by unit test with a fake LLM). One untimed, unrecorded 1-token warm-up request per CLI invocation (cold model load took 69 s).
+- **Candidate** = the env's final state, submitted or not (checkpointed, graded, then dropped). §9 value = visible fraction − 0.1 if the last action errored (tool error, non-zero exit, timeout, unparseable reply, repeat).
+- **Agent development before the freeze (commit 05269b4):** 5 rounds on 2–4 tasks, 13 IR-1 runs, 0 resolved. Changes in order: workflow hint in the system prompt (grep → read 60 lines → replace → test → submit); line-number tolerance and repeat note; shrink guard; observation collapse + repeat skip + measured token estimate; `python` symlink. Failure modes seen: hallucinated `<old>` text, identical repeated actions, editing the visible test (graded unresolved, correctly), overwriting a 600-line module with a fragment. These pre-freeze runs were deleted; nothing from them is reported.
+
+### M8 note (session 14; not implemented, needs an ADR at M8 start)
+
+Ollama ignores `n` (L2), so tree search's `LLM.propose(s.transcript, n=k)` (§9) becomes **k requests with distinct seeds**, deduplicated afterwards. Tokens are counted per request exactly as reported by `usage`, for both methods (IR already does this). §9's "one request, k samples" wording must change by ADR before M8 code. Note L4: one llama-server slot, so the k requests run one after another whatever the client's parallelism.
+
 ## Other open issues
 
 - A dropped `Env` (not `destroy`ed) still leaks its layer pins; the orchestrator always destroys, including on SIGTERM. After SIGKILL the next startup's recovery cleans up.
@@ -357,6 +371,15 @@ Observed on the target machine, session 13 (LLM endpoint and memory, `curl` agai
 | L3 | `prompt_tokens` counts the full prompt even when `cached_tokens` > 0 (37 prompt tokens with 24 and 36 cached). |
 | L4 | Ollama runs inside WSL; `llama-server` is started with `-c 32768 -np 1` (32k context, **one request slot**: concurrent requests are served one at a time) and the weights sit in VRAM (RTX 4060 Laptop, 8 GiB). With the model loaded: llama-server RSS 0.8 GiB, `MemAvailable` 6.06 GiB of 7.6 GiB, swap 1 GiB used. `max_live_envs` is still the default 16; set it in M7 from measured PSS of task envs under pytest. |
 
+Observed on the target machine, session 14 (probe printouts, not benchmarks; `memprobe` script, 2 vCPU / 512 MiB task VMs from Uffd task nodes):
+
+| # | Fact |
+|---|---|
+| L5 | Task VMs running their visible pytest suite: PSS 72–110 MiB per Firecracker process (1 VM: 110; 8 concurrent: 72–81 each); 8 concurrent VMs lowered `MemAvailable` by 352–773 MiB. Orchestrator RSS went 145 → 452 MiB over the 8-VM Uffd run and stayed there after the envs were destroyed (not investigated: allocator retention or a leak). |
+| L6 | On 2026-11-22 `llama-server` RSS was **4.0 GiB** (0.8 GiB on 11-19, L4) with the weights still reported in VRAM; `MemAvailable` with no VMs was 2.2–2.6 GiB and swap was almost exhausted (37 MiB free of 2 GiB). Memory headroom on this host is set by Ollama's state, not by the VMs. |
+| L7 | Generation speed seen in rollout records: 1 024 completion tokens in 24–25 s (≈ 41 tok/s); short replies (≈ 50 tokens) 1–2 s with a cached prefix. First request after Ollama unloaded the model: 69 s. |
+| L8 | Guest execs run with no `$HOME` (git fails with "$HOME not set" for `--global`); the bash tool exports `HOME=/root`. Guest: Python 3.12.3, pytest 7.4.4, git 2.43.0. |
+
 Observed by running code in the sandbox (kernel 6.18, ext4):
 
 | # | Fact |
@@ -406,6 +429,11 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - Tests create directories under the system temp dir; set `FORKVM_TEST_DIR` to test another filesystem. tmpfs is not suitable for the reflink checks in M0+.
 - Nested virtualization makes userfaultfd round trips slow. Do not tune read-ahead on WSL2 numbers alone.
 - Rust: the code uses `is_multiple_of`, `Option::is_none_or`, `io::Error::other` and C-string literals, so it needs a recent stable toolchain (`rust-toolchain.toml` selects stable).
+
+- **`pkill -f 'forkvm-orch --data'` kills your own shell** (the pattern matches the command line running it). Stop the orchestrator with `kill -TERM $(pidof forkvm-orch)`.
+- **Reading a VM's `/proc/<pid>/smaps_rollup` needs the `kvm` group** (Firecracker runs under `sg kvm`): run probes with `sg kvm -c …`.
+- A crashing client script leaks its envs (they hold `max_live_envs` slots and memory); clean up with `for e in tree.envs: destroy_env`.
+- The orchestrator for M7/M9 runs as `sg kvm -c "nohup target/release/forkvm-orch --data ~/forkvm-data --listen 127.0.0.1:7878 --prewarm tierA --max-live-envs 8 > ~/forkvm-orch.log 2>&1 &"`.
 
 ## Session log
 

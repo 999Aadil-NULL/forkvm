@@ -65,6 +65,15 @@ REPOS = {
 }  # fmt: skip
 
 
+ROUND2: list[dict[str, str]] = [
+    {
+        "date": "2026-11-22",
+        "change": "round 2: issue names the file and function (**Where:** line)",
+        "reason": "round 1: IR-1 0/10, IR-4 0/10; the model guessed non-existent paths and looped",
+    }
+]
+
+
 @dataclass(frozen=True)
 class Task:
     id: str
@@ -73,7 +82,7 @@ class Task:
     edits: list[tuple[str, str, str]]  # (file, old, new)
     test_files: list[str]  # the module's original test files (become hidden)
     notes: str = ""
-    calibration: list[dict[str, str]] = field(default_factory=list)
+    calibration: list[dict[str, str]] = field(default_factory=lambda: list(ROUND2))
 
 
 TASKS: list[Task] = [

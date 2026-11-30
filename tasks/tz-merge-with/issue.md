@@ -13,3 +13,5 @@ just one of the dicts the raw value comes back instead:
 
 Callers that rely on `func` seeing a list get the bare value whenever a key is
 unique.
+
+**Where:** the bug is in `merge_with` in `toolz/dicttoolz.py`.

@@ -10,3 +10,5 @@ be padded with `fillvalue` is missing:
 ```
 
 `step=1` behaves correctly.
+
+**Where:** the bug is in `windowed` in `more_itertools/more.py`.

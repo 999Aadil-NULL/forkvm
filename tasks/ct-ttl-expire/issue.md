@@ -13,3 +13,5 @@ at the same moment does remove it, so the cache disagrees with itself:
 >>> 'a' in c, c.get('a')
 (True, 1)          # expected (False, None)
 ```
+
+**Where:** the bug is in `TTLCache.__contains__` and `TTLCache.__getitem__` in `src/cachetools/__init__.py`.

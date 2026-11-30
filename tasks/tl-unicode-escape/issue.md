@@ -10,3 +10,5 @@ character followed by junk:
 ```
 
 Short escapes like `\u00E9` work.
+
+**Where:** the bug is in `parse_hex_char` in `src/tomli/_parser.py`.

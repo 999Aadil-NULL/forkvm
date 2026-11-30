@@ -18,5 +18,11 @@
   "removed_tests": [
     "toolz/tests/test_dicttoolz.py::TestDict::test_merge_with"
   ],
-  "calibration": []
+  "calibration": [
+    {
+      "date": "2026-11-22",
+      "change": "round 2: issue names the file and function (**Where:** line)",
+      "reason": "round 1: IR-1 0/10, IR-4 0/10; the model guessed non-existent paths and looped"
+    }
+  ]
 }

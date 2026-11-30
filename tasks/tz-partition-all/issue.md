@@ -10,3 +10,5 @@ Generators are fine:
 >>> list(partition_all(2, iter([1, 2, 3, 4, 5])))
 [(1, 2), (3, 4), (5,)]
 ```
+
+**Where:** the bug is in `partition_all` in `toolz/itertoolz.py`.

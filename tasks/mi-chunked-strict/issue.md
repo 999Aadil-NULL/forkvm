@@ -16,3 +16,5 @@ the input was invalid:
 >>> seen
 [[1, 2], [3, 4], [5]]      # expected [[1, 2], [3, 4]]
 ```
+
+**Where:** the bug is in `chunked` in `more_itertools/more.py`.
