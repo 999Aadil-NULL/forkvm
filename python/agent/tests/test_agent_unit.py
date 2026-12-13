@@ -220,3 +220,21 @@ def test_rollout_step_cap_and_bad_action(tmp_path: Path) -> None:
     steps = [r for r in records(tmp_path / "r.jsonl") if r["type"] == "step"]
     assert cand.reason == "steps" and cand.steps == 3 and all(r["error"] for r in steps)
     assert cand.last_error and cand.value == pytest.approx(0.9)
+
+
+def test_calib_results_skip_failures_and_reject_cache(tmp_path: Path) -> None:
+    from agent import calib as C
+
+    d = tmp_path / "r-ir1"
+    d.mkdir()
+    (d / "failures.jsonl").write_text(json.dumps({"task": "a", "error": "x"}) + "\n")
+    (d / "ir1-a.jsonl").write_text(
+        json.dumps({"type": "config", "task": "a"})
+        + "\n"
+        + json.dumps({"type": "result", "task": "a"})
+        + "\n"
+    )
+    assert set(C.results(d)) == {"a"}
+    (d / "ir1-b.jsonl").write_text(json.dumps({"type": "result", "task": "b", "llm_cache": True}) + "\n")
+    with pytest.raises(SystemExit, match="LLM_CACHE"):
+        C.results(d)

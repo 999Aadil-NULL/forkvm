@@ -2,9 +2,10 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-11-19, end of session 13: M0–M6 done, M7 planned)
+## Current state (2026-12-13, session 15: M0–M6 done, M7 code done, calibration incomplete)
 
-- **M7 🟡 (session 14):** step 1 done (ADR-011 implemented: `GET`/`PUT /envs/{id}/files`, `--prewarm`, SDK `read_file`/`write_file`/`RetryPolicy`; SDK suite 13 passed ×3). Steps 2–6 in progress, see "M7 plan".
+- **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011 (file routes, `--prewarm`, SDK `RetryPolicy`), 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10 PASS at round 2, session 14), `llm.py` (exact `usage` accounting, `LLM_CACHE` off by default), `tools.py`, `rollout.py` (IR-N), `calib.py` (`run` = resumable calibration round, summary). Calibration: round 1 IR-1 0/10, IR-4 0/10; round 2 (issue names file + function) IR-1 1/10, **round-2 IR-4 never completed** (aborted on an Ollama HTTP 500, session 14). Remaining for M7 acceptance: round-2 IR-4 (`calib run --round round2 --n 4`), then the calibration decision, then IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
+- **Session 15 environment:** the btrfs data fs was not mounted (needs `sudo`, no password available to the session), so no VM-backed command ran in session 15; everything below that needs a VM is marked as not run.
 - **M6 ✅ (session 12):** full rq1-latency and rq2-depth runs valid; headline RQ1/RQ2 numbers in "M6 plan" → "M6 full runs (session 12)". The bullets below describe the state at session 7 and are kept for reference.
 
 Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
@@ -277,8 +278,9 @@ Ollama ignores `n` (L2), so tree search's `LLM.propose(s.transcript, n=k)` (§9)
 
 ## Next exact step
 
-1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo) — the binaries refuse to start without it. Stop any orchestrator with Ctrl+C first (scripts/README.md).
-2. M7, step 1 of "M7 plan": implement ADR-011 (file routes, `--prewarm`, SDK file methods + `RetryPolicy`) with tests. Then steps 2–6 in order.
+1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo) — the binaries refuse to start without it. Stop any orchestrator with `kill -TERM $(pidof forkvm-orch)` first.
+2. M7: start Ollama and the orchestrator (gotchas), then `scripts/agent.sh grade --selfcheck`, then finish calibration round 2: `scripts/agent.sh calib run --round round2 --n 4` (IR-1 is done; the runner skips finished tasks). Decide per the calibration procedure (IR-4 2–6/10 → freeze; else apply one knob and run round 3).
+3. Then M8 (`tree_search.py`), M9 (RQ3 runner + analysis), M10 skeleton — see the plan sections below for their state.
 
 ## Overnight runs
 
@@ -433,10 +435,13 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - **`pkill -f 'forkvm-orch --data'` kills your own shell** (the pattern matches the command line running it). Stop the orchestrator with `kill -TERM $(pidof forkvm-orch)`.
 - **Reading a VM's `/proc/<pid>/smaps_rollup` needs the `kvm` group** (Firecracker runs under `sg kvm`): run probes with `sg kvm -c …`.
 - A crashing client script leaks its envs (they hold `max_live_envs` slots and memory); clean up with `for e in tree.envs: destroy_env`.
+- **Agent modules need `python/forkvm_sdk` first on `PYTHONPATH`** (session 15): from `python/` or with `PYTHONPATH=python`, `import forkvm_sdk` finds the *project folder* `python/forkvm_sdk/` as a namespace package before the editable install's finder and fails with "cannot import name … (unknown location)". Use `scripts/agent.sh <module> …`; pytest uses `--import-mode=importlib` (`pytest.ini`).
+- `ruff` is not installed in `.venv`; session 15 used `uvx ruff check python scripts` / `uvx ruff format python scripts` (ruff 0.17.7).
 - The orchestrator for M7/M9 runs as `sg kvm -c "nohup target/release/forkvm-orch --data ~/forkvm-data --listen 127.0.0.1:7878 --prewarm tierA --max-live-envs 8 > ~/forkvm-orch.log 2>&1 &"`.
 
 ## Session log
 
+- **2026-12-13, session 15:** HANDOFF "Current state"/"Next exact step" were still at session 13; brought in line with git (M7 steps 1–5 + calibration rounds 1–2 committed in session 14). M7 rest: `calib run` (resumable calibration round, failures logged, not run), `scripts/agent.sh`, `pytest.ini` (importlib mode). Data fs unmounted (sudo), so nothing VM-backed ran. Workspace 50 passed / 1 ignored; agent unit 9 passed ×3.
 - **2026-11-19, session 13 (short, docs only):** verified the Ollama endpoint (L1–L4); Aadil decided Part B items 8–10 → ADR-011 (§8 file routes, `--prewarm`, 429 + opt-in SDK retry; D3 wording amended), not implemented; wrote "M7 plan" (10 Tier A tasks, layout, calibration). Workspace 50 passed / 1 ignored. No code changed.
 - **2026-11-19, session 12:** recorded the valid full runs (rq1-latency 20261118T055320Z, rq2-depth 20261119T181423Z, 0 error rows) and the two aborted ones; plots; headline RQ1/RQ2 tables; M6 ✅. Workspace 50 passed / 1 ignored. M7 not started.
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
