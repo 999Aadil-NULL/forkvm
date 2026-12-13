@@ -8,6 +8,7 @@ Update this file at the end of every session and after every milestone.
 - **M8 🟡 (session 15):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests pass ×3; the microVM variant (`test_tree_search_vm.py`) is written but not run. See "M8 as built".
 - **M9 🟡 tooling (session 15):** `configs/rq3.toml` (360 cells), `agent.rq3` (resumable grid runner), `agent.analyze` (tables, bootstrap CIs, paired sign tests, missing cells, plot); tested on the fake backend only. No RQ3 cell has run.
 - **Smoke mode (session 15):** mock LLM + fake backend + `scripts/smoke.sh`; stages 1–2 pass, stages 3–4 (microVMs, real Ollama) not run.
+- **M10 skeleton (session 15):** README sections, `RUNBOOK.md`, `scripts/run_all_experiments.sh`; paper and demo not started.
 - **Session 15 environment:** the btrfs data fs was not mounted (needs `sudo`, no password available to the session), so no VM-backed command ran in session 15; everything below that needs a VM is marked as not run.
 - **M6 ✅ (session 12):** full rq1-latency and rq2-depth runs valid; headline RQ1/RQ2 numbers in "M6 plan" → "M6 full runs (session 12)". The bullets below describe the state at session 7 and are kept for reference.
 
@@ -292,6 +293,13 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 - `scripts/smoke.sh [--real-llm]`: 1 unit tests, 2 fake backend + mock LLM, 3 microVMs + mock LLM (if an orchestrator answers), 4 one IR-1 rollout on mi-chunked-strict against the real endpoint (B = 30k, 10 steps).
 - **Session 15 smoke result:** stages 1–2 OK (26 passed / 9 skipped; 12/12 fake cells, analysis + plot built, rerun skips all 12). Stages 3–4 **SKIPPED**: no orchestrator (data fs not mounted, needs sudo).
 
+### M10 skeleton (session 15)
+
+- `README.md`: status, agent layer, experiments table (RQ1–RQ3 → harness → result files), Results section with *placeholders only* (each names the CSV to fill it from), reproducing, limitations (SPEC §7), related work, demo (to record).
+- `RUNBOOK.md`: per-restart setup, Ollama start matching L4 (the session-14 start command was not recorded — check `llama-server -c 32768 -np 1`), orchestrator, pre-flight checks, calibration, RQ3, analysis, troubleshooting. Runtimes are labelled estimates; the only measured inputs are calibration rounds 1–2 wall times (IR-1 80 s/task mean, IR-4 116 s/task at 100k).
+- `scripts/run_all_experiments.sh [stage …]`: env (check_env, mount, LLM endpoint, release build, orchestrator start) → selfcheck → calibration (`$CALIB_ROUND`, summary `.md`) → rq3 (only with `CALIBRATION_ACCEPTED=1`) → analyze; status lines in `~/forkvm-experiments.status`, logs `~/forkvm-exp-<stage>.log`, stops an orchestrator it started. Tested here only for: syntax, `env` failing cleanly on the unmounted data fs, `rq3` skipped without the flag.
+- Not done: `paper/forkvm.md`, the asciinema demo, résumé bullets (need results).
+
 ## Other open issues
 
 - A dropped `Env` (not `destroy`ed) still leaks its layer pins; the orchestrator always destroys, including on SIGTERM. After SIGKILL the next startup's recovery cleans up.
@@ -301,10 +309,14 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 
 ## Next exact step
 
-1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo) — the binaries refuse to start without it. Stop any orchestrator with `kill -TERM $(pidof forkvm-orch)` first.
-2. M7: start Ollama and the orchestrator (gotchas), then `scripts/agent.sh grade --selfcheck`, then finish calibration round 2: `scripts/agent.sh calib run --round round2 --n 4` (IR-1 is done; the runner skips finished tasks). Decide per the calibration procedure (IR-4 2–6/10 → freeze; else apply one knob and run round 3).
-3. M8: `sg kvm -c "FORKVM_KVM_TESTS=1 .venv/bin/pytest python/forkvm_sdk/tests/test_tree_search_vm.py -q"` (the microVM half of the M8 acceptance).
-4. M9/M10: see the plan sections below for their state.
+All remaining work needs the machine (data fs, KVM, Ollama) or results. In order (commands in `RUNBOOK.md`):
+
+1. `bash scripts/setup_storage.sh` (sudo), start Ollama (RUNBOOK step 1, check L4 settings) and the orchestrator (step 2).
+2. `scripts/smoke.sh --real-llm` — stages 3–4 have never run (session 15 had no data fs). Fix whatever breaks before anything long.
+3. `sg kvm -c "FORKVM_KVM_TESTS=1 .venv/bin/pytest -q python/forkvm_sdk/tests"` — includes the M8 microVM acceptance test (`test_tree_search_vm.py`, never run).
+4. M7: `scripts/agent.sh grade --selfcheck`, then `scripts/agent.sh calib run --round round2 --n 4`; decide freeze vs round 3 (calibration procedure); record it here.
+5. M9: `CALIBRATION_ACCEPTED=1 nohup scripts/run_all_experiments.sh env selfcheck rq3 analyze > /dev/null 2>&1 &` (≈ 1–1.5 days estimated, ≤ 4 days by T_max).
+6. M10: fill README "Results", write `paper/forkvm.md`, record the demo, résumé bullets — from `results/` only.
 
 ## Overnight runs
 
@@ -465,7 +477,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
-- **2026-12-13, session 15:** HANDOFF "Current state"/"Next exact step" were still at session 13; brought in line with git (M7 steps 1–5 + calibration rounds 1–2 committed in session 14). M7 rest: `calib run` (resumable calibration round, failures logged, not run), `scripts/agent.sh`, `pytest.ini` (importlib mode). Data fs unmounted (sudo), so nothing VM-backed ran. Workspace 50 passed / 1 ignored; agent unit 9 passed ×3.
+- **2026-12-13, session 15:** HANDOFF "Current state"/"Next exact step" were still at session 13; brought in line with git (M7 steps 1–5 + calibration rounds 1–2 committed in session 14). M7 rest: `calib run` (resumable calibration round, failures logged, not run), `scripts/agent.sh`, `pytest.ini` (importlib mode). Then M8 (ADR-012, `tree_search.py`, fake orchestrator, acceptance tests), M9 tooling (`rq3.py`, `analyze.py`, `configs/rq3.toml`), smoke mode (mock LLM, toy backend, `smoke.sh`: stages 1–2 OK, 3–4 not run), M10 skeleton (README, RUNBOOK, `run_all_experiments.sh`). Data fs unmounted (sudo), so nothing VM-backed ran. Workspace 50 passed / 1 ignored; Python 26 passed / 9 skipped (KVM), every new test ×3.
 - **2026-11-19, session 13 (short, docs only):** verified the Ollama endpoint (L1–L4); Aadil decided Part B items 8–10 → ADR-011 (§8 file routes, `--prewarm`, 429 + opt-in SDK retry; D3 wording amended), not implemented; wrote "M7 plan" (10 Tier A tasks, layout, calibration). Workspace 50 passed / 1 ignored. No code changed.
 - **2026-11-19, session 12:** recorded the valid full runs (rq1-latency 20261118T055320Z, rq2-depth 20261119T181423Z, 0 error rows) and the two aborted ones; plots; headline RQ1/RQ2 tables; M6 ✅. Workspace 50 passed / 1 ignored. M7 not started.
 - **2026-11-17, session 6:** M6 task 1: `examples/probe_m6.rs`; A12, A13, A14 confirmed (Z1–Z4). Task 2: `forkvm-bench ckpt-stall`, timing split, `plot.py` stats, baseline run. Task 3: ADR-004 order, I8, `m6_checkpoint` tests, two comparison runs; Z5. Task 4 stopped after the adoption checks (all passed), before flipping the default (WIP commit); task 5 drafted only.
