@@ -7,6 +7,7 @@ Update this file at the end of every session and after every milestone.
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011 (file routes, `--prewarm`, SDK `RetryPolicy`), 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10 PASS at round 2, session 14), `llm.py` (exact `usage` accounting, `LLM_CACHE` off by default), `tools.py`, `rollout.py` (IR-N), `calib.py` (`run` = resumable calibration round, summary). Calibration: round 1 IR-1 0/10, IR-4 0/10; round 2 (issue names file + function) IR-1 1/10, **round-2 IR-4 never completed** (aborted on an Ollama HTTP 500, session 14). Remaining for M7 acceptance: round-2 IR-4 (`calib run --round round2 --n 4`), then the calibration decision, then IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 🟡 (session 15):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests pass ×3; the microVM variant (`test_tree_search_vm.py`) is written but not run. See "M8 as built".
 - **M9 🟡 tooling (session 15):** `configs/rq3.toml` (360 cells), `agent.rq3` (resumable grid runner), `agent.analyze` (tables, bootstrap CIs, paired sign tests, missing cells, plot); tested on the fake backend only. No RQ3 cell has run.
+- **Smoke mode (session 15):** mock LLM + fake backend + `scripts/smoke.sh`; stages 1–2 pass, stages 3–4 (microVMs, real Ollama) not run.
 - **Session 15 environment:** the btrfs data fs was not mounted (needs `sudo`, no password available to the session), so no VM-backed command ran in session 15; everything below that needs a VM is marked as not run.
 - **M6 ✅ (session 12):** full rq1-latency and rq2-depth runs valid; headline RQ1/RQ2 numbers in "M6 plan" → "M6 full runs (session 12)". The bullets below describe the state at session 7 and are kept for reference.
 
@@ -282,6 +283,14 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 - `python/agent/analyze.py` (`scripts/agent.sh analyze results/<platform>/rq3`): `cells.csv` (first finished run per cell counts, reruns listed in `duplicates.txt`), `summary.csv` (per method × budget: resolved and oracle rates = mean over tasks of per-task seed means, 95 % bootstrap CI resampling tasks, 10 000 resamples, seed 0), `paired.csv` (TS − IR-N on matched (task, seed) pairs: task-level bootstrap CI, wins/losses/ties, exact sign test), `missing.txt` (every grid cell without a result + reason), `rq3-resolved.png`.
 - Tests `python/agent/tests/test_rq3.py` (4, fake backend): grid parsing/order, failure → `failures.jsonl` → `missing.txt`, resume reruns only failed cells, analysis rebuilds all tables from raw JSONL, first-run-wins, `llm_cache` rejection, sign test/bootstrap. ×3 green.
 - Not recorded yet: VM-seconds (SPEC §5 secondary metric) — rollout/TS records have per-step `exec_s` and wall times but no per-env lifetime.
+
+### Smoke mode (session 15)
+
+- Mock LLM (`python/agent/mock_llm.py`, `FORKVM_LLM_BASE_URL=mock://`, via `llm.from_env`): recognises the task by its issue text; per trajectory the first request's seed decides — *good* (`sha256(seed)` even) applies the canned fix (`bug.patch` reversed with `git apply -R` through the bash tool; toy tasks: a `write_file` replace), runs the visible tests, submits; *bad* runs `git status` and submits. Fake `usage` = ⌈chars/4⌉. All CLIs (`rollout`, `tree_search`, `calib run`, `rq3`) build their LLM with `llm.from_env`.
+- Fake backend: `fake_env.toy_backend()` (2 toy tasks, a fresh in-memory orchestrator per cell); `backend = "fake"` in a grid file selects it.
+- `configs/rq3-smoke.toml` (microVMs: mi-chunked-strict + tz-partition-all × {IR-1, IR-4, TS} × {20k, 40k} × seed 0, S_max 6) and `configs/rq3-smoke-fake.toml` (toy tasks). Outputs under `results/smoke*/` (gitignored).
+- `scripts/smoke.sh [--real-llm]`: 1 unit tests, 2 fake backend + mock LLM, 3 microVMs + mock LLM (if an orchestrator answers), 4 one IR-1 rollout on mi-chunked-strict against the real endpoint (B = 30k, 10 steps).
+- **Session 15 smoke result:** stages 1–2 OK (26 passed / 9 skipped; 12/12 fake cells, analysis + plot built, rerun skips all 12). Stages 3–4 **SKIPPED**: no orchestrator (data fs not mounted, needs sudo).
 
 ## Other open issues
 

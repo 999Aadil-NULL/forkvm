@@ -15,9 +15,14 @@ import difflib
 import itertools
 import threading
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
 
 from forkvm_sdk import CapacityError, ExecResult, NotFoundError, Stats
+
+from . import tasks as T
 
 Files = dict[str, bytes]
 
@@ -127,3 +132,76 @@ class FakeOrchestrator:
 
     def close(self) -> None:
         pass
+
+
+# -- smoke mode: toy tasks on the fake backend (no VM) ------------------------
+# Each toy task: (file, buggy content, fixed content, issue). The mock LLM's
+# canned fix is the matching write_file replace action (meta["mock_fix"]).
+TOYS: dict[str, tuple[str, str, str, str]] = {
+    "toy-add": (
+        "/work/toy/calc.py",
+        "def add(a, b):\n    return a - b\n",
+        "def add(a, b):\n    return a + b\n",
+        "add(2, 3) returns -1 instead of 5.",
+    ),
+    "toy-greet": (
+        "/work/toy/greet.py",
+        "def greet(n):\n    return 'bye ' + n\n",
+        "def greet(n):\n    return 'hello ' + n\n",
+        "greet('x') should return 'hello x'.",
+    ),
+}
+
+
+def toy_ids() -> list[str]:
+    return sorted(TOYS)
+
+
+def toy_task(tid: str) -> T.Task:
+    path, buggy, fixed, issue = TOYS[tid]
+    rel = path.removeprefix("/work/toy/")
+    fix = f'<write_file path="{rel}"><old>{buggy}</old><new>{fixed}</new></write_file>'
+    meta = {
+        "workdir": "/work/toy",
+        "tests_dir": "tests",
+        "pythonpath": ".",
+        "repo": "toy",
+        "visible_reproducer": True,
+        "difficulty": "E",
+        "mock_fix": fix,
+    }
+    return T.Task(
+        tid, meta, f"[{tid}] {issue}", "", ["tests/test_issue.py"], ["tests/test_hidden.py"], Path(".")
+    )
+
+
+def toy_orchestrator(tid: str) -> FakeOrchestrator:
+    path, buggy, fixed, _ = TOYS[tid]
+    return FakeOrchestrator(
+        {path: buggy.encode()}, lambda files: files.get(path) == fixed.encode(), max_live_envs=8
+    )
+
+
+def toy_backend() -> Any:
+    """``rq3.Backend`` over toy tasks: a fresh fake orchestrator per cell."""
+    from . import grade as G
+    from . import rq3
+
+    current: dict[str, FakeOrchestrator] = {}
+
+    @contextmanager
+    def client() -> Iterator[FakeOrchestrator]:
+        yield current["orch"]
+
+    def task(tid: str) -> T.Task:
+        current["orch"] = toy_orchestrator(tid)
+        return toy_task(tid)
+
+    def node(c: FakeOrchestrator, t: T.Task) -> str:
+        return c.root
+
+    def grade_fn(c: FakeOrchestrator, t: T.Task, n: str) -> G.TestRun:
+        ok = c.check(c.nodes[n])
+        return G.TestRun(ok, int(ok), int(not ok), "", 0.0)
+
+    return rq3.Backend(client=client, task=task, node=node, grade_fn=grade_fn)

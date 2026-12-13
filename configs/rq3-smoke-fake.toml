@@ -1,0 +1,10 @@
+# Smoke grid with no VM and no LLM: toy tasks on the in-memory fake backend, mock LLM.
+# Run via scripts/smoke.sh. Results go to results/smoke-fake/ (not committed).
+platform = "smoke-fake"
+backend = "fake"
+tasks = ["toy-add", "toy-greet"]
+methods = ["IR-1", "IR-4", "TS"]
+budgets = [20000, 40000]
+seeds = [0]
+steps = 6
+tmax_s = 120

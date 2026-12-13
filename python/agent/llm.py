@@ -130,6 +130,14 @@ class LLM:
 
 
 def from_env(*, tasks: list[Any] | None = None) -> LLM:
-    """The configured LLM client (``FORKVM_LLM_*``). ``tasks`` is used only by
-    backends that need to know the task set (smoke mode's mock LLM)."""
+    """The configured LLM client (``FORKVM_LLM_*``). ``FORKVM_LLM_BASE_URL=mock://``
+    selects smoke mode's mock LLM, which needs the task set (``tasks``)."""
+    if os.environ.get("FORKVM_LLM_BASE_URL", "").startswith("mock://"):
+        from .mock_llm import MockLLM
+
+        if tasks is None:
+            from . import tasks as T
+
+            tasks = [T.load(t) for t in T.all_ids()]
+        return MockLLM(tasks)  # type: ignore[return-value]
     return LLM()

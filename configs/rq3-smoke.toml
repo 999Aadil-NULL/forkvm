@@ -1,0 +1,13 @@
+# Smoke grid on microVMs with the mock LLM (FORKVM_LLM_BASE_URL=mock://): checks the pipeline,
+# not the agent. Run via scripts/smoke.sh. Results go to results/smoke/ (not committed).
+platform = "smoke"
+tasks = ["mi-chunked-strict", "tz-partition-all"]
+methods = ["IR-1", "IR-4", "TS"]
+budgets = [20000, 40000]
+seeds = [0]
+steps = 6
+tmax_s = 600
+temperature = 0.7
+
+[ts]
+parallel = 4

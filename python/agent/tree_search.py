@@ -471,11 +471,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--url", default=os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"))
     a = ap.parse_args(argv)
-    llm = L.LLM()
+    ids = T.all_ids() if a.task == ["all"] else a.task
+    llm = L.from_env(tasks=[T.load(t) for t in ids])
     out = a.out or R.REPO_ROOT / ("results/rq3/replay" if llm.cache else "results/rq3/ts")
     if llm.cache and "rq3/ts" in str(out.resolve()):
         ap.error("LLM_CACHE=1 runs must not write into results/rq3/ts (reported RQ3 results)")
-    ids = T.all_ids() if a.task == ["all"] else a.task
     s = R.Settings(a.budget, 1, a.seed, a.steps, a.tmax_s, a.temperature)
     llm.chat(
         [{"role": "user", "content": "ok"}], seed=0, temperature=0.0, max_tokens=1

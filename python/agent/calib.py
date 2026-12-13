@@ -99,7 +99,7 @@ def run_round(argv: list[str]) -> int:
     ap.add_argument("--root", type=Path, default=CALIB_DIR)
     ap.add_argument("--url", default=os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"))
     a = ap.parse_args(argv)
-    llm = L.LLM()
+    llm = L.from_env()
     if llm.cache:
         ap.error("LLM_CACHE=1: calibration rounds must use live requests (use agent.rollout to replay)")
     ids = a.task or T.all_ids()

@@ -211,8 +211,14 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     from . import analyze
 
-    g = load_grid(a.config)
-    backend = orchestrator_backend(a.url)
+    if tomllib.loads(a.config.read_text()).get("backend") == "fake":
+        from . import fake_env
+
+        g = load_grid(a.config, fake_env.toy_ids)
+        backend = fake_env.toy_backend()
+    else:
+        g = load_grid(a.config)
+        backend = orchestrator_backend(a.url)
     root = out_root(g, a.results)
     if a.dry_run:
         done = finished(root / "raw") if (root / "raw").is_dir() else {}

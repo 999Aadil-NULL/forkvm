@@ -354,11 +354,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--url", default=os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"))
     a = ap.parse_args(argv)
-    llm = L.LLM()
+    ids = T.all_ids() if a.task == ["all"] else a.task
+    llm = L.from_env(tasks=[T.load(t) for t in ids])
     out = a.out or REPO_ROOT / ("results/rq3/replay" if llm.cache else "results/rq3/ir")
     if llm.cache and "rq3/ir" in str(out.resolve()):
         ap.error("LLM_CACHE=1 runs must not write into results/rq3/ir (reported RQ3 results)")
-    ids = T.all_ids() if a.task == ["all"] else a.task
     s = Settings(a.budget, a.n, a.seed, a.steps, a.tmax_s, a.temperature)
     # Untimed, unrecorded warm-up so that model loading (≈ 70 s cold) is not
     # charged to the first task's wall time. Its tokens belong to no task.

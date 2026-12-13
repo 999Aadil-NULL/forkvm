@@ -9,3 +9,5 @@ __pycache__
 
 # Never commit images; plot.py writes PNGs next to the CSVs
 results/**/*.png
+results/smoke/
+results/smoke-fake/
