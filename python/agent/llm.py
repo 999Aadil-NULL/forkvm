@@ -127,3 +127,9 @@ class LLM:
             tmp.write_text(json.dumps(fields))
             tmp.replace(path)
         return comp
+
+
+def from_env(*, tasks: list[Any] | None = None) -> LLM:
+    """The configured LLM client (``FORKVM_LLM_*``). ``tasks`` is used only by
+    backends that need to know the task set (smoke mode's mock LLM)."""
+    return LLM()

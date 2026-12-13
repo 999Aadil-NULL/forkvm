@@ -1,0 +1,14 @@
+# RQ3 grid (SPEC §5, MILESTONES M9). Run: scripts/agent.sh rq3 --config configs/rq3.toml
+# Protocol settings, not results. Freeze before the first reported cell; change only by
+# recording the change and the reason in HANDOFF (never after looking at RQ3 outcomes).
+platform = "wsl2-nested"            # results/<platform>/rq3/
+tasks = "all"                       # or a list of task ids
+methods = ["IR-1", "IR-4", "IR-8", "TS"]
+budgets = [50000, 100000, 200000]   # B per task, prompt + completion tokens as reported (>= 3 values)
+seeds = [0, 1, 2]                   # >= 3 seeds per (task, method, budget)
+steps = 30                          # S_max: IR steps per rollout = TS trajectory depth (ADR-012)
+tmax_s = 900                        # T_max: wall clock per method run
+temperature = 0.7
+
+[ts]                                # tree_search.Params overrides; defaults are ARCHITECTURE §9
+parallel = 4                        # concurrent child envs (orchestrator --max-live-envs 8)
