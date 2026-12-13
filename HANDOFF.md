@@ -5,6 +5,7 @@ Update this file at the end of every session and after every milestone.
 ## Current state (2026-12-13, session 15: M0–M6 done, M7 code done, calibration incomplete)
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011 (file routes, `--prewarm`, SDK `RetryPolicy`), 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10 PASS at round 2, session 14), `llm.py` (exact `usage` accounting, `LLM_CACHE` off by default), `tools.py`, `rollout.py` (IR-N), `calib.py` (`run` = resumable calibration round, summary). Calibration: round 1 IR-1 0/10, IR-4 0/10; round 2 (issue names file + function) IR-1 1/10, **round-2 IR-4 never completed** (aborted on an Ollama HTTP 500, session 14). Remaining for M7 acceptance: round-2 IR-4 (`calib run --round round2 --n 4`), then the calibration decision, then IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
+- **M8 🟡 (session 15):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests pass ×3; the microVM variant (`test_tree_search_vm.py`) is written but not run. See "M8 as built".
 - **Session 15 environment:** the btrfs data fs was not mounted (needs `sudo`, no password available to the session), so no VM-backed command ran in session 15; everything below that needs a VM is marked as not run.
 - **M6 ✅ (session 12):** full rq1-latency and rq2-depth runs valid; headline RQ1/RQ2 numbers in "M6 plan" → "M6 full runs (session 12)". The bullets below describe the state at session 7 and are kept for reference.
 
@@ -265,9 +266,13 @@ Planned mix 2 E / 5 M / 3 H. Default visible split: E and M tasks include one vi
 - **Candidate** = the env's final state, submitted or not (checkpointed, graded, then dropped). §9 value = visible fraction − 0.1 if the last action errored (tool error, non-zero exit, timeout, unparseable reply, repeat).
 - **Agent development before the freeze (commit 05269b4):** 5 rounds on 2–4 tasks, 13 IR-1 runs, 0 resolved. Changes in order: workflow hint in the system prompt (grep → read 60 lines → replace → test → submit); line-number tolerance and repeat note; shrink guard; observation collapse + repeat skip + measured token estimate; `python` symlink. Failure modes seen: hallucinated `<old>` text, identical repeated actions, editing the visible test (graded unresolved, correctly), overwriting a 600-line module with a fragment. These pre-freeze runs were deleted; nothing from them is reported.
 
-### M8 note (session 14; not implemented, needs an ADR at M8 start)
+### M8 as built (session 15)
 
-Ollama ignores `n` (L2), so tree search's `LLM.propose(s.transcript, n=k)` (§9) becomes **k requests with distinct seeds**, deduplicated afterwards. Tokens are counted per request exactly as reported by `usage`, for both methods (IR already does this). §9's "one request, k samples" wording must change by ADR before M8 code. Note L4: one llama-server slot, so the k requests run one after another whatever the client's parallelism.
+ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)` = k requests with seeds `seed·10⁶ + request index`, deduplicated by parsed action; every request's `usage` is charged, duplicates included; plus the points §9 leaves open (widening counts proposals, N/V backup to the root, S_max = trajectory depth, lazy-checkpoint hot path with ≤ 1 hot env, best held node when no candidate, submit is terminal).
+
+- `python/agent/tree_search.py`: `Search` (frontier, priority, widen, propose, expand in parallel ≤ `Params.parallel` envs, backup, prune to F with `drop_node`, hot path), `run_method` (same records as IR + `child`/`candidate`; result has `requests`, `duplicates`, `hot_steps`, `pruned`, `selected_patch`), CLI `python -m agent.tree_search` (writes `results/rq3/ts/`). Prompts, tools, value, repeat rule and token guard are IR's.
+- `python/agent/fake_env.py`: `FakeOrchestrator`, an in-memory `Client` stand-in (envs/nodes = dicts of files, `max_live_envs` → `CapacityError`, op counters). `rollout.run_method` gained optional `node=` and `grade_fn=` (defaults unchanged).
+- Tests: `python/agent/tests/test_tree_search.py` (5, no VM): **M8 acceptance** — toy task, only seed%3 = 1's first action fixes it: TS resolves within B, IR-1 seed 0 does not; Σ step tokens = fake LLM counter = result tokens; afterwards only the task node remains. Also budget never exceeded, duplicates charged + hot path (no second spawn), frontier cap with drops. ×3 green. `python/forkvm_sdk/tests/test_tree_search_vm.py` (KVM-gated): the same on microVMs with `/stats` (nodes, layers) equal before/after — **not run yet** (data fs unmounted in session 15).
 
 ## Other open issues
 
@@ -280,7 +285,8 @@ Ollama ignores `n` (L2), so tree search's `LLM.propose(s.transcript, n=k)` (§9)
 
 1. After any `wsl --shutdown`: `bash scripts/setup_storage.sh` (sudo) — the binaries refuse to start without it. Stop any orchestrator with `kill -TERM $(pidof forkvm-orch)` first.
 2. M7: start Ollama and the orchestrator (gotchas), then `scripts/agent.sh grade --selfcheck`, then finish calibration round 2: `scripts/agent.sh calib run --round round2 --n 4` (IR-1 is done; the runner skips finished tasks). Decide per the calibration procedure (IR-4 2–6/10 → freeze; else apply one knob and run round 3).
-3. Then M8 (`tree_search.py`), M9 (RQ3 runner + analysis), M10 skeleton — see the plan sections below for their state.
+3. M8: `sg kvm -c "FORKVM_KVM_TESTS=1 .venv/bin/pytest python/forkvm_sdk/tests/test_tree_search_vm.py -q"` (the microVM half of the M8 acceptance).
+4. M9/M10: see the plan sections below for their state.
 
 ## Overnight runs
 

@@ -25,6 +25,7 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -272,8 +273,22 @@ def run_one(
     return cand
 
 
-def run_method(llm: L.LLM, client: Client, task: T.Task, s: Settings, out_dir: Path) -> dict[str, Any]:
-    node = T.task_node(client, task)
+GradeFn = Callable[[Client, T.Task, str], G.TestRun]
+
+
+def run_method(
+    llm: L.LLM,
+    client: Client,
+    task: T.Task,
+    s: Settings,
+    out_dir: Path,
+    *,
+    node: str | None = None,
+    grade_fn: GradeFn = G.grade,
+) -> dict[str, Any]:
+    """Run IR-N on one task. ``node`` overrides the task node and ``grade_fn``
+    the hidden-test grader (both for the fake backend in tests and smoke mode)."""
+    node = node or T.task_node(client, task)
     run_id = f"ir{s.n}-{task.id}-B{s.budget}-s{s.seed}-{now_utc()}"
     ident = {
         "run_id": run_id,
@@ -297,7 +312,7 @@ def run_method(llm: L.LLM, client: Client, task: T.Task, s: Settings, out_dir: P
     try:
         for c in cands:
             if c.node is not None:
-                graded[c.rollout] = G.grade(client, task, c.node).ok
+                graded[c.rollout] = grade_fn(client, task, c.node).ok
     finally:
         for c in cands:
             if c.node is not None:

@@ -291,7 +291,7 @@ frontier ← {root}
 while tokens_spent < B and frontier not empty:
     s ← argmax over frontier of  priority(s)
     k ← widen(s)                                  # progressive widening
-    actions ← LLM.propose(s.transcript, n=k)      # one request, k samples; dedupe
+    actions ← LLM.propose(s.transcript, n=k)      # k requests, distinct seeds; dedupe (ADR-012)
     envs ← spawn(s.node, len(actions))
     for (a, e) in zip(actions, envs) in parallel:
         obs ← exec(e, a)
@@ -311,6 +311,8 @@ select the candidate with the highest (visible-test value, then fewest steps)
 - Frontier cap F = 32 nodes; `max_live_envs` bounds parallelism.
 
 The independent-rollout baseline uses the same prompts, tools, value function and selection rule, with no forking.
+
+ADR-012 fixes how `propose`, budget accounting, widening, the hot path, the step cap and the no-candidate case are implemented.
 
 ## 10. Benchmarks (M6)
 
@@ -376,4 +378,9 @@ How the harness drives the system (ADR-008):
   *Why:* (1) model-written file contents through `sh -c` quoting and argv limits, read back as lossy UTF-8, is the fragile path for the agent's most used tools. (2) A snapshot is tied to VM size, Firecracker version and host CPU, and `nodes/`/`layers/` belong to the orchestrator, so `build_image.sh` must not write them; prewarming at startup keeps the first `POST /envs` of an experiment off the cold-boot path (≈ 1.8 s, HANDOFF W2). (3) A server-side queue can deadlock tree search at the limit (parents hold slots while waiting for children's) and hides the limit from the scheduler that sizes batches.
   *Evidence:* HANDOFF "Decisions for Aadil (M7)" items 8–10 (session 5 recommendations); Aadil's decision recorded in the session 13 log. No measurement involved.
   *Not changed:* D4 (file ops are serialised with exec, and still conflict with snapshots in the same way exec does); no per-request VM size or backend option.
+- **ADR-012 (2026-12-13, M8). `propose(n=k)` is k requests with distinct seeds; §9's open points fixed for the implementation.** *Status: implemented in `python/agent/tree_search.py` (session 15); tests `python/agent/tests/test_tree_search.py`.*
+  *What:* (1) `LLM.propose(transcript, n=k)` sends **k chat requests** with the same messages and seeds `seed_base + i`, one after another, then drops replies whose action equals an earlier one (same key as IR's repeat check: the parsed action, or the raw text if none parses). Every request's `usage` (`prompt_tokens + completion_tokens`, as reported) is charged to B, deduplicated or not; IR charges the same way. A request is sent only if the estimated prompt + 256 tokens fit in what remains of B (IR's guard), so the run never exceeds B. (2) *Widening:* `widen(s)` is the number of proposals s should have received so far; an expansion sends `widen(s) − proposed(s)` (≥ 1) requests. s is *fully widened* when `proposed(s) ≥ k_max`; it then leaves the frontier and, unless it is a candidate, its node is dropped (its children have their own nodes). (3) *Statistics:* `N_s` = expansions of s or any descendant; `backup` walks from s to the root, adding 1 to N and raising V to the child's value if higher (V = best value seen in the subtree). New children start with N = 0 and V = their own value. (4) *Caps:* S_max bounds the depth of every trajectory (TS node depth ≤ S_max, the same as IR's per-rollout step cap); T_max bounds the method's wall clock, as IR's shared deadline does. (5) *Hot path:* when an expansion yields exactly one distinct action, the child keeps its live env and gets no checkpoint yet. It is checkpointed lazily: before it is expanded (then, if that expansion again yields one action, the action runs in the same env, no spawn), before another node is expanded, before grading, or at the end. At most one such hot env exists. (6) *Output:* candidates are children reached by SUBMIT or with v = 1.0 (§9). If none exists at the end, the selected patch is the highest-value node still held (then smallest depth), so TS, like IR, always outputs exactly one patch. The root (task node) is never dropped; every other node is dropped before the run returns. (7) *Submit is terminal:* a child reached by SUBMIT is a candidate but does not enter the frontier, as an IR rollout ends at SUBMIT.
+  *Why:* Ollama ignores `n` (HANDOFF L2) and serves one request at a time (L4); §9's "one request, k samples" cannot be met. Charging deduplicated samples keeps the budget equal to what the endpoint bills. Points (2)–(6) are not specified by §9's pseudocode and must be fixed before RQ3 so both methods are run as written here; none changes the algorithm's defaults (c, λ, k_0, k_max, α, F).
+  *Evidence:* HANDOFF L2 (seed honoured, `n` ignored), L4 (one slot); session-14 M8 note.
+  *Rejected:* one request asking the model for k numbered actions (changes the prompt between methods, SPEC §5 controls); counting only kept samples (under-reports billed tokens).
 
