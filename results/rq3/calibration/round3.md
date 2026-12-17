@@ -1,7 +1,7 @@
 | task | tier | round3-ir1: resolved | oracle | tokens | steps | wall s | stop | round3-ir4: resolved | oracle | tokens | steps | wall s | stop |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | ct-lru-get | H | ✗ | ✗ | 98796 | 30 | 44.8 | steps | ✗ | ✗ | 95073 | 52 | 131.8 | budget |
-| ct-ttl-expire | M | ✗ | ✗ | 74734 | 30 | 36.2 | steps | – | – | – | – | – | missing |
+| ct-ttl-expire | M | ✗ | ✗ | 74734 | 30 | 36.2 | steps | ✗ | ✗ | 94588 | 51 | 89.5 | budget |
 | mi-chunked-strict | E | ✗ | ✗ | 86370 | 30 | 48.4 | steps | ✗ | ✗ | 90000 | 41 | 146.3 | budget |
 | mi-windowed-step | M | ✅ | ✅ | 16985 | 8 | 37.7 | submit | ✗ | ✗ | 86759 | 36 | 171.3 | budget |
 | sc-bisect-key | H | ✗ | ✗ | 70696 | 30 | 46.0 | steps | ✗ | ✗ | 90965 | 46 | 126.3 | budget |
@@ -13,4 +13,4 @@
 
 round3-ir1: resolved 2/10
 
-round3-ir4: resolved 1/9
+round3-ir4: resolved 1/10

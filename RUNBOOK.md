@@ -63,6 +63,10 @@ Smoke outputs go to `results/smoke*/` (gitignored); they test the plumbing, not 
 
 ## 4. M7: finish calibration
 
+> **Superseded (2026-12-17):** rounds 1–3 are done and the tasks are frozen. The current plan
+> (ADR-013 round-4 budget calibration, then RQ3 with the kept budgets) is HANDOFF "Next exact
+> step". The text below is kept for reference.
+
 Round 2 has IR-1 (1/10 resolved); its IR-4 aborted on an Ollama HTTP 500 and must be run:
 
 ```bash
@@ -81,6 +85,9 @@ tasks; otherwise change one knob per task in `scripts/make_tasks.py` (recorded i
 calibrate (SPEC §7). Record the decision in HANDOFF before step 5.
 
 ## 5. M9: RQ3
+
+> Budgets follow ADR-013 (kept subset of {200k, 400k}); the 50k/100k/200k grid and the 360-cell
+> count below are pre-ADR-013. Use HANDOFF "Next exact step" (d) for the exact commands.
 
 The grid is `configs/rq3.toml`: 10 tasks × {IR-1, IR-4, IR-8, TS} × B ∈ {50k, 100k, 200k} × seeds
 {0, 1, 2} = **360 cells**, run seed-major so partial runs hold complete comparisons.
