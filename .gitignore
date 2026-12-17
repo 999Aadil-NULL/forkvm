@@ -11,3 +11,4 @@ __pycache__
 results/**/*.png
 results/smoke/
 results/smoke-fake/
+.vscode/
