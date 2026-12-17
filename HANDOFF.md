@@ -12,7 +12,7 @@ Update this file at the end of every session and after every milestone.
 - **Session 15 environment:** the btrfs data fs was not mounted (needs `sudo`, no password available to the session), so no VM-backed command ran in session 15; everything below that needs a VM is marked as not run.
 - **M6 ✅ (session 12):** full rq1-latency and rq2-depth runs valid; headline RQ1/RQ2 numbers in "M6 plan" → "M6 full runs (session 12)". The bullets below describe the state at session 7 and are kept for reference.
 
-Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM, Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
+Target machine: Windows 11, WSL2 Ubuntu 24.04, kernel 6.18.58.1-microsoft-standard-WSL2, 24 vCPUs, 7 GiB RAM until 2026-12-17, then 10 GiB visible (`memory=11GB`, `swap=8GB`), Rust 1.100.0. `$FORKVM_DATA` = btrfs loop fs. Image `base` (CI kernel 6.1.188, see `images/base/manifest.json`).
 
 - **M6 tasks 1–5 done (sessions 6–7):** experiments A12–A14 (+ A12 for Full), `forkvm-bench ckpt-stall`, checkpoint resumes before ingest (ADR-004, I8), FIEMAP extent scan (ADR-009), crash-consistent recovery (ADR-007, I7). Code and ARCHITECTURE.md agree again. Details per task in "M6 plan".
 - **M0, M1** ✅ (session 2). **M2, M3, M4** ✅ (session 3; details in the session log and facts X/Y below). **M5** ✅ (session 4).
@@ -269,6 +269,14 @@ Planned mix 2 E / 5 M / 3 H. Default visible split: E and M tasks include one vi
 - **Candidate** = the env's final state, submitted or not (checkpointed, graded, then dropped). §9 value = visible fraction − 0.1 if the last action errored (tool error, non-zero exit, timeout, unparseable reply, repeat).
 - **Agent development before the freeze (commit 05269b4):** 5 rounds on 2–4 tasks, 13 IR-1 runs, 0 resolved. Changes in order: workflow hint in the system prompt (grep → read 60 lines → replace → test → submit); line-number tolerance and repeat note; shrink guard; observation collapse + repeat skip + measured token estimate; `python` symlink. Failure modes seen: hallucinated `<old>` text, identical repeated actions, editing the visible test (graded unresolved, correctly), overwriting a 600-line module with a fragment. These pre-freeze runs were deleted; nothing from them is reported.
 
+### Calibration record (sessions 14–16)
+
+Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 900 s, T = 0.7, `qwen2.5-coder:7b` via Ollama; IR-4 = 4 rollouts sharing B_cal. Raw JSONL and summaries in `results/rq3/calibration/` (`round2.md` = `calib` table).
+
+- **Round 1** (session 14, tasks as built): IR-1 **0/10**, IR-4 **0/10**. Model guessed non-existent paths and repeated actions.
+- **Round 2** (issue.md gains a "**Where:**" line naming the function and file; `task.json` → `calibration`): IR-1 **1/10** (mi-chunked-strict). IR-4 **1/9** resolved (tl-unicode-escape) + **tl-tz-offset failed-infra** — not "unresolved": the kernel OOM-killed `llama-server` (anon RSS 6.1 GiB) at **2026-12-17 07:14:34 UTC** while IR-4 had 4 task VMs live on the 7 GiB WSL host (`dmesg`: "Out of memory: Killed process 9076 (llama-server)"); the request got HTTP 500 "connection refused" and `calib run` logged it to `round2-ir4/failures.jsonl`. Ollama reloaded the model by itself, with mmap disabled ("host memory pressure"). The first round-2 IR-4 attempt (2026-11-22) died on an Ollama HTTP 500 too, most likely the same cause.
+- **Host change after round 2 (2026-12-17, Aadil):** `.wslconfig` `memory=11GB`, `swap=8GB`; `check_env.sh` all PASS, 10 GiB.
+
 ### M8 as built (session 15)
 
 ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)` = k requests with seeds `seed·10⁶ + request index`, deduplicated by parsed action; every request's `usage` is charged, duplicates included; plus the points §9 leaves open (widening counts proposals, N/V backup to the root, S_max = trajectory depth, lazy-checkpoint hot path with ≤ 1 hot env, best held node when no candidate, submit is terminal).
@@ -471,6 +479,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 - **`pkill -f 'forkvm-orch --data'` kills your own shell** (the pattern matches the command line running it). Stop the orchestrator with `kill -TERM $(pidof forkvm-orch)`.
 - **Reading a VM's `/proc/<pid>/smaps_rollup` needs the `kvm` group** (Firecracker runs under `sg kvm`): run probes with `sg kvm -c …`.
+- **On 7 GiB WSL, llama-server + 4 task VMs got llama-server OOM-killed** (round-2 calibration, 2026-12-17); the client sees LLM HTTP 500. Check `dmesg | grep -i oom` after any HTTP 500.
 - A crashing client script leaks its envs (they hold `max_live_envs` slots and memory); clean up with `for e in tree.envs: destroy_env`.
 - **Agent modules need `python/forkvm_sdk` first on `PYTHONPATH`** (session 15): from `python/` or with `PYTHONPATH=python`, `import forkvm_sdk` finds the *project folder* `python/forkvm_sdk/` as a namespace package before the editable install's finder and fails with "cannot import name … (unknown location)". Use `scripts/agent.sh <module> …`; pytest uses `--import-mode=importlib` (`pytest.ini`).
 - `ruff` is not installed in `.venv`; session 15 used `uvx ruff check python scripts` / `uvx ruff format python scripts` (ruff 0.17.7).
