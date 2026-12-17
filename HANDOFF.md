@@ -281,6 +281,14 @@ Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 
 - **Tasks FROZEN after round 3** (Aadil's rule, 2026-12-17): no further easing even though IR-4 1/10 < 2/10 target. Stopped here and reported; the IR-8 memory smoke run was not started.
 - **Memory during round 3** (1 s samples of `/proc/meminfo` + llama-server RSS): peak **7.9 GiB used, 3.1 GiB available, 4 VMs live, swap 0.35 GiB**, llama-server RSS 6.0 GiB (it grows from ≈1.4 GiB after load to ≈4 GiB within minutes and ≈6 GiB later). 0 OOM lines in `dmesg` for the whole round. IR-8 (8 VMs) is still unmeasured on 10 GiB.
 
+### Disk churn (session 16, 2026-12-17)
+
+C: had **12.5 GB free** on 2026-12-17 (`df /mnt/c`); `~/forkvm-data.img` (40 GiB sparse) held 8.0 GiB. The btrfs data fs lives in a loop file on the WSL ext4 disk, which lives on C:, so churn inside it (envs, layers, task nodes rebuilt) can grow C: even when btrfs itself has room.
+
+- `scripts/setup_storage.sh` now mounts btrfs with **`discard=async`** (XFS fallback: `discard`) and remounts an already-mounted btrfs that lacks it; it prints the mount options. Effect not yet verified (A15).
+- **Free-space guard** (`python/agent/diskguard.py`): before every RQ3 cell (`rq3.run_grid`, orchestrator backend only) and every calibration task (`calib run`) the runner checks `$FORKVM_DATA` and `$FORKVM_WIN_DRIVE` (default `/mnt/c`); if either has less than `FORKVM_MIN_FREE_GB` (default **10**, decimal GB) free, it does not start the run, prints `STOPPED … low disk space`, and exits 3. Rerun the same command after freeing space; finished cells are skipped. Tests: `test_diskguard.py` (3), `test_rq3.py::test_grid_stops_before_a_cell_when_disk_space_is_low`; ×3 green. On 2026-12-17 the guard passes with 2.5 GB to spare on C:.
+- `fstrim` between cells was not used: it needs root (FITRIM), and the runners run as the user.
+
 ### M8 as built (session 15)
 
 ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)` = k requests with seeds `seed·10⁶ + request index`, deduplicated by parsed action; every request's `usage` is charged, duplicates included; plus the points §9 leaves open (widening counts proposals, N/V backup to the root, S_max = trajectory depth, lazy-checkpoint hot path with ≤ 1 hot env, best held node when no candidate, submit is terminal).
@@ -443,6 +451,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 | # | Assumption | Where it matters | How to check |
 |---|---|---|---|
 | A11 | CRIU works under WSL2 for the Docker baseline. | M6 task 9 | try; report "not runnable" with the error if not |
+| A15 | btrfs on the loop file mounted with `discard=async` punches freed space out of `~/forkvm-data.img` (allocated size drops after deletes), so dropped layers/envs stop growing the WSL disk on C:. Unverified: no sudo in session 16. Also unverified: whether the WSL ext4 vhdx on C: then shrinks (needs a sparse VHD, a Windows-side setting). | Disk churn guard below; long RQ3 runs | after `setup_storage.sh`: `findmnt -no OPTIONS ~/forkvm-data` shows `discard=async`; `du -h ~/forkvm-data.img`; write 2 GiB (`dd if=/dev/urandom of=~/forkvm-data/cache/t bs=1M count=2048; sync`), `du` again; `rm` it, `sync`, wait 2 min, `du` again: must drop back |
 
 ## Known gaps and gotchas
 
@@ -482,6 +491,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - **Reading a VM's `/proc/<pid>/smaps_rollup` needs the `kvm` group** (Firecracker runs under `sg kvm`): run probes with `sg kvm -c …`.
 - **On 7 GiB WSL, llama-server + 4 task VMs got llama-server OOM-killed** (round-2 calibration, 2026-12-17); the client sees LLM HTTP 500. Check `dmesg | grep -i oom` after any HTTP 500.
 - **llama-server can also die with "unknown CUDA error"** (round 3, 10 GiB, no OOM); Ollama reloads it by itself, the client sees HTTP 500. Calibration and RQ3 log the cell to `failures.jsonl`; rerun the same command.
+- **C: free space is the tightest resource** (12.5 GB on 2026-12-17): runners stop with exit 3 below 10 GB (`diskguard.py`). Free space on C: (Windows side) before long runs.
 - A crashing client script leaks its envs (they hold `max_live_envs` slots and memory); clean up with `for e in tree.envs: destroy_env`.
 - **Agent modules need `python/forkvm_sdk` first on `PYTHONPATH`** (session 15): from `python/` or with `PYTHONPATH=python`, `import forkvm_sdk` finds the *project folder* `python/forkvm_sdk/` as a namespace package before the editable install's finder and fails with "cannot import name … (unknown location)". Use `scripts/agent.sh <module> …`; pytest uses `--import-mode=importlib` (`pytest.ini`).
 - `ruff` is not installed in `.venv`; session 15 used `uvx ruff check python scripts` / `uvx ruff format python scripts` (ruff 0.17.7).
@@ -489,6 +499,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-17, session 16 (later):** disk churn: `setup_storage.sh` mounts btrfs with `discard=async` (unverified, A15); free-space guard (10 GB on data fs and C:) before every RQ3 cell and calibration task.
 - **2026-12-17, session 16:** fixed `test_tree_search_vm.py` (2 test bugs) → M8 acceptance on microVMs passes ×3; smoke stages 3–4 OK. Round-2 IR-4 finished (1/9 + OOM-killed llama-server on the 7 GiB host); WSL raised to 11 GB; tl-tz-offset rerun ✗. Round 3 easing (H-task reproducers, single-site ct-ttl-expire): IR-1 2/10, IR-4 1/10; tasks frozen; stopped before the IR-8 smoke per Aadil's rule.
 - **2026-12-13, session 15:** HANDOFF "Current state"/"Next exact step" were still at session 13; brought in line with git (M7 steps 1–5 + calibration rounds 1–2 committed in session 14). M7 rest: `calib run` (resumable calibration round, failures logged, not run), `scripts/agent.sh`, `pytest.ini` (importlib mode). Then M8 (ADR-012, `tree_search.py`, fake orchestrator, acceptance tests), M9 tooling (`rq3.py`, `analyze.py`, `configs/rq3.toml`), smoke mode (mock LLM, toy backend, `smoke.sh`: stages 1–2 OK, 3–4 not run), M10 skeleton (README, RUNBOOK, `run_all_experiments.sh`). Data fs unmounted (sudo), so nothing VM-backed ran. Workspace 50 passed / 1 ignored; Python 26 passed / 9 skipped (KVM), every new test ×3.
 - **2026-11-19, session 13 (short, docs only):** verified the Ollama endpoint (L1–L4); Aadil decided Part B items 8–10 → ADR-011 (§8 file routes, `--prewarm`, 429 + opt-in SDK retry; D3 wording amended), not implemented; wrote "M7 plan" (10 Tier A tasks, layout, calibration). Workspace 50 passed / 1 ignored. No code changed.

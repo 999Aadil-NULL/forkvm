@@ -30,6 +30,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import diskguard
 from . import grade as G
 from . import llm as L
 from . import rollout as R
@@ -122,6 +123,7 @@ class Backend:
     task: Callable[[str], T.Task]
     node: Callable[[Any, T.Task], str | None] = lambda client, task: None  # None → tasks.task_node
     grade_fn: R.GradeFn = G.grade
+    space_check: Callable[[], str | None] = lambda: None  # message → do not start the next cell
 
 
 def orchestrator_backend(url: str) -> Backend:
@@ -133,7 +135,7 @@ def orchestrator_backend(url: str) -> Backend:
         with Client(url, timeout=600, retry_429=retry) as c:
             yield c
 
-    return Backend(client=client, task=T.load)
+    return Backend(client=client, task=T.load, space_check=diskguard.low_space)
 
 
 def run_cell(llm: L.LLM, backend: Backend, g: Grid, cell: Cell, raw: Path) -> dict[str, Any]:
@@ -157,8 +159,10 @@ def run_grid(
     *,
     max_cells: int | None = None,
     log: Callable[[str], None] = lambda m: print(m, flush=True),
-) -> tuple[int, int]:
-    """Run every unfinished cell. Returns (cells run ok, cells failed)."""
+) -> tuple[int, int, str | None]:
+    """Run every unfinished cell. Returns (cells run ok, cells failed, why the
+    grid stopped early or None). Before each cell ``backend.space_check`` runs;
+    if it reports low disk space the grid stops (resume later)."""
     if llm.cache:
         raise SystemExit("LLM_CACHE=1: RQ3 cells must use live requests (SPEC §5)")
     raw = root / "raw"
@@ -171,6 +175,10 @@ def run_grid(
     ok = bad = 0
     t_start = time.monotonic()
     for i, c in enumerate(todo[:max_cells] if max_cells else todo, 1):
+        low = backend.space_check()
+        if low:
+            log(f"[{i}/{len(todo)}] STOPPED before {c.task} {c.method} B={c.budget} s={c.seed}: {low}")
+            return ok, bad, low
         t0 = time.monotonic()
         try:
             r = run_cell(llm, backend, g, c, raw)
@@ -197,7 +205,7 @@ def run_grid(
             f"oracle_any={r['oracle_any']} tokens={r['tokens']} wall={r['wall_s']}s "
             f"(eta {per_cell * (len(todo) - i) / 3600:.1f} h)"
         )
-    return ok, bad
+    return ok, bad, None
 
 
 def main(argv: list[str]) -> int:
@@ -231,10 +239,13 @@ def main(argv: list[str]) -> int:
     llm.chat(
         [{"role": "user", "content": "ok"}], seed=0, temperature=0.0, max_tokens=1
     )  # warm-up, unrecorded
-    ok, bad = run_grid(llm, backend, g, root, max_cells=a.max_cells)
+    ok, bad, stopped = run_grid(llm, backend, g, root, max_cells=a.max_cells)
     if not a.no_analyze:
         analyze.main([str(root)])
     print(f"cells run: {ok} ok, {bad} failed; rerun the same command to retry failures", flush=True)
+    if stopped:
+        print(f"grid stopped early: {stopped}", flush=True)
+        return 3
     return 1 if bad else 0
 
 

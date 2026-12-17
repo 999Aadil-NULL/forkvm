@@ -80,7 +80,7 @@ def test_runner_resumes_records_failures_and_analysis_reproduces(
         return REAL_RUN_CELL(llm, backend, g, cell, raw)
 
     monkeypatch.setattr(Q, "run_cell", flaky)
-    assert Q.run_grid(ToyLLM(), b, g, root, log=lambda m: None) == (8, 4)  # type: ignore[arg-type]
+    assert Q.run_grid(ToyLLM(), b, g, root, log=lambda m: None) == (8, 4, None)  # type: ignore[arg-type]
     assert len((root / "failures.jsonl").read_text().splitlines()) == 4
     assert len(A.build(root)["missing"]) == 4  # failed cells are listed with their error
 
@@ -92,7 +92,7 @@ def test_runner_resumes_records_failures_and_analysis_reproduces(
         return REAL_RUN_CELL(llm, backend, g, cell, raw)
 
     monkeypatch.setattr(Q, "run_cell", recording)
-    assert Q.run_grid(ToyLLM(), b, g, root, log=lambda m: None) == (4, 0)  # type: ignore[arg-type]
+    assert Q.run_grid(ToyLLM(), b, g, root, log=lambda m: None) == (4, 0, None)  # type: ignore[arg-type]
     assert calls == ["IR-2"] * 4
 
     r = A.build(root)  # every table comes from raw JSONL alone
@@ -152,3 +152,17 @@ def test_sign_test_and_bootstrap() -> None:
     assert lo == hi == 1.0
     lo, hi = A.bootstrap_ci([0.0, 1.0], np.random.default_rng(0))
     assert 0.0 <= lo < 0.5 < hi <= 1.0
+
+
+def test_grid_stops_before_a_cell_when_disk_space_is_low(tmp_path: Path) -> None:
+    """HANDOFF 'Disk churn': the space check runs before every cell; low space
+    stops the grid without starting the cell, and a later run resumes."""
+    g = Q.load_grid(grid_file(tmp_path))
+    root, b = tmp_path / "out", toy_backend()
+    free = iter([None, None, "low disk space: /mnt/c: 9.0 GB free < 10 GB"])
+    b.space_check = lambda: next(free)
+    ok, bad, stopped = Q.run_grid(ToyLLM(), b, g, root, log=lambda m: None)  # type: ignore[arg-type]
+    assert (ok, bad) == (2, 0) and stopped is not None and "/mnt/c" in stopped
+    assert len(Q.finished(root / "raw")) == 2  # the third cell never started
+    b.space_check = lambda: None
+    assert Q.run_grid(ToyLLM(), b, g, root, log=lambda m: None) == (10, 0, None)  # type: ignore[arg-type]

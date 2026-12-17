@@ -85,6 +85,7 @@ def summary(argv: list[str]) -> int:
 def run_round(argv: list[str]) -> int:
     from forkvm_sdk import Client, RetryPolicy
 
+    from . import diskguard
     from . import llm as L
     from . import rollout as R
 
@@ -115,6 +116,10 @@ def run_round(argv: list[str]) -> int:
                 if tid in done:
                     print(f"IR-{n} {tid}: done already", flush=True)
                     continue
+                low = diskguard.low_space()
+                if low:
+                    print(f"IR-{n} {tid}: STOPPED, {low}; rerun the same command later", flush=True)
+                    return 3
                 t0 = time.monotonic()
                 try:
                     r = R.run_method(llm, client, T.load(tid), s, out)
