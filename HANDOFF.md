@@ -2,7 +2,7 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-13, session 15: M0–M6 done, M7 code done, calibration incomplete)
+## Current state (2026-12-17, session 16: M0–M6 done, M7 calibration finished below target, tasks frozen)
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011 (file routes, `--prewarm`, SDK `RetryPolicy`), 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10 PASS at round 2, session 14), `llm.py` (exact `usage` accounting, `LLM_CACHE` off by default), `tools.py`, `rollout.py` (IR-N), `calib.py` (`run` = resumable calibration round, summary). Calibration: round 1 IR-1 0/10, IR-4 0/10; round 2 (issue names file + function) IR-1 1/10, **round-2 IR-4 never completed** (aborted on an Ollama HTTP 500, session 14). Remaining for M7 acceptance: round-2 IR-4 (`calib run --round round2 --n 4`), then the calibration decision, then IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 🟡 (session 15):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests pass ×3; the microVM variant (`test_tree_search_vm.py`) is written but not run. See "M8 as built".
@@ -276,6 +276,10 @@ Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 
 - **Round 1** (session 14, tasks as built): IR-1 **0/10**, IR-4 **0/10**. Model guessed non-existent paths and repeated actions.
 - **Round 2** (issue.md gains a "**Where:**" line naming the function and file; `task.json` → `calibration`): IR-1 **1/10** (mi-chunked-strict). IR-4 **1/9** resolved (tl-unicode-escape) + **tl-tz-offset failed-infra** — not "unresolved": the kernel OOM-killed `llama-server` (anon RSS 6.1 GiB) at **2026-12-17 07:14:34 UTC** while IR-4 had 4 task VMs live on the 7 GiB WSL host (`dmesg`: "Out of memory: Killed process 9076 (llama-server)"); the request got HTTP 500 "connection refused" and `calib run` logged it to `round2-ir4/failures.jsonl`. Ollama reloaded the model by itself, with mmap disabled ("host memory pressure"). The first round-2 IR-4 attempt (2026-11-22) died on an Ollama HTTP 500 too, most likely the same cause.
 - **Host change after round 2 (2026-12-17, Aadil):** `.wslconfig` `memory=11GB`, `swap=8GB`; `check_env.sh` all PASS, 10 GiB.
+- **Round-2 tl-tz-offset rerun** (after the memory change; `round2-rerun-ir1/`, `round2-rerun-ir4/`): IR-1 ✗ (98,812 tokens, 118 s), IR-4 ✗ (92,768 tokens, 114 s); 0 OOM lines; peak during IR-4 3.6 GiB used, 7.3 GiB available, 4 VMs. So round 2 final: **IR-1 1/10, IR-4 1/10**. Largest single-request prompt in round 2: **8,143 tokens** (IR-1 sc-delitem-slice step 21; IR-4 max 4,085) against the 32,768 context.
+- **Round 3** (2026-12-17; `task.json` → `calibration`): visible bug-reproducing test `visible/test_issue.py` for the 3 H tasks (ct-lru-get, sc-bisect-key, sc-delitem-slice; each fails on the buggy code and passes on the reference — builder check + selfcheck 10/10); **ct-ttl-expire reduced to one edit site** (only `TTLCache.__contains__` uses `<=`; `__getitem__` correct; issue text and **Where:** line updated). Result: IR-1 **2/10** (mi-windowed-step, tl-tz-offset), IR-4 **1/10** (tl-tz-offset). ct-ttl-expire IR-4 first **failed-infra** (llama-server died: "unknown CUDA error", not OOM — `dmesg` 0 OOM lines); retried, ✗. Table: `results/rq3/calibration/round3.md`.
+- **Tasks FROZEN after round 3** (Aadil's rule, 2026-12-17): no further easing even though IR-4 1/10 < 2/10 target. Stopped here and reported; the IR-8 memory smoke run was not started.
+- **Memory during round 3** (1 s samples of `/proc/meminfo` + llama-server RSS): peak **7.9 GiB used, 3.1 GiB available, 4 VMs live, swap 0.35 GiB**, llama-server RSS 6.0 GiB (it grows from ≈1.4 GiB after load to ≈4 GiB within minutes and ≈6 GiB later). 0 OOM lines in `dmesg` for the whole round. IR-8 (8 VMs) is still unmeasured on 10 GiB.
 
 ### M8 as built (session 15)
 
@@ -318,14 +322,11 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 
 ## Next exact step
 
-All remaining work needs the machine (data fs, KVM, Ollama) or results. In order (commands in `RUNBOOK.md`):
+Calibration ended below target (IR-4 1/10 at round 3) and the tasks are frozen (see "Calibration record"). **Decision for Aadil before RQ3:** run RQ3 on the frozen tasks anyway (expect near-zero rates for most cells, SPEC §7 "Small models"), or change something outside the task set (model, budgets) — the latter is a protocol change and needs recording before the first reported cell. Then:
 
-1. `bash scripts/setup_storage.sh` (sudo), start Ollama (RUNBOOK step 1, check L4 settings) and the orchestrator (step 2).
-2. `scripts/smoke.sh --real-llm` — stages 3–4 have never run (session 15 had no data fs). Fix whatever breaks before anything long.
-3. `sg kvm -c "FORKVM_KVM_TESTS=1 .venv/bin/pytest -q python/forkvm_sdk/tests"` — includes the M8 microVM acceptance test (`test_tree_search_vm.py`, never run).
-4. M7: `scripts/agent.sh grade --selfcheck`, then `scripts/agent.sh calib run --round round2 --n 4`; decide freeze vs round 3 (calibration procedure); record it here.
-5. M9: `CALIBRATION_ACCEPTED=1 nohup scripts/run_all_experiments.sh env selfcheck rq3 analyze > /dev/null 2>&1 &` (≈ 1–1.5 days estimated, ≤ 4 days by T_max).
-6. M10: fill README "Results", write `paper/forkvm.md`, record the demo, résumé bullets — from `results/` only.
+1. IR-8 memory smoke on one task (8 VMs + model, check `dmesg` for OOM, sample `free`), keeping IR-8 in `configs/rq3.toml`.
+2. M7 acceptance remainder: IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
+3. RQ3: `CALIBRATION_ACCEPTED=1 nohup scripts/run_all_experiments.sh env selfcheck rq3 analyze > /dev/null 2>&1 &` (commands in `RUNBOOK.md`).
 
 ## Overnight runs
 
@@ -480,6 +481,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 - **`pkill -f 'forkvm-orch --data'` kills your own shell** (the pattern matches the command line running it). Stop the orchestrator with `kill -TERM $(pidof forkvm-orch)`.
 - **Reading a VM's `/proc/<pid>/smaps_rollup` needs the `kvm` group** (Firecracker runs under `sg kvm`): run probes with `sg kvm -c …`.
 - **On 7 GiB WSL, llama-server + 4 task VMs got llama-server OOM-killed** (round-2 calibration, 2026-12-17); the client sees LLM HTTP 500. Check `dmesg | grep -i oom` after any HTTP 500.
+- **llama-server can also die with "unknown CUDA error"** (round 3, 10 GiB, no OOM); Ollama reloads it by itself, the client sees HTTP 500. Calibration and RQ3 log the cell to `failures.jsonl`; rerun the same command.
 - A crashing client script leaks its envs (they hold `max_live_envs` slots and memory); clean up with `for e in tree.envs: destroy_env`.
 - **Agent modules need `python/forkvm_sdk` first on `PYTHONPATH`** (session 15): from `python/` or with `PYTHONPATH=python`, `import forkvm_sdk` finds the *project folder* `python/forkvm_sdk/` as a namespace package before the editable install's finder and fails with "cannot import name … (unknown location)". Use `scripts/agent.sh <module> …`; pytest uses `--import-mode=importlib` (`pytest.ini`).
 - `ruff` is not installed in `.venv`; session 15 used `uvx ruff check python scripts` / `uvx ruff format python scripts` (ruff 0.17.7).
@@ -487,6 +489,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-17, session 16:** fixed `test_tree_search_vm.py` (2 test bugs) → M8 acceptance on microVMs passes ×3; smoke stages 3–4 OK. Round-2 IR-4 finished (1/9 + OOM-killed llama-server on the 7 GiB host); WSL raised to 11 GB; tl-tz-offset rerun ✗. Round 3 easing (H-task reproducers, single-site ct-ttl-expire): IR-1 2/10, IR-4 1/10; tasks frozen; stopped before the IR-8 smoke per Aadil's rule.
 - **2026-12-13, session 15:** HANDOFF "Current state"/"Next exact step" were still at session 13; brought in line with git (M7 steps 1–5 + calibration rounds 1–2 committed in session 14). M7 rest: `calib run` (resumable calibration round, failures logged, not run), `scripts/agent.sh`, `pytest.ini` (importlib mode). Then M8 (ADR-012, `tree_search.py`, fake orchestrator, acceptance tests), M9 tooling (`rq3.py`, `analyze.py`, `configs/rq3.toml`), smoke mode (mock LLM, toy backend, `smoke.sh`: stages 1–2 OK, 3–4 not run), M10 skeleton (README, RUNBOOK, `run_all_experiments.sh`). Data fs unmounted (sudo), so nothing VM-backed ran. Workspace 50 passed / 1 ignored; Python 26 passed / 9 skipped (KVM), every new test ×3.
 - **2026-11-19, session 13 (short, docs only):** verified the Ollama endpoint (L1–L4); Aadil decided Part B items 8–10 → ADR-011 (§8 file routes, `--prewarm`, 429 + opt-in SDK retry; D3 wording amended), not implemented; wrote "M7 plan" (10 Tier A tasks, layout, calibration). Workspace 50 passed / 1 ignored. No code changed.
 - **2026-11-19, session 12:** recorded the valid full runs (rq1-latency 20261118T055320Z, rq2-depth 20261119T181423Z, 0 error rows) and the two aborted ones; plots; headline RQ1/RQ2 tables; M6 ✅. Workspace 50 passed / 1 ignored. M7 not started.

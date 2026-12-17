@@ -1,5 +1,5 @@
 diff --git a/src/cachetools/__init__.py b/src/cachetools/__init__.py
-index 2d2e2cf..4b8d35d 100644
+index 2d2e2cf..cd207d3 100644
 --- a/src/cachetools/__init__.py
 +++ b/src/cachetools/__init__.py
 @@ -405,7 +405,7 @@ class TTLCache(_TimedCache):
@@ -11,15 +11,6 @@ index 2d2e2cf..4b8d35d 100644
  
      def __getitem__(self, key, cache_getitem=Cache.__getitem__):
          try:
-@@ -413,7 +413,7 @@ class TTLCache(_TimedCache):
-         except KeyError:
-             expired = False
-         else:
--            expired = not (self.timer() < link.expires)
-+            expired = not (self.timer() <= link.expires)
-         if expired:
-             return self.__missing__(key)
-         else:
 diff --git a/tests/test_ttl.py b/tests/test_ttl.py
 index 957b360..341eab0 100644
 --- a/tests/test_ttl.py

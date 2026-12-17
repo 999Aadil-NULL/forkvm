@@ -14,7 +14,7 @@
   "bug_files": [
     "sortedcontainers/sortedlist.py"
   ],
-  "visible_reproducer": false,
+  "visible_reproducer": true,
   "removed_tests": [
     "tests/test_coverage_sortedkeylist_modulo.py::test_bisect",
     "tests/test_coverage_sortedkeylist_modulo.py::test_bisect_key",
@@ -26,6 +26,11 @@
       "date": "2026-11-22",
       "change": "round 2: issue names the file and function (**Where:** line)",
       "reason": "round 1: IR-1 0/10, IR-4 0/10; the model guessed non-existent paths and looped"
+    },
+    {
+      "date": "2026-12-17",
+      "change": "round 3: visible bug-reproducing test (visible/test_issue.py)",
+      "reason": "round 2: IR-1 1/10, IR-4 1/9 + tl-tz-offset failed-infra (OOM), rerun unresolved"
     }
   ]
 }

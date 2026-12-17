@@ -24,6 +24,11 @@
       "date": "2026-11-22",
       "change": "round 2: issue names the file and function (**Where:** line)",
       "reason": "round 1: IR-1 0/10, IR-4 0/10; the model guessed non-existent paths and looped"
+    },
+    {
+      "date": "2026-12-17",
+      "change": "round 3: single edit site (only TTLCache.__contains__ is wrong; __getitem__ correct)",
+      "reason": "round 2: IR-1 1/10, IR-4 1/9 + tl-tz-offset failed-infra (OOM), rerun unresolved"
     }
   ]
 }

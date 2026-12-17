@@ -1,1 +1,2 @@
 tests/test_lru.py
+tests/test_issue.py

@@ -74,6 +74,19 @@ ROUND2: list[dict[str, str]] = [
 ]
 
 
+ROUND3_REASON = "round 2: IR-1 1/10, IR-4 1/9 + tl-tz-offset failed-infra (OOM), rerun unresolved"
+ROUND3_REPRO: dict[str, str] = {
+    "date": "2026-12-17",
+    "change": "round 3: visible bug-reproducing test (visible/test_issue.py)",
+    "reason": ROUND3_REASON,
+}
+ROUND3_SINGLE_SITE: dict[str, str] = {
+    "date": "2026-12-17",
+    "change": "round 3: single edit site (only TTLCache.__contains__ is wrong; __getitem__ correct)",
+    "reason": ROUND3_REASON,
+}
+
+
 @dataclass(frozen=True)
 class Task:
     id: str
@@ -176,6 +189,7 @@ TASKS: list[Task] = [
 """)],
         ["tests/test_coverage_sortedkeylist_modulo.py", "tests/test_coverage_sortedkeylist_negate.py",
          "tests/test_stress_sortedkeylist.py"],
+        calibration=[*ROUND2, ROUND3_REPRO],
     ),
     Task(
         "sc-delitem-slice", "sortedcontainers", "H",
@@ -195,6 +209,7 @@ TASKS: list[Task] = [
 """)],
         ["tests/test_coverage_sortedlist.py", "tests/test_stress_sortedlist.py",
          "tests/test_coverage_sortedkeylist_modulo.py", "tests/test_stress_sortedkeylist.py"],
+        calibration=[*ROUND2, ROUND3_REPRO],
     ),
     Task(
         "ct-ttl-expire", "cachetools", "M",
@@ -223,9 +238,10 @@ TASKS: list[Task] = [
         except KeyError:
             expired = False
         else:
-            expired = not (self.timer() <= link.expires)
+            expired = not (self.timer() < link.expires)
 """)],
         ["tests/test_ttl.py"],
+        calibration=[*ROUND2, ROUND3_SINGLE_SITE],
     ),
     Task(
         "ct-lru-get", "cachetools", "H",
@@ -258,6 +274,7 @@ TASKS: list[Task] = [
         \"\"\"Remove and return the `(key, value)` pair least recently used.\"\"\"
 """)],
         ["tests/test_lru.py"],
+        calibration=[*ROUND2, ROUND3_REPRO],
     ),
 ]  # fmt: skip
 
