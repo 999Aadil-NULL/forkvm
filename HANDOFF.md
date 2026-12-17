@@ -291,6 +291,7 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 - Fake backend: `fake_env.toy_backend()` (2 toy tasks, a fresh in-memory orchestrator per cell); `backend = "fake"` in a grid file selects it.
 - `configs/rq3-smoke.toml` (microVMs: mi-chunked-strict + tz-partition-all × {IR-1, IR-4, TS} × {20k, 40k} × seed 0, S_max 6) and `configs/rq3-smoke-fake.toml` (toy tasks). Outputs under `results/smoke*/` (gitignored).
 - `scripts/smoke.sh [--real-llm]`: 1 unit tests, 2 fake backend + mock LLM, 3 microVMs + mock LLM (if an orchestrator answers), 4 one IR-1 rollout on mi-chunked-strict against the real endpoint (B = 30k, 10 steps).
+- **Session 16 (2026-12-17):** smoke stage 3 (microVMs + mock LLM) **OK**: 12/12 cells, 0 live envs and node/layer counts unchanged afterwards (14/15). `test_tree_search_vm.py` (M8 acceptance on microVMs) **passes ×3** after two test fixes, the test was wrong, not the code: (1) it wrote `/work/r/a.py` before `/work/r` existed (PUT /files does not create parents, ADR-011 → 404), now `mkdir -p` first; (2) it took `/stats` before the `base` image node existed, so the lazily made base node (D3) counted as a leak, now the base node is made before measuring, as `--prewarm` would. Full KVM SDK suite 14 passed. Stage 4 (real LLM) not run yet: Ollama not answering.
 - **Session 15 smoke result:** stages 1–2 OK (26 passed / 9 skipped; 12/12 fake cells, analysis + plot built, rerun skips all 12). Stages 3–4 **SKIPPED**: no orchestrator (data fs not mounted, needs sudo).
 
 ### M10 skeleton (session 15)

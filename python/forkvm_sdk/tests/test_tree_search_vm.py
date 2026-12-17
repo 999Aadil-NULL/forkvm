@@ -28,6 +28,8 @@ GIT = "git -c user.name=t -c user.email=t@localhost -c commit.gpgsign=false"
 def toy_root(client: Client) -> str:
     env = client.create_env("base")
     try:
+        # PUT /files does not create parent directories (ADR-011: ENOENT -> 404).
+        T.must(client.sh(env, "mkdir -p /work/r", timeout_ms=10_000), "mkdir /work/r")
         client.write_file(env, "/work/r/a.py", "x = 1\n")
         script = (
             f"export HOME=/root && cd /work/r && git init -q && {GIT} add -A && "
@@ -51,6 +53,9 @@ def vm_grade(client: Client, task: T.Task, node: str) -> G.TestRun:
 def test_tree_search_on_microvms_leaves_only_base_layers(
     client: Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The image's base node is made on first use (D3, ADR-011); make it before measuring,
+    # as --prewarm would, so `before` already counts it.
+    client.destroy_env(client.create_env("base"))
     before = client.stats()
     root = toy_root(client)
     task = toy_task()
