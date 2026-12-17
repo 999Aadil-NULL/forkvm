@@ -3,12 +3,14 @@
 A cell (RQ3) or task run (calibration) is not started when the ForkVM data
 filesystem or the Windows drive holding the WSL disk has less than
 ``FORKVM_MIN_FREE_GB`` (default 10, decimal GB) free. The WSL ext4 disk and
-the sparse btrfs loop file inside it both grow on C:, so C: running full
-stalls or corrupts long runs; the data fs running full fails checkpoints.
+the sparse btrfs loop file inside it both grow on the Windows drive that
+holds the distro's VHD, so that drive running full stalls or corrupts long
+runs; the data fs running full fails checkpoints.
 
 Checked paths: ``$FORKVM_DATA`` (default ``~/forkvm-data``) and
-``$FORKVM_WIN_DRIVE`` (default ``/mnt/c``). A path that does not exist is
-skipped (bare metal has no ``/mnt/c``).
+``$FORKVM_WIN_DRIVE`` (default ``/mnt/d``: the Ubuntu-24.04 VHD was moved
+to D: on 2026-12-17). A path that does not exist is skipped (bare metal has
+no ``/mnt/d``).
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ def min_free_bytes() -> int:
 
 def guarded_paths() -> list[Path]:
     data = Path(os.environ.get("FORKVM_DATA", str(Path.home() / "forkvm-data")))
-    win = Path(os.environ.get("FORKVM_WIN_DRIVE", "/mnt/c"))
+    win = Path(os.environ.get("FORKVM_WIN_DRIVE", "/mnt/d"))
     return [data, win]
 
 

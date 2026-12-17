@@ -15,7 +15,7 @@ quoted as a result (project rule "Numbers are measured").
 bash scripts/setup_storage.sh              # sudo: re-mounts the btrfs data fs at ~/forkvm-data
 bash scripts/check_env.sh                  # must end with 0 FAILED (the WSL memory WARN is expected)
 findmnt -no OPTIONS ~/forkvm-data           # must include discard=async (setup_storage.sh)
-df -h /mnt/c ~/forkvm-data                  # runners refuse to start a cell below 10 GB free (FORKVM_MIN_FREE_GB)
+df -h /mnt/d ~/forkvm-data                  # runners refuse to start a cell below 10 GB free (FORKVM_MIN_FREE_GB)
 ```
 
 Keep the host awake for every long run (**PowerShell**, as admin, while plugged in):
