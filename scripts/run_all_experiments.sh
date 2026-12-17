@@ -9,10 +9,12 @@
 #   env          check_env.sh, data fs mounted, LLM endpoint answers, release build, orchestrator up
 #                (started here with --prewarm tierA --max-live-envs 8 if none answers; stopped at the end)
 #   selfcheck    scripts/agent.sh grade --selfcheck          (every task: buggy fails, reference passes)
-#   calibration  scripts/agent.sh calib run --round $CALIB_ROUND (IR-N for N in $CALIB_N) + summary .md
+#   calibration  scripts/agent.sh calib run --round $CALIB_ROUND (IR-N for N in $CALIB_N,
+#                budget $CALIB_BUDGET if set) + summary .md
 #   rq3          scripts/agent.sh rq3 --config $RQ3_CONFIG   (only with CALIBRATION_ACCEPTED=1)
 #   analyze      scripts/agent.sh analyze results/<platform>/rq3
 #
+# LLM endpoint: scripts/llm_env.sh (sourced; values already exported win).
 # Status: $FORKVM_STATUS (default ~/forkvm-experiments.status), one line per event:
 #   "<UTC time> <stage> start|ok|FAILED|SKIPPED ...", then "ALL_DONE".
 # Logs: $FORKVM_LOGDIR/forkvm-exp-<stage>.log (default ~). Every stage is resumable: rerun the
@@ -26,11 +28,11 @@ LOGDIR="${FORKVM_LOGDIR:-$HOME}"
 URL="${FORKVM_URL:-http://127.0.0.1:7878}"
 DATA="${FORKVM_DATA:-$HOME/forkvm-data}"
 export FORKVM_URL="$URL"
-export FORKVM_LLM_BASE_URL="${FORKVM_LLM_BASE_URL:-http://localhost:11434/v1}"
-export FORKVM_LLM_MODEL="${FORKVM_LLM_MODEL:-qwen2.5-coder:7b}"
-export FORKVM_LLM_API_KEY="${FORKVM_LLM_API_KEY:-ollama}"
+# shellcheck source=llm_env.sh
+source scripts/llm_env.sh || { echo "scripts/llm_env.sh missing: cannot set the LLM endpoint" >&2; exit 2; }
 CALIB_ROUND="${CALIB_ROUND:-round2}"
 CALIB_N="${CALIB_N:-1 4}"
+CALIB_BUDGET="${CALIB_BUDGET:-}"            # tokens per task; empty = calib default (B_cal 100k)
 RQ3_CONFIG="${RQ3_CONFIG:-configs/rq3.toml}"
 MAX_LIVE_ENVS="${MAX_LIVE_ENVS:-8}"
 STARTED_ORCH=0
@@ -64,6 +66,7 @@ stage_selfcheck() { scripts/agent.sh grade --selfcheck; }
 stage_calibration() {
   local args=() n rc
   for n in $CALIB_N; do args+=(--n "$n"); done
+  [ -n "$CALIB_BUDGET" ] && args+=(--budget "$CALIB_BUDGET")
   scripts/agent.sh calib run --round "$CALIB_ROUND" "${args[@]}"
   rc=$?
   local dirs=()

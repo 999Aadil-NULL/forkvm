@@ -31,7 +31,7 @@ OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=30m \
   nohup ~/.local/ollama/bin/ollama serve > ~/forkvm-ollama.log 2>&1 &
 curl -s localhost:11434/v1/models | head -c 200; echo
 pgrep -fa llama-server | grep -o -- '-c [0-9]*\|-np [0-9]*'   # after the first request: -c 32768, -np 1
-export FORKVM_LLM_BASE_URL=http://localhost:11434/v1 FORKVM_LLM_MODEL=qwen2.5-coder:7b FORKVM_LLM_API_KEY=ollama
+source scripts/llm_env.sh     # FORKVM_LLM_*: Ollama, qwen2.5-coder:7b. agent.sh refuses LLM modules without them
 ```
 
 The exact session-14 start command was not recorded; if `pgrep` shows other values, fix them
