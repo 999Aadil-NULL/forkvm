@@ -2,11 +2,11 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-17, session 16 end: M0–M6 done; M7 calibration done, tasks frozen; ADR-013 budget axis decided, round 4 not run; paused until 2026-12-20)
+## Current state (2026-12-20, session 17 end: M0–M6 done; M7 calibration done, tasks frozen; ADR-013 round 4 run → **STOP rule hit (4B = 400k: IR-4 1/10)**, RQ3 not started; waiting on Aadil's choice of next option)
 
-- **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 adds a round-4 budget calibration (not run). Remaining: round 4, then IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
+- **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule, RQ3 not started. Remaining: Aadil's choice of the next option ("Next exact step"), then RQ3, then IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
-- **M9 🟡 tooling (session 15):** `configs/rq3.toml` (budgets to be set by ADR-013 round 4), `agent.rq3` (resumable grid runner), `agent.analyze` (tables, bootstrap CIs, paired comparison, missing cells, plot). No RQ3 cell has run.
+- **M9 🟡 tooling (session 15):** `configs/rq3.toml` (budgets unset by ADR-013: stop rule hit, file unchanged), `agent.rq3` (resumable grid runner), `agent.analyze` (tables, bootstrap CIs, paired comparison, missing cells, plot). No RQ3 cell has run.
 - **Smoke mode (session 15):** mock LLM + fake backend + `scripts/smoke.sh`; stages 1–4 passed (stages 3–4 in session 16).
 - **M10 skeleton (session 15):** README sections, `RUNBOOK.md`, `scripts/run_all_experiments.sh`; paper and demo not started.
 - **Environment (2026-12-17):** distro + sparse VHD on D:, WSL memory 11 GB / swap 8 GB; data fs mounted with `discard=async` after `setup_storage.sh` (sudo, run by Aadil after each WSL restart). LLM settings: `source scripts/llm_env.sh`.
@@ -269,7 +269,7 @@ Planned mix 2 E / 5 M / 3 H. Default visible split: E and M tasks include one vi
 - **Candidate** = the env's final state, submitted or not (checkpointed, graded, then dropped). §9 value = visible fraction − 0.1 if the last action errored (tool error, non-zero exit, timeout, unparseable reply, repeat).
 - **Agent development before the freeze (commit 05269b4):** 5 rounds on 2–4 tasks, 13 IR-1 runs, 0 resolved. Changes in order: workflow hint in the system prompt (grep → read 60 lines → replace → test → submit); line-number tolerance and repeat note; shrink guard; observation collapse + repeat skip + measured token estimate; `python` symlink. Failure modes seen: hallucinated `<old>` text, identical repeated actions, editing the visible test (graded unresolved, correctly), overwriting a 600-line module with a fragment. These pre-freeze runs were deleted; nothing from them is reported.
 
-### Calibration record (sessions 14–16)
+### Calibration record (sessions 14–17)
 
 Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 900 s, T = 0.7, `qwen2.5-coder:7b` via Ollama; IR-4 = 4 rollouts sharing B_cal. Raw JSONL and summaries in `results/rq3/calibration/` (`round2.md` = `calib` table).
 
@@ -281,6 +281,25 @@ Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 
 - **Tasks FROZEN after round 3** (Aadil's rule, 2026-12-17): no further easing even though IR-4 1/10 < 2/10 target. Stopped here and reported; the IR-8 memory smoke run was not started.
 - **Memory during round 3** (1 s samples of `/proc/meminfo` + llama-server RSS): peak **7.9 GiB used, 3.1 GiB available, 4 VMs live, swap 0.35 GiB**, llama-server RSS 6.0 GiB (it grows from ≈1.4 GiB after load to ≈4 GiB within minutes and ≈6 GiB later). 0 OOM lines in `dmesg` for the whole round. IR-8 (8 VMs) is still unmeasured on 10 GiB.
 - **IR-8 memory smoke** (2026-12-17, after the distro move to D:; Aadil re-issued the plan with this step): `calib run --round ir8-smoke --n 8 --task tl-tz-offset`, B 100k, seed 0, orchestrator `--max-live-envs 8`. Resolved ✓, 80 840 tokens, 58 steps, **87 s** wall; 0 failures. 1 s samples (158): **8 Firecracker processes live** for 46 s, peak **3.4 GiB used / min 7.25 GiB available**, swap 0, llama-server RSS peak 4.7 GiB; `dmesg`: **0 OOM lines**. Caveat: the run was short; llama-server RSS reached 6.0 GiB in the longer round 3, so expect ≈1.3 GiB less headroom in long IR-8 cells (still > 5 GiB available). Not a calibration result (task set stays frozen). Record: `results/rq3/calibration/ir8-smoke-ir8/`.
+
+- **Round 4 (ADR-013 budget calibration, 2026-12-20, session 17):** IR-4, all 10 frozen tasks, seed 0, at 200k and 400k; everything else as rounds 1–3. `results/rq3/calibration/round4-b200k.md`, `round4-b400k.md` (+ `-ir4/` raw). Stop column is the union over the 4 rollouts.
+
+  | task | tier | 200k | tokens | wall s | stop | 400k | tokens | wall s | stop |
+  |---|---|---|---|---|---|---|---|---|---|
+  | ct-lru-get | H | ✗ | 188 539 | 244.6 | budget | ✗ | 322 820 | 346.1 | budget,steps |
+  | ct-ttl-expire | M | ✗ | 193 028 | 223.5 | budget | ✗ | 363 039 | 270.1 | budget,steps |
+  | mi-chunked-strict | E | ✗ | 192 296 | 253.4 | budget | ✗ | 372 356 | 464.5 | budget,steps |
+  | mi-windowed-step | M | ✗ | 191 070 | 281.9 | budget | ✗ | 365 337 | 410.6 | budget,steps |
+  | sc-bisect-key | H | ✗ | 187 419 | 204.6 | budget | ✗ | 358 723 | 357.1 | budget,steps |
+  | sc-delitem-slice | H | ✗ | 186 370 | 300.3 | budget | ✗ | 368 804 | 648.9 | budget,steps |
+  | tl-tz-offset | M | ✗ | 191 620 | 215.7 | budget | ✗ | 353 361 | 312.3 | budget,steps |
+  | tl-unicode-escape | M | ✅ | 150 784 | 215.7 | budget,submit | ✅ | 196 808 | 149.0 | budget,steps,submit |
+  | tz-merge-with | M | ✗ | 175 232 | 168.2 | budget,submit | ✗ | 282 211 | 229.8 | steps,submit |
+  | tz-partition-all | E | ✅ | 152 161 | 305.0 | budget,submit | ✗ | 331 258 | 462.2 | budget,steps |
+  | **resolved / mean** | | **2/10** | 180.9k | 241.3 | | **1/10** | 331.5k | 365.1 | |
+
+  oracle_any equals resolved on every row (no rollout produced a passing patch that the grader then missed). 0 failures, 0 OOM lines in `dmesg`, data fs 32 GB free after. At 400k (100k per rollout) most rollouts end on the 30-step cap before the budget (≈ 3 200 tokens/step), as ADR-013 foresaw; throughput ≈ 750 tokens/s at 200k, ≈ 910 at 400k. Seed-0 noise is large: tz-partition-all ✅ at 200k but ✗ at 400k; tl-tz-offset ✅ at 100k (round 3, IR-8 smoke) but ✗ at 200k and 400k.
+- **ADR-013 rule applied (session 17):** 200k meets the keep rule (2/10), but **4B = 400k is 1/10 < 2/10 → stop rule: RQ3 not started**, `configs/rq3.toml` unchanged. Reported to Aadil.
 
 ### Disk churn (session 16, 2026-12-17)
 
@@ -333,19 +352,13 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 
 ## Next exact step
 
-**Paused until Sunday 2026-12-20 (Aadil). Start no run unless Aadil says "run the pilot now".** Then do (a)–(d) in order. Protocol: **ADR-013** (ARCHITECTURE ADR log): budgets {B, 2B, 4B} with B = 100k, kept by a round-4 IR-4 rule. Tasks are **frozen**.
+**ADR-013 stop rule hit on 2026-12-20 (round 4: IR-4 2/10 at 200k, 1/10 at 400k; "Calibration record"). RQ3 is not started. Start no run until Aadil picks one of the options below.** Each option needs its own ADR (ADR-013 (4)); the tasks stay frozen.
 
-**Results so far** (B = 100k, seed 0, S_max 30, T_max 900 s, T = 0.7, `qwen2.5-coder:7b` via Ollama; detail in "Calibration record"; tables `results/rq3/calibration/round2.md`, `round3.md`):
+1. **Agent prompt/scaffolding fixes** (ADR-013's first next option), same for every method. Round-4 evidence for where to look: at 400k most rollouts hit the 30-step cap with ≈ 3 200 tokens/step, and oracle_any = resolved everywhere, so the model rarely reaches a passing patch at all (not a grading problem). Then rerun round 4 (same command as below) and reapply the rule.
+2. **Model swap** (second next option): a stronger local coder model that fits 10 GiB next to 8 VMs (IR-8 smoke: llama-server ≤ 6 GiB RSS). Recalibrate B first.
+3. **Revisit the rule** (Aadil's call, would amend ADR-013): run RQ3 at 200k only (2/10 meets the keep rule) and/or raise S_max, since steps, not tokens, bind at 400k. Measured cost: 120 cells × 241 s ≈ 8 h for 200k alone (IR-4 means; IR-1/IR-8/TS assumed similar, TS unmeasured, ≤ 900 s + grading per cell). Weakness to state: the 2/10 is one seed and 400k scored lower, so the keep decision sits inside seed noise.
 
-| round | change to the tasks | IR-1 resolved | IR-4 resolved |
-|---|---|---|---|
-| 1 | as built | 0/10 | 0/10 |
-| 2 (final, incl. tl-tz-offset rerun after WSL → 11 GB) | issue names file + function ("Where:") | 1/10 (mi-chunked-strict) | 1/10 (tl-unicode-escape) |
-| 3 (then frozen) | visible reproducer test for the 3 H tasks; ct-ttl-expire one edit site | 2/10 (mi-windowed-step, tl-tz-offset) | 1/10 (tl-tz-offset) |
-
-Round-3 IR-4: mean 90.7k tokens and 127 s wall per task (max 171 s), almost all rollouts stopped on budget (≈ 710 tokens/s). **IR-8 memory smoke** (tl-tz-offset, 100k): resolved in 87 s; 8 VMs live together; min 7.25 GiB available, no swap, 0 OOM lines on 10 GiB WSL. No RQ3 cell has run (`results/wsl2-nested/rq3/` empty).
-
-**(a) Startup checklist** (fresh WSL; every line must pass):
+**Startup checklist** (unchanged; every line must pass):
 
 ```bash
 cd ~/forkvm && git status --short                 # clean
@@ -359,41 +372,23 @@ findmnt -no OPTIONS ~/forkvm-data | grep -o discard=async
 df -h ~/forkvm-data /mnt/d                        # >= 10 GB free on both, else runners stop with exit 3
 ```
 
-Do not start the orchestrator by hand: the runner's `env` stage starts it (`--prewarm tierA --max-live-envs 8`) and stops it at the end. Keep the host awake (**PowerShell**, admin: `powercfg /change standby-timeout-ac 0`).
-
-**(b) Round-4 budget calibration** (ADR-013): IR-4, all 10 tasks, seed 0, at 200k then 400k. Estimate from round-3 throughput: ≈ 45 min at 200k + ≈ 85 min at 400k ≈ 2 h 15 min (upper bound 2 × 10 × 900 s = 5 h).
+**Round-4 command** (as run 2026-12-20; ≈ 40 min at 200k + ≈ 60 min at 400k; a rerun needs new `CALIB_ROUND` names or the finished tasks are skipped):
 
 ```bash
 nohup bash -c 'for b in 200000 400000; do CALIB_ROUND=round4-b$((b/1000))k CALIB_N=4 CALIB_BUDGET=$b scripts/run_all_experiments.sh env calibration; done' > /dev/null 2>&1 &
-tail -f ~/forkvm-experiments.status               # "chain start", "calibration ok", ALL_DONE once per budget
-tail -f ~/forkvm-exp-calibration.log              # one line per task
+tail -f ~/forkvm-experiments.status
 ```
 
-Results: `results/rq3/calibration/round4-b200k.md`, `round4-b400k.md` (last line `round4-…-ir4: resolved k/10`). `ALL_DONE` is written even after a FAILED stage: read the lines above it. A failed task (e.g. LLM HTTP 500): `dmesg | grep -i oom`, then rerun the same command (finished tasks are skipped).
-
-**(c) Apply the ADR-013 rule and size RQ3:**
-
-1. Keep each of 200k and 400k whose IR-4 resolves **≥ 2/10** (100k is out: 1/10 in round 3). **If 400k < 2/10: stop, do not start RQ3**; record it in HANDOFF and report. The next option is agent prompt/scaffolding fixes (new ADR), then a model swap.
-2. Set `budgets = [<kept>]` in `configs/rq3.toml` (e.g. `[200000, 400000]`); change nothing else. Add the round-4 table and the kept set to "Calibration record"; commit before the first RQ3 cell.
-3. Estimate wall time: `scripts/agent.sh rq3 --config configs/rq3.toml --dry-run | tail -1` gives the cell count (10 tasks × 4 methods × kept budgets × 3 seeds). Per kept budget b, take the mean "wall s" of the round-4 IR-4 table, w_b; RQ3 ≈ Σ_b 120 × w_b. This assumes IR-1/IR-8/TS cost about what IR-4 costs at the same b: all spend to budget. TS is unmeasured and capped at 900 s + grading per cell. From round-3 throughput: both kept → 240 cells ≈ 25 h; only 400k → 120 cells ≈ 17 h. Write the estimate into HANDOFF.
-
-**(d) Start RQ3** (resumable, with a status file; expect ≈ 2 nights):
+**RQ3, once a budget set is decided:** set `budgets = [...]` in `configs/rq3.toml`, record it in "Calibration record", commit; size with `scripts/agent.sh rq3 --config configs/rq3.toml --dry-run | tail -1` (120 cells per budget) × the round-4 mean wall s; run 2 cells in the foreground first (`scripts/agent.sh rq3 --config configs/rq3.toml --max-cells 2`, orchestrator from the `env` stage), then:
 
 ```bash
 cd ~/forkvm && source scripts/llm_env.sh
 CALIBRATION_ACCEPTED=1 nohup scripts/run_all_experiments.sh env selfcheck rq3 analyze > /dev/null 2>&1 &
-```
-
-Progress:
-
-```bash
-tail -3 ~/forkvm-experiments.status               # "<time> <stage> start|ok|FAILED|SKIPPED"; ALL_DONE at the end
-tail -5 ~/forkvm-exp-rq3.log                      # per-cell lines with an ETA
+tail -3 ~/forkvm-experiments.status; tail -5 ~/forkvm-exp-rq3.log
 scripts/agent.sh rq3 --config configs/rq3.toml --dry-run | tail -1   # cells still to run
-wc -l results/wsl2-nested/rq3/failures.jsonl; dmesg | grep -ci oom; df -h ~/forkvm-data /mnt/d
 ```
 
-After any stop (exit 3 = low disk, host sleep, WSL restart, crash): redo (a), then rerun the same command; finished cells are skipped, failed ones retried. When `analyze ok` precedes `ALL_DONE`, the RQ3 result is `results/wsl2-nested/rq3/paired.csv`: TS − IR-N per budget, paired on (task, seed), task-level 95 % bootstrap CI; the sign test is descriptive only. Label every RQ3 table "pilot" (ADR-013). After RQ3: M7 acceptance remainder, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
+After any stop, redo the checklist and rerun the same command (finished cells are skipped). Result: `results/wsl2-nested/rq3/paired.csv`, labelled "pilot" (ADR-013).
 
 ## Overnight runs
 
@@ -563,6 +558,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-20, session 17:** ADR-013 round 4 run (IR-4, 10 tasks, seed 0): 200k 2/10, 400k 1/10, 0 failures, 0 OOM. Stop rule hit; RQ3 not started, `configs/rq3.toml` unchanged. Options for Aadil in "Next exact step".
 - **2026-12-17, session 16 (later):** disk churn: `setup_storage.sh` mounts btrfs with `discard=async` (unverified, A15); free-space guard (10 GB on data fs and C:) before every RQ3 cell and calibration task.
 - **2026-12-17, session 16 (end):** ADR-013 (RQ3 budget axis {B, 2B, 4B}, round-4 IR-4 keep rule, pilot-scale paired analysis); `scripts/llm_env.sh` + agent.sh LLM-env guard + `CALIB_BUDGET` in the runner; round3.md regenerated with the ct-ttl-expire IR-4 retry (1/10); "Next exact step" rewritten for a cold resume. Paused until 2026-12-20; nothing running.
 - **2026-12-17, session 16 (after distro move to D:):** guard's host-drive default `/mnt/c` → `/mnt/d`; A15 verified (D1: discard returns freed space to the loop file in ≈5 min). IR-8 memory smoke on tl-tz-offset: 8 VMs live, min 7.25 GiB available, 0 OOM, resolved in 87 s. RQ3 still waits on Aadil's frozen-tasks decision.
