@@ -78,6 +78,8 @@ class Completion:
 
 def request_key(body: dict[str, Any]) -> str:
     canon = {k: body[k] for k in ("model", "messages", "seed", "temperature", "max_tokens")}
+    if "response_format" in body:
+        canon["response_format"] = body["response_format"]
     return hashlib.sha256(json.dumps(canon, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -141,8 +143,16 @@ class LLM:
             return self._throttle_total + open_s
 
     def chat(
-        self, messages: list[dict[str, str]], *, seed: int, temperature: float, max_tokens: int
+        self,
+        messages: list[dict[str, str]],
+        *,
+        seed: int,
+        temperature: float,
+        max_tokens: int,
+        response_format: dict[str, Any] | None = None,
     ) -> Completion:
+        """One request. ``response_format`` (OpenAI ``json_schema`` form) constrains
+        the reply where the endpoint supports it (Ollama ≥ 0.5; ADR-015 (10))."""
         body: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
@@ -150,6 +160,8 @@ class LLM:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if response_format is not None:
+            body["response_format"] = response_format
         path = self.cache_dir / f"{request_key(body)}.json" if self.cache else None
         if path is not None and path.is_file():
             c = json.loads(path.read_text())

@@ -52,6 +52,7 @@ class Grid:
     temperature: float = 0.7
     ts: dict[str, Any] = field(default_factory=dict)  # tree_search.Params overrides
     backend: str = "orchestrator"  # or "fake" (smoke mode, toy tasks, no VM)
+    harness: str = "v1"  # ADR-015: set harness = "v2" in the config for every new grid
 
 
 @dataclass(frozen=True, order=True)
@@ -89,7 +90,10 @@ def load_grid(path: Path, task_ids: Callable[[], list[str]] = T.all_ids) -> Grid
         temperature=float(d.get("temperature", 0.7)),
         ts=dict(d.get("ts", {})),
         backend=str(d.get("backend", "orchestrator")),
+        harness=str(d.get("harness", "v1")),
     )
+    if g.harness not in ("v1", "v2"):
+        raise ValueError(f"unknown harness {g.harness!r} (v1 or v2)")
     for m in g.methods:
         parse_method(m)
     TS.Params(**g.ts)  # unknown keys fail here, before anything runs
@@ -141,7 +145,7 @@ def orchestrator_backend(url: str) -> Backend:
 def run_cell(llm: L.LLM, backend: Backend, g: Grid, cell: Cell, raw: Path) -> dict[str, Any]:
     n = parse_method(cell.method)
     task = backend.task(cell.task)
-    s = R.Settings(cell.budget, n or 1, cell.seed, g.steps, g.tmax_s, g.temperature)
+    s = R.Settings(cell.budget, n or 1, cell.seed, g.steps, g.tmax_s, g.temperature, g.harness)
     with backend.client() as client:
         node = backend.node(client, task)
         if n is None:

@@ -93,6 +93,8 @@ class Settings:
     steps: int = 30
     tmax_s: float = 900.0
     temperature: float = 0.7
+    #: "v1" = M7 ReAct loop (rounds 1-4); "v2" = ADR-015 phase machine (agent.harness).
+    harness: str = "v1"
 
     @property
     def rollout_budget(self) -> int:
@@ -307,14 +309,23 @@ def run_method(
         "seed": s.seed,
         "model": llm.model,
         "provider": getattr(llm, "provider", "env"),
+        "harness": s.harness,
         "llm_cache": llm.cache,
     }
     rec = Recorder(out_dir / f"{run_id}.jsonl", ident)
     rec.write({"type": "config", "settings": asdict(s), "task_node": node, "commit": _git_head()})
     t0 = time.monotonic()
     deadline = L.Deadline(llm, s.tmax_s)
+    if s.harness == "v2":
+        from . import harness as H
+
+        one: Callable[..., Candidate] = H.run_one
+    elif s.harness == "v1":
+        one = run_one
+    else:
+        raise ValueError(f"unknown harness {s.harness!r}")
     with cf.ThreadPoolExecutor(max_workers=s.n) as pool:
-        futs = [pool.submit(run_one, llm, client, task, node, s, i, deadline, rec) for i in range(s.n)]
+        futs = [pool.submit(one, llm, client, task, node, s, i, deadline, rec) for i in range(s.n)]
         cands = [f.result() for f in futs]
     rollout_wall = time.monotonic() - t0
     chosen = select(cands)
@@ -359,9 +370,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--n", type=int, default=1)
     ap.add_argument("--budget", type=int, required=True)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--steps", type=int, default=30)
+    ap.add_argument("--steps", type=int, default=60, help="S_max (ADR-014: 60)")
     ap.add_argument("--tmax-s", type=float, default=900.0)
-    ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument("--temperature", type=float, default=0.7, help="v1 only; v2 uses per-phase temperatures")
+    ap.add_argument("--harness", choices=["v1", "v2"], default="v2", help="ADR-015: v2 for all new runs")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--url", default=os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"))
     a = ap.parse_args(argv)
@@ -370,7 +382,7 @@ def main(argv: list[str]) -> int:
     out = a.out or REPO_ROOT / ("results/rq3/replay" if llm.cache else "results/rq3/ir")
     if llm.cache and "rq3/ir" in str(out.resolve()):
         ap.error("LLM_CACHE=1 runs must not write into results/rq3/ir (reported RQ3 results)")
-    s = Settings(a.budget, a.n, a.seed, a.steps, a.tmax_s, a.temperature)
+    s = Settings(a.budget, a.n, a.seed, a.steps, a.tmax_s, a.temperature, a.harness)
     # Untimed, unrecorded warm-up so that model loading (≈ 70 s cold) is not
     # charged to the first task's wall time. Its tokens belong to no task.
     llm.chat([{"role": "user", "content": "ok"}], seed=0, temperature=0.0, max_tokens=1)

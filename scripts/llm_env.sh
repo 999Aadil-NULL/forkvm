@@ -1,5 +1,5 @@
 # LLM provider for every calibration/RQ3 run (ADR-014). Source it, do not execute it:
-#   source scripts/llm_env.sh                          # provider groq (default)
+#   source scripts/llm_env.sh                          # provider ollama (default, ADR-015)
 #   FORKVM_LLM_PROVIDER=gemini source scripts/llm_env.sh
 # The provider names a section of configs/llm.toml (base URL, pinned model, key variable).
 # API keys: read from the local, git-ignored .env (GROQ_API_KEY=..., GEMINI_API_KEY=...).
@@ -19,5 +19,5 @@ if [ -f "$_forkvm_env" ]; then
   done < "$_forkvm_env"
 fi
 unset _forkvm_env _k _v
-: "${FORKVM_LLM_PROVIDER:=groq}"
+: "${FORKVM_LLM_PROVIDER:=ollama}"   # ADR-015 (2): qwen2.5-coder:7b; groq on hold (ADR-014 fit check)
 export FORKVM_LLM_PROVIDER

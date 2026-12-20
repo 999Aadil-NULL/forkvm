@@ -94,6 +94,7 @@ def run_round(argv: list[str]) -> int:
     ap.add_argument("--n", type=int, action="append", help="IR-N widths, in order (default 1 then 4)")
     ap.add_argument("--budget", type=int, default=B_CAL)
     ap.add_argument("--steps", type=int, default=S_MAX)
+    ap.add_argument("--harness", choices=["v1", "v2"], default="v2", help="ADR-015: v2 for all new runs")
     ap.add_argument("--tmax-s", type=float, default=T_MAX_S)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--task", action="append", help="task id (repeatable); default all")
@@ -111,7 +112,7 @@ def run_round(argv: list[str]) -> int:
         for n in a.n or [1, 4]:
             out = a.root / f"{a.round}-ir{n}"
             done = results(out) if out.is_dir() else {}
-            s = R.Settings(a.budget, n, a.seed, a.steps, a.tmax_s)
+            s = R.Settings(a.budget, n, a.seed, a.steps, a.tmax_s, harness=a.harness)
             for tid in ids:
                 if tid in done:
                     print(f"IR-{n} {tid}: done already", flush=True)
