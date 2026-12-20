@@ -102,7 +102,7 @@ class Search:
         s: R.Settings,
         p: Params,
         rec: R.Recorder,
-        deadline: float,
+        deadline: L.Deadline,
     ) -> None:
         self.llm, self.client, self.task, self.s, self.p, self.rec = llm, client, task, s, p, rec
         self.deadline = deadline
@@ -133,7 +133,7 @@ class Search:
     def run(self) -> None:
         frontier = [self.root]
         while frontier:
-            if time.monotonic() > self.deadline:
+            if self.deadline.expired():
                 self.stop = "tmax"
                 break
             s = max(frontier, key=lambda n: (priority(n, self.p), -n.sid))
@@ -167,13 +167,13 @@ class Search:
         fresh: list[tuple[L.Completion, Action | None, str]] = []
         chars = sum(len(m["content"]) for m in s.messages)
         for _ in range(k):
-            if time.monotonic() > self.deadline:
+            if self.deadline.expired():
                 break
             est = self._est(s)
             remaining = self.s.budget - self.spent
             if est + R.MIN_COMPLETION > remaining:
                 return fresh, True
-            max_tokens = int(min(R.MAX_COMPLETION, remaining - est, R.CONTEXT_TOKENS - est))
+            max_tokens = int(min(R.max_completion(self.llm), remaining - est, R.CONTEXT_TOKENS - est))
             seed = self.s.seed * 1_000_000 + self.requests
             t0 = time.monotonic()
             c = self.llm.chat(s.messages, seed=seed, temperature=self.s.temperature, max_tokens=max_tokens)
@@ -195,6 +195,10 @@ class Search:
                     "prompt_tokens": c.prompt_tokens,
                     "completion_tokens": c.completion_tokens,
                     "cached_tokens": c.cached_tokens,
+                    "total_tokens": c.total_tokens,
+                    "model": c.served_model,
+                    "throttle_s": c.throttle_s,
+                    "retries": c.retries,
                     "tokens_spent": self.spent,
                     "est_prompt_tokens": round(est),
                     "max_tokens": max_tokens,
@@ -398,6 +402,7 @@ def run_method(
         "budget": s.budget,
         "seed": s.seed,
         "model": llm.model,
+        "provider": getattr(llm, "provider", "env"),
         "llm_cache": llm.cache,
     }
     rec = R.Recorder(out_dir / f"{run_id}.jsonl", ident)
@@ -411,7 +416,7 @@ def run_method(
         }
     )
     t0 = time.monotonic()
-    search = Search(llm, client, task, root, s, p, rec, t0 + s.tmax_s)
+    search = Search(llm, client, task, root, s, p, rec, L.Deadline(llm, s.tmax_s))
     try:
         search.run()
         search_wall = time.monotonic() - t0
@@ -448,6 +453,7 @@ def run_method(
         "candidates": sum(n.candidate for n in kids),
         "max_depth": max((n.depth for n in kids), default=0),
         "search_wall_s": round(search_wall, 1),
+        "throttle_s": round(search.deadline.throttled(), 1),
         "wall_s": round(time.monotonic() - t0, 1),
         "selected_value": chosen.value,
         "selected_patch": chosen.patch[:20000],

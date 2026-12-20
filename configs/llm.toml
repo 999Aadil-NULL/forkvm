@@ -1,0 +1,33 @@
+# LLM providers (ADR-014). Selected by FORKVM_LLM_PROVIDER (scripts/llm_env.sh).
+# API keys are never stored here: key_env names the environment variable that holds
+# the key (loaded from the local, git-ignored .env by scripts/llm_env.sh).
+# One provider + model for a whole calibration and the RQ3 run built on it: never mixed.
+#
+# max_concurrency: requests in flight per process (others wait their turn).
+# max_completion:  max_tokens cap per request (the budget guard may lower it).
+# send_seed:       whether the endpoint accepts the OpenAI "seed" field.
+# [<provider>.extra]: extra JSON fields sent with every request.
+
+[groq]
+base_url = "https://api.groq.com/openai/v1"
+model = "PIN-ME"                    # set by ADR-014 after GET /models (exact ID + date)
+key_env = "GROQ_API_KEY"
+max_concurrency = 4
+max_completion = 1024
+send_seed = true
+
+[gemini]
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = "PIN-ME"
+key_env = "GEMINI_API_KEY"
+max_concurrency = 2
+max_completion = 1024
+send_seed = true
+
+[ollama]                            # calibration rounds 1-4 (ADR-013), superseded by ADR-014
+base_url = "http://localhost:11434/v1"
+model = "qwen2.5-coder:7b"
+key_env = ""
+max_concurrency = 8
+max_completion = 1024
+send_seed = true

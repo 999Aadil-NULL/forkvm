@@ -14,17 +14,15 @@ shift
 # (source scripts/llm_env.sh first; run_all_experiments.sh does it for you).
 needs_llm=0
 case "$mod" in
-  rollout | tree_search) needs_llm=1 ;;
+  rollout | tree_search | llm) needs_llm=1 ;;
   rq3) [[ " $* " == *" --dry-run "* ]] || needs_llm=1 ;;
   calib) [ "${1:-}" = run ] && needs_llm=1 ;;
 esac
 if [ "$needs_llm" = 1 ]; then
-  missing=()
-  for v in FORKVM_LLM_BASE_URL FORKVM_LLM_MODEL; do   # API key optional (llm.from_env)
-    [ -n "${!v:-}" ] || missing+=("$v")
-  done
-  if [ "${#missing[@]}" -gt 0 ]; then
-    echo "agent.sh $mod: ${missing[*]} not set. Run: source scripts/llm_env.sh" >&2
+  # FORKVM_LLM_PROVIDER (configs/llm.toml; key checked in llm.from_env), or an
+  # explicit FORKVM_LLM_BASE_URL + FORKVM_LLM_MODEL (Ollama without a provider, mock).
+  if [ -z "${FORKVM_LLM_PROVIDER:-}" ] && { [ -z "${FORKVM_LLM_BASE_URL:-}" ] || [ -z "${FORKVM_LLM_MODEL:-}" ]; }; then
+    echo "agent.sh $mod: no LLM configured (FORKVM_LLM_PROVIDER unset). Run: source scripts/llm_env.sh" >&2
     exit 2
   fi
 fi

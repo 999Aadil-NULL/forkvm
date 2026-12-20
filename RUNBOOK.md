@@ -31,8 +31,21 @@ OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=30m \
   nohup ~/.local/ollama/bin/ollama serve > ~/forkvm-ollama.log 2>&1 &
 curl -s localhost:11434/v1/models | head -c 200; echo
 pgrep -fa llama-server | grep -o -- '-c [0-9]*\|-np [0-9]*'   # after the first request: -c 32768, -np 1
-source scripts/llm_env.sh     # FORKVM_LLM_*: Ollama, qwen2.5-coder:7b. agent.sh refuses LLM modules without them
+FORKVM_LLM_PROVIDER=ollama source scripts/llm_env.sh   # rounds 1-4 only (ADR-013)
 ```
+
+**Since ADR-014 (2026-12-20) the provider is an API, not Ollama.** Put the keys in the
+git-ignored `.env` (template `.env.example`; never commit, print or paste it), then in every
+shell that runs agents:
+
+```bash
+source scripts/llm_env.sh          # FORKVM_LLM_PROVIDER=groq (default) + keys from .env
+scripts/agent.sh llm               # 1 tiny request: provider, pinned + served model, usage, rate-limit headers
+scripts/agent.sh llm --models      # model IDs the account can use
+```
+
+The provider's base URL, pinned model, concurrency and completion cap are in
+`configs/llm.toml`. Do not change provider or model between calibration and RQ3.
 
 The exact session-14 start command was not recorded; if `pgrep` shows other values, fix them
 before any run. Do not change the model, quantisation or context between calibration and RQ3.

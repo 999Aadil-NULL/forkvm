@@ -150,6 +150,11 @@ def value_of(passed: int, failed: int, last_error: bool) -> float:
     return (passed / total if total else 0.0) - (0.1 if last_error else 0.0)
 
 
+def max_completion(llm: Any) -> int:
+    """Per-request completion cap: the provider's ``max_completion`` (ADR-014)."""
+    return int(getattr(llm, "max_completion", MAX_COMPLETION))
+
+
 def select(cands: list[Candidate]) -> Candidate:
     """Shared selection rule (§9): highest visible-test value, then fewest steps
     (then lowest rollout index, for determinism)."""
@@ -163,7 +168,7 @@ def run_one(
     node: str,
     s: Settings,
     rollout: int,
-    deadline: float,
+    deadline: L.Deadline,
     rec: Recorder,
 ) -> Candidate:
     seed = s.seed * 100 + rollout
@@ -179,7 +184,7 @@ def run_one(
     recent: list[str] = []  # texts of the last three actions
     try:
         while steps < s.steps:
-            if time.monotonic() > deadline:
+            if deadline.expired():
                 reason = "tmax"
                 break
             remaining = budget - spent
@@ -189,7 +194,7 @@ def run_one(
             if est_next + MIN_COMPLETION > CONTEXT_TOKENS:
                 reason = "context"
                 break
-            max_tokens = int(min(MAX_COMPLETION, remaining - est_next, CONTEXT_TOKENS - est_next))
+            max_tokens = int(min(max_completion(llm), remaining - est_next, CONTEXT_TOKENS - est_next))
             t0 = time.monotonic()
             sent_chars = sum(len(m["content"]) for m in messages)
             c = llm.chat(messages, seed=seed * 1000 + steps, temperature=s.temperature, max_tokens=max_tokens)
@@ -224,7 +229,11 @@ def run_one(
                     "prompt_tokens": c.prompt_tokens,
                     "completion_tokens": c.completion_tokens,
                     "cached_tokens": c.cached_tokens,
+                    "total_tokens": c.total_tokens,
                     "tokens_spent": spent,
+                    "model": c.served_model,
+                    "throttle_s": c.throttle_s,
+                    "retries": c.retries,
                     "est_prompt_tokens": round(est_next),
                     "max_tokens": max_tokens,
                     "finish_reason": c.finish_reason,
@@ -297,12 +306,13 @@ def run_method(
         "budget": s.budget,
         "seed": s.seed,
         "model": llm.model,
+        "provider": getattr(llm, "provider", "env"),
         "llm_cache": llm.cache,
     }
     rec = Recorder(out_dir / f"{run_id}.jsonl", ident)
     rec.write({"type": "config", "settings": asdict(s), "task_node": node, "commit": _git_head()})
     t0 = time.monotonic()
-    deadline = t0 + s.tmax_s
+    deadline = L.Deadline(llm, s.tmax_s)
     with cf.ThreadPoolExecutor(max_workers=s.n) as pool:
         futs = [pool.submit(run_one, llm, client, task, node, s, i, deadline, rec) for i in range(s.n)]
         cands = [f.result() for f in futs]
@@ -327,6 +337,7 @@ def run_method(
         "steps": sum(c.steps for c in cands),
         "submitted": sum(c.submitted for c in cands),
         "rollout_wall_s": round(rollout_wall, 1),
+        "throttle_s": round(deadline.throttled(), 1),
         "wall_s": round(time.monotonic() - t0, 1),
         "selected_value": chosen.value,
         "reasons": [c.reason for c in cands],

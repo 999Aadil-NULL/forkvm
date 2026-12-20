@@ -34,7 +34,7 @@ from . import tasks as T
 
 CALIB_DIR = T.REPO_ROOT / "results" / "rq3" / "calibration"
 B_CAL = 100_000
-S_MAX = 30
+S_MAX = 60  # ADR-014 (was 30 under ADR-012/013)
 T_MAX_S = 900.0
 
 

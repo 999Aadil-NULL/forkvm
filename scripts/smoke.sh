@@ -3,7 +3,7 @@
 # real experiments. Checks the pipeline, not the agent; no smoke number is a result.
 #
 #   scripts/smoke.sh               # stages 1-3 (stage 3 only if an orchestrator answers)
-#   scripts/smoke.sh --real-llm    # + stage 4: 1 task x 1 rollout against FORKVM_LLM_* (Ollama)
+#   scripts/smoke.sh --real-llm    # + stage 4: 1 task x 1 rollout against the configured provider (ADR-014)
 #
 # 1. unit tests (no VM, no LLM)
 # 2. fake backend + mock LLM: configs/rq3-smoke-fake.toml (toy tasks, in-memory envs)
@@ -43,10 +43,12 @@ step "4/4 real LLM, 1 task x 1 rollout"
 if [ "$REAL_LLM" = 1 ]; then
   if ! curl -sf -m 5 "$URL/stats" > /dev/null; then
     echo "--- SKIPPED: no orchestrator at $URL"
-  elif ! curl -sf -m 10 "${FORKVM_LLM_BASE_URL:-http://localhost:11434/v1}/models" > /dev/null; then
-    echo "--- SKIPPED: no LLM endpoint at ${FORKVM_LLM_BASE_URL:-unset} (start Ollama: RUNBOOK.md, step 1)"
+  elif ! (source scripts/llm_env.sh && scripts/agent.sh llm > /dev/null); then
+    echo "--- SKIPPED: LLM probe failed (source scripts/llm_env.sh; .env keys, or Ollama for provider ollama)"
   else
     rm -rf results/smoke/real-llm
+    # shellcheck source=llm_env.sh
+    source scripts/llm_env.sh
     scripts/agent.sh rollout --task mi-chunked-strict --n 1 --budget 30000 --steps 10 --tmax-s 600 \
       --out results/smoke/real-llm --url "$URL"
     mark $? "real LLM rollout"

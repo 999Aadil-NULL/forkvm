@@ -193,7 +193,7 @@ def test_rollout_token_accounting_is_exact_and_submit_ends(tmp_path: Path) -> No
     client = FakeClient()
     rec = R.Recorder(tmp_path / "r.jsonl", {"run_id": "x"})
     s = R.Settings(budget=100_000, n=1, seed=0)
-    cand = R.run_one(llm, client, fake_task(), "node", s, 0, deadline=1e18, rec=rec)  # type: ignore[arg-type]
+    cand = R.run_one(llm, client, fake_task(), "node", s, 0, deadline=L.Deadline(llm, 1e18), rec=rec)  # type: ignore[arg-type]
     rs = records(tmp_path / "r.jsonl")
     steps = [r for r in rs if r["type"] == "step"]
     assert cand.submitted and cand.reason == "submit" and cand.steps == 4
@@ -208,7 +208,7 @@ def test_rollout_stops_before_exceeding_budget(tmp_path: Path) -> None:
     llm = FakeLLM(["<bash>ls</bash>"])
     rec = R.Recorder(tmp_path / "r.jsonl", {})
     s = R.Settings(budget=3000, n=1, seed=0, steps=1000)
-    cand = R.run_one(llm, FakeClient(), fake_task(), "node", s, 0, deadline=1e18, rec=rec)  # type: ignore[arg-type]
+    cand = R.run_one(llm, FakeClient(), fake_task(), "node", s, 0, deadline=L.Deadline(llm, 1e18), rec=rec)  # type: ignore[arg-type]
     assert cand.reason == "budget" and cand.tokens == llm.total <= 3000 and cand.steps > 1
 
 
@@ -216,7 +216,7 @@ def test_rollout_step_cap_and_bad_action(tmp_path: Path) -> None:
     llm = FakeLLM(["I am not sure."])
     rec = R.Recorder(tmp_path / "r.jsonl", {})
     s = R.Settings(budget=10**9, n=1, seed=0, steps=3)
-    cand = R.run_one(llm, FakeClient(), fake_task(), "node", s, 0, deadline=1e18, rec=rec)  # type: ignore[arg-type]
+    cand = R.run_one(llm, FakeClient(), fake_task(), "node", s, 0, deadline=L.Deadline(llm, 1e18), rec=rec)  # type: ignore[arg-type]
     steps = [r for r in records(tmp_path / "r.jsonl") if r["type"] == "step"]
     assert cand.reason == "steps" and cand.steps == 3 and all(r["error"] for r in steps)
     assert cand.last_error and cand.value == pytest.approx(0.9)
