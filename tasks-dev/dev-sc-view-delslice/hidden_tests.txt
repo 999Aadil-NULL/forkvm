@@ -1,0 +1,3 @@
+tests/test_coverage_sorteddict.py
+tests/test_stress_sorteddict.py
+tests/test_hidden.py

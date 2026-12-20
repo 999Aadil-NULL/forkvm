@@ -1,0 +1,21 @@
+{
+  "id": "dev-sc-view-delslice",
+  "repo": "sortedcontainers",
+  "url": "https://github.com/grantjenks/python-sortedcontainers",
+  "tag": "v2.4.0",
+  "commit": "a1f52d6713dd2c2713a881d4f4d86ed68ff71cab",
+  "licence": "Apache-2.0",
+  "workdir": "/work/sortedcontainers",
+  "pythonpath": ".",
+  "tests_dir": "tests",
+  "difficulty": "H",
+  "tier": "dev",
+  "edit_sites": 1,
+  "visible_reproducer": true,
+  "calibration": [],
+  "bug_files": [
+    "sortedcontainers/sorteddict.py"
+  ],
+  "removed_tests": [],
+  "note": "harness dev set (ADR-015 (17)); never part of calibration or RQ3"
+}

@@ -118,12 +118,13 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="python -m agent.grade")
     ap.add_argument("--selfcheck", action="store_true")
     ap.add_argument("ids", nargs="*")
+    ap.add_argument("--dev", action="store_true", help="the harness dev set (ADR-015 (17))")
     ap.add_argument("--url", default=os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"))
     a = ap.parse_args(argv)
     if not a.selfcheck:
         ap.error("only --selfcheck is a command; grade() is used by agent.rollout")
     with Client(a.url, timeout=600) as c:
-        return 0 if selfcheck(c, a.ids or T.all_ids()) else 1
+        return 0 if selfcheck(c, a.ids or (T.dev_ids() if a.dev else T.all_ids())) else 1
 
 
 if __name__ == "__main__":

@@ -1,0 +1,23 @@
+{
+  "id": "dev-tz-compose-left",
+  "repo": "toolz",
+  "url": "https://github.com/pytoolz/toolz",
+  "tag": "1.0.0",
+  "commit": "07f30a9c75e07a4b7095d0ec93ba4e963504f259",
+  "licence": "BSD-3-Clause",
+  "workdir": "/work/toolz",
+  "pythonpath": ".",
+  "tests_dir": "toolz/tests",
+  "difficulty": "E",
+  "tier": "dev",
+  "edit_sites": 1,
+  "visible_reproducer": true,
+  "calibration": [],
+  "bug_files": [
+    "toolz/functoolz.py"
+  ],
+  "removed_tests": [
+    "toolz/tests/test_functoolz.py::test_compose_left"
+  ],
+  "note": "harness dev set (ADR-015 (17)); never part of calibration or RQ3"
+}

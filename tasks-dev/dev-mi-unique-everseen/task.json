@@ -1,0 +1,21 @@
+{
+  "id": "dev-mi-unique-everseen",
+  "repo": "more-itertools",
+  "url": "https://github.com/more-itertools/more-itertools",
+  "tag": "v10.5.0",
+  "commit": "4998a257373f36e91edef7324572ed8df10f39d1",
+  "licence": "MIT",
+  "workdir": "/work/more-itertools",
+  "pythonpath": ".",
+  "tests_dir": "tests",
+  "difficulty": "M",
+  "tier": "dev",
+  "edit_sites": 1,
+  "visible_reproducer": true,
+  "calibration": [],
+  "bug_files": [
+    "more_itertools/recipes.py"
+  ],
+  "removed_tests": [],
+  "note": "harness dev set (ADR-015 (17)); never part of calibration or RQ3"
+}

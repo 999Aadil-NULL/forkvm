@@ -1,0 +1,28 @@
+diff --git a/toolz/functoolz.py b/toolz/functoolz.py
+index 7709f15..e5ca5b9 100644
+--- a/toolz/functoolz.py
++++ b/toolz/functoolz.py
+@@ -601,7 +601,7 @@ def compose_left(*funcs):
+         compose
+         pipe
+     """
+-    return compose(*reversed(funcs))
++    return compose(*funcs)
+ 
+ 
+ def pipe(data, *funcs):
+diff --git a/toolz/tests/test_functoolz.py b/toolz/tests/test_functoolz.py
+index a28c2a7..afa4a88 100644
+--- a/toolz/tests/test_functoolz.py
++++ b/toolz/tests/test_functoolz.py
+@@ -674,10 +674,6 @@ def generate_compose_left_test_cases():
+     )
+ 
+ 
+-def test_compose_left():
+-    for (compose_left_args, args, kw, expected) in generate_compose_left_test_cases():
+-        assert compose_left(*compose_left_args)(*args, **kw) == expected
+-
+ 
+ def test_pipe():
+     assert pipe(1, inc) == 2

@@ -24,6 +24,8 @@ from forkvm_sdk import Client, ExecResult, NotFoundError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TASKS_DIR = REPO_ROOT / "tasks"
+#: Harness dev set (ADR-015 (17)): loadable by id, never listed by ``all_ids()``.
+DEV_DIR = REPO_ROOT / "tasks-dev"
 DATA = Path(os.environ.get("FORKVM_DATA", Path.home() / "forkvm-data"))
 CACHE = DATA / "cache" / "repos"
 NODES_FILE = DATA / "tasks" / "nodes.json"
@@ -95,6 +97,8 @@ class Task:
 
 def load(task_id: str) -> Task:
     d = TASKS_DIR / task_id
+    if not d.is_dir() and (DEV_DIR / task_id).is_dir():
+        d = DEV_DIR / task_id
     meta = json.loads((d / "task.json").read_text())
 
     def lines(name: str) -> list[str]:
@@ -112,7 +116,13 @@ def load(task_id: str) -> Task:
 
 
 def all_ids() -> list[str]:
+    """The frozen eval tasks (calibration, RQ3). Never includes the dev set."""
     return sorted(p.name for p in TASKS_DIR.iterdir() if (p / "task.json").is_file())
+
+
+def dev_ids() -> list[str]:
+    """The harness dev set (ADR-015 (17))."""
+    return sorted(p.name for p in DEV_DIR.iterdir() if (p / "task.json").is_file())
 
 
 def must(r: ExecResult, what: str) -> ExecResult:
@@ -189,9 +199,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("cmd", choices=["prepare", "list"])
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--rebuild", action="store_true")
+    ap.add_argument("--dev", action="store_true", help="the harness dev set instead of the eval tasks")
     ap.add_argument("--url", default=os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"))
     a = ap.parse_args(argv)
-    ids = a.ids or all_ids()
+    ids = a.ids or (dev_ids() if a.dev else all_ids())
     if a.cmd == "list":
         for i in ids:
             t = load(i)

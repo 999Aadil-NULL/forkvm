@@ -1,0 +1,13 @@
+diff --git a/more_itertools/recipes.py b/more_itertools/recipes.py
+index 67f76fa..a28611f 100644
+--- a/more_itertools/recipes.py
++++ b/more_itertools/recipes.py
+@@ -521,7 +521,7 @@ def unique_everseen(iterable, key=None):
+                 yield element
+         except TypeError:
+             if k not in seenlist:
+-                seenlist_add(k)
++                seenlist_add(element)
+                 yield element
+ 
+ 
