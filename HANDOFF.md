@@ -2,7 +2,7 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-20, session 17 end: M0–M6 done; ADR-015 harness v2 built, tuned on the 3-task dev set (IR-1 2/3 at iteration 1) and **frozen as tag `harness-v2`**; frozen eval tasks not run with v2; no calibration decided)
+## Current state (2026-12-20, session 17 end: M0–M6 done; ADR-015 harness v2 built, tuned on the 3-task dev set (IR-1 2/3 at iteration 1) and tags `harness-v2`, then **`harness-v2.1`** (amendment 2, dev 3/3); round 5 calibration on the frozen 10 in progress)
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. ADR-014 (API model) stopped at its fit check (Groq free tier). Then ADR-015: harness v2 (phase machine + state card, IR and TS), dev set `tasks-dev/`, tag `harness-v2` ("Harness v2 iterations"). Remaining: a new calibration on the frozen 10 with v2 (Aadil decides), RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
@@ -333,6 +333,16 @@ Old-harness baseline (v1 ReAct, measured from committed calibration JSONL): mean
 **IR-1 2/3 ≥ target → tuning stopped after iteration 1 (rule: ≥ 2/3 or 5 iterations); harness frozen as tag `harness-v2`.** Mean prompt tokens per request **919** (95 requests) vs 2 778 for v1 IR-1: **−67 %**. 0 truncated replies. Localization put the true function first on all 3 tasks (H: `_view_delitem` reached through the class-alias rule). 0 OOM lines; `free`: ≥ 8 GiB available throughout.
 - *Why E failed (known defect, not fixed because the stop rule was met):* the model's fix was right on its first edit (`return compose(*reversed(funcs))`), but every SEARCH block copied the card's line-number prefixes together with the "… docstring lines … omitted …" marker line; `parse_edit` strips numbers only when every line is numbered, so the marker line defeats it and all 19 edits were rejected as "not found". Candidate fix for a future, separately decided harness revision (needs an ADR-015 amendment and a new tag): drop marker lines from SEARCH/REPLACE before the number check, or show the docstring's first line instead of a marker.
 - *TS v2 check* (not tuning; same frozen code): TS on dev-mi-unique-everseen, B 100k, seed 0: resolved ✓, 84 requests, 18 children, 8 candidates, 13 duplicates dropped, 6 rejected edits, stop `budget`, mean prompt 1 071 tok/req, 243 s; 0 envs leaked. Raw: `results/harness-dev/ts-check/`.
+
+**Iteration 2 = harness v2.1** (ADR-015 amendment 2, commit `595e892`: exact-source edit view, gutter strip + marker rejection, one keep rule for IR and TS). Same protocol (IR-1, B 100k, seed 0, S_max 60). Raw: `results/harness-dev/iter2-v2.1/`.
+
+| task | resolved | tokens | requests | mean prompt tok/req | wall s | stop | attempts kept/reverted/rejected | truncated |
+|---|---|---|---|---|---|---|---|---|
+| dev-mi-unique-everseen | ✅ | 6675 | 7 | 874 | 20.6 | submit | 1/0/1 | 0 |
+| dev-sc-view-delslice | ✅ | 2686 | 3 | 702 | 17.1 | submit | 1/0/0 | 0 |
+| dev-tz-compose-left | ✅ | 7713 | 9 | 703 | 38.4 | submit | 1/3/0 | 0 |
+
+**3/3, no dev task regressed → tag `harness-v2.1`.** E (compose_left) now resolves in 9 requests (iteration 1: 19/19 edits rejected). Mean prompt tokens per request **766** over 19 requests (iteration 1: 919; v1: 2 778). 0 OOM lines. Single seed: the dev set is a gross-failure guard, not a measurement.
 
 ### Disk churn (session 16, 2026-12-17)
 
