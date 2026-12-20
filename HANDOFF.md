@@ -2,9 +2,9 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-20, session 17 end: M0–M6 done; M7 calibration done, tasks frozen; ADR-013 round 4 run → **STOP rule hit (4B = 400k: IR-4 1/10)**, RQ3 not started; waiting on Aadil's choice of next option)
+## Current state (2026-12-20, session 17 end: M0–M6 done; ADR-013 stop → ADR-014 API model swap; backend built and smoke-tested on Groq; **STOPPED at the ADR-014 fit check: Groq account is free tier (100 req/day, 8k tokens/min), Gemini tier unknown**; recalibration not run)
 
-- **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule, RQ3 not started. Remaining: Aadil's choice of the next option ("Next exact step"), then RQ3, then IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
+- **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. Aadil chose ADR-014 (API model, S_max 60, two-seed recalibration); backend done, fit check failed on free-tier limits ("API provider fit check"). Remaining: a provider tier that fits, then recalibration, RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
 - **M9 🟡 tooling (session 15):** `configs/rq3.toml` (budgets unset by ADR-013: stop rule hit, file unchanged), `agent.rq3` (resumable grid runner), `agent.analyze` (tables, bootstrap CIs, paired comparison, missing cells, plot). No RQ3 cell has run.
 - **Smoke mode (session 15):** mock LLM + fake backend + `scripts/smoke.sh`; stages 1–4 passed (stages 3–4 in session 16).
@@ -301,6 +301,15 @@ Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 
   oracle_any equals resolved on every row (no rollout produced a passing patch that the grader then missed). 0 failures, 0 OOM lines in `dmesg`, data fs 32 GB free after. At 400k (100k per rollout) most rollouts end on the 30-step cap before the budget (≈ 3 200 tokens/step), as ADR-013 foresaw; throughput ≈ 750 tokens/s at 200k, ≈ 910 at 400k. Seed-0 noise is large: tz-partition-all ✅ at 200k but ✗ at 400k; tl-tz-offset ✅ at 100k (round 3, IR-8 smoke) but ✗ at 200k and 400k.
 - **ADR-013 rule applied (session 17):** 200k meets the keep rule (2/10), but **4B = 400k is 1/10 < 2/10 → stop rule: RQ3 not started**, `configs/rq3.toml` unchanged. Reported to Aadil.
 
+- **API provider fit check (ADR-014 (5), 2026-12-20, session 17).** Keys in the git-ignored `.env`; values never printed.
+  - *Groq models* (`GET /models`, 2026-12-20): `openai/gpt-oss-120b` (production, 131 072 ctx), `openai/gpt-oss-20b`, `openai/gpt-oss-safeguard-20b`, `qwen/qwen3.8-27b` (preview per third-party lists), plus non-chat models. **Pinned `openai/gpt-oss-120b`** (strongest production open-weight coder/instruct model listed).
+  - *Groq limits for this account* (response headers of `scripts/agent.sh llm`): `x-ratelimit-limit-requests: 100` (per day), `x-ratelimit-limit-tokens: 8000` (per minute) → **free tier**.
+  - *Groq smoke* (IR-1, tl-unicode-escape, B 60k, 15 steps, seed 0; `results/smoke/real-llm/`, not committed): **resolved ✓**, 28 730 tokens in 15 requests (≈ 1 900 tokens/request), every request served by `openai/gpt-oss-120b`, `usage.total_tokens` = prompt + completion on Groq. Wall 136 s of which **122 s throttled** (12 × HTTP 429 on the 8k TPM limit, retried by the client). 3 of 15 replies had no action (`finish_reason: length`: gpt-oss reasoning used the whole 1 024-token completion cap); raise `max_completion` and/or set `reasoning_effort` before calibration (protocol change → ADR-014 amendment).
+  - *Gemini* (fallback): `GET /models` OK; one call works on **`gemini-3.5-flash`** (`gemini-2.5-flash` → HTTP 404 "no longer available to new users"). The OpenAI-compatible endpoint rejects `seed` (HTTP 400) → `send_seed = false`. Thinking tokens appear only in `usage.total_tokens` (8 prompt + 1 completion, total 88–102), so the ADR-014 max(total, p + c) rule matters. **No rate-limit headers**: the tier and quotas are visible only in AI Studio.
+  - *Estimate* (upper bounds: rollouts mostly spend to budget). Calibration: 2 methods × 10 tasks × 2 seeds × (100k + 200k) ≤ **12 M tokens**, ≈ 4 000–6 000 requests at 2–3k tokens/request. RQ3: 120 cells × B per kept budget ≤ 12 M (100k), 24 M (200k), **36 M** (both). Total ≤ **48 M tokens**.
+  - *Fit:* Groq free tier: 100 requests/day → calibration alone ≈ 40–60 days; 8k TPM → ≥ 25 h of pure throttle for calibration, ≥ 75 h for RQ3 at both budgets. **Does not fit.** Groq Developer tier (third-party figures, unverified: ~250k TPM, ~1k RPM, ~500k RPD) would fit: ≥ 48 min throttle floor for calibration, ≤ 2.4 h for RQ3; cost not verified (rough order ≈ $10 for 48 M tokens, mostly input). Gemini: unknown until Aadil reads the project's tier in AI Studio; third-party free-tier figures (≤ 1 500 requests/day on flash models, often far fewer) do not fit.
+  - **Decision (ADR-014 (5)): STOP.** Neither provider fits on the limits that can be verified. Recalibration not started; `configs/rq3.toml` unchanged.
+
 ### Disk churn (session 16, 2026-12-17)
 
 C: had **12.5 GB free** on 2026-12-17 (`df /mnt/c`); `~/forkvm-data.img` (40 GiB sparse) held 8.0 GiB. The btrfs data fs lives in a loop file on the WSL ext4 disk, so churn inside it (envs, layers, task nodes rebuilt) grows the Windows drive holding that VHD even when btrfs itself has room. Before the discard fix that VHD filled C:.
@@ -352,43 +361,34 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 
 ## Next exact step
 
-**ADR-013 stop rule hit on 2026-12-20 (round 4: IR-4 2/10 at 200k, 1/10 at 400k; "Calibration record"). RQ3 is not started. Start no run until Aadil picks one of the options below.** Each option needs its own ADR (ADR-013 (4)); the tasks stay frozen.
+**STOPPED at the ADR-014 fit check (2026-12-20): Groq free tier (100 requests/day, 8k tokens/min) cannot carry ≈ 12 M calibration + ≤ 36 M RQ3 tokens; Gemini tier unknown.** Start no calibration until one of these is true (Aadil):
 
-1. **Agent prompt/scaffolding fixes** (ADR-013's first next option), same for every method. Round-4 evidence for where to look: at 400k most rollouts hit the 30-step cap with ≈ 3 200 tokens/step, and oracle_any = resolved everywhere, so the model rarely reaches a passing patch at all (not a grading problem). Then rerun round 4 (same command as below) and reapply the rule.
-2. **Model swap** (second next option): a stronger local coder model that fits 10 GiB next to 8 VMs (IR-8 smoke: llama-server ≤ 6 GiB RSS). Recalibrate B first.
-3. **Revisit the rule** (Aadil's call, would amend ADR-013): run RQ3 at 200k only (2/10 meets the keep rule) and/or raise S_max, since steps, not tokens, bind at 400k. Measured cost: 120 cells × 241 s ≈ 8 h for 200k alone (IR-4 means; IR-1/IR-8/TS assumed similar, TS unmeasured, ≤ 900 s + grading per cell). Weakness to state: the 2/10 is one seed and 400k scored lower, so the keep decision sits inside seed noise.
+1. **Groq Developer tier** on the account (console → billing). Check: `source scripts/llm_env.sh && scripts/agent.sh llm` shows `x-ratelimit-limit-tokens` ≫ 8000 and `x-ratelimit-limit-requests` ≫ 100. Then, with groq, raise `max_completion` in `configs/llm.toml` (e.g. 4096) and/or add `[groq.extra] reasoning_effort = "low"`; record the choice as an ADR-014 amendment, and rerun the 1-task smoke (below) to confirm no `finish_reason: length` empty replies.
+2. **Gemini paid tier**, confirmed in AI Studio with quotas that fit the estimate ("API provider fit check"). Then pin the model in `[gemini]` (`gemini-3.5-flash` answered on 2026-12-20), record it in ADR-014 as the fallback taking over, and use `FORKVM_LLM_PROVIDER=gemini` for calibration **and** RQ3.
 
-**Startup checklist** (unchanged; every line must pass):
-
-```bash
-cd ~/forkvm && git status --short                 # clean
-bash scripts/setup_storage.sh                     # sudo; mounts ~/forkvm-data with discard=async
-# second terminal, leave it open (RUNBOOK §1, same settings as calibration):
-#   OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=30m ~/.local/ollama/bin/ollama serve
-source scripts/llm_env.sh                         # in every shell that runs agent.sh (it refuses otherwise)
-curl -s "$FORKVM_LLM_BASE_URL/models" | head -c 200; echo
-bash scripts/check_env.sh                         # 0 FAILED
-findmnt -no OPTIONS ~/forkvm-data | grep -o discard=async
-df -h ~/forkvm-data /mnt/d                        # >= 10 GB free on both, else runners stop with exit 3
-```
-
-**Round-4 command** (as run 2026-12-20; ≈ 40 min at 200k + ≈ 60 min at 400k; a rerun needs new `CALIB_ROUND` names or the finished tasks are skipped):
+Then (ADR-014 (6)–(8)):
 
 ```bash
-nohup bash -c 'for b in 200000 400000; do CALIB_ROUND=round4-b$((b/1000))k CALIB_N=4 CALIB_BUDGET=$b scripts/run_all_experiments.sh env calibration; done' > /dev/null 2>&1 &
+cd ~/forkvm && source scripts/llm_env.sh       # provider from FORKVM_LLM_PROVIDER, keys from .env
+scripts/agent.sh llm                           # pinned == served model, limits
+# smoke, 1 task (orchestrator up; runner's env stage or RUNBOOK §2):
+scripts/agent.sh rollout --task tl-unicode-escape --n 1 --budget 60000 --steps 15 --tmax-s 600 --out results/smoke/real-llm
+# recalibration: IR-1 + IR-4, all 10 tasks, seeds 0 and 1, B 100k and 200k (S_max 60 is the calib default)
+nohup bash -c 'for b in 100000 200000; do for sd in 0 1; do CALIB_ROUND=api-b$((b/1000))k-s$sd CALIB_N="1 4" CALIB_BUDGET=$b CALIB_SEED=$sd scripts/run_all_experiments.sh env calibration; done; done' > /dev/null 2>&1 &
 tail -f ~/forkvm-experiments.status
 ```
 
-**RQ3, once a budget set is decided:** set `budgets = [...]` in `configs/rq3.toml`, record it in "Calibration record", commit; size with `scripts/agent.sh rq3 --config configs/rq3.toml --dry-run | tail -1` (120 cells per budget) × the round-4 mean wall s; run 2 cells in the foreground first (`scripts/agent.sh rq3 --config configs/rq3.toml --max-cells 2`, orchestrator from the `env` stage), then:
+Keep rule: a budget is kept iff mean IR-4 over seeds 0 and 1 ≥ 2/10 (≥ 4 of 20); stop if 200k < 2/10. Then `configs/rq3.toml`: `budgets = [kept]`, `steps = 60`, methods IR-1/IR-4/IR-8/TS, seeds [0, 1, 2]; set `[ts] parallel` ≤ the provider's `max_concurrency`. Size: 120 cells per budget × mean calibration wall s; 2 cells in the foreground (`scripts/agent.sh rq3 --config configs/rq3.toml --max-cells 2`), then:
 
 ```bash
-cd ~/forkvm && source scripts/llm_env.sh
 CALIBRATION_ACCEPTED=1 nohup scripts/run_all_experiments.sh env selfcheck rq3 analyze > /dev/null 2>&1 &
 tail -3 ~/forkvm-experiments.status; tail -5 ~/forkvm-exp-rq3.log
 scripts/agent.sh rq3 --config configs/rq3.toml --dry-run | tail -1   # cells still to run
 ```
 
-After any stop, redo the checklist and rerun the same command (finished cells are skipped). Result: `results/wsl2-nested/rq3/paired.csv`, labelled "pilot" (ADR-013).
+After any stop: `source scripts/llm_env.sh`, rerun the same command (finished cells are skipped).
+
+**Startup checklist** (unchanged, minus Ollama): `git status --short` clean; `bash scripts/setup_storage.sh`; `source scripts/llm_env.sh`; `scripts/agent.sh llm`; `bash scripts/check_env.sh`; `findmnt -no OPTIONS ~/forkvm-data | grep -o discard=async`; `df -h ~/forkvm-data /mnt/d` (≥ 10 GB each).
 
 ## Overnight runs
 
@@ -558,6 +558,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-20, session 17 (later):** ADR-014 (API model swap, S_max 60, two-seed recalibration). `.env.example` + `.env` ignored; backend: `configs/llm.toml` providers, 429 backoff with throttle excluded from T_max, concurrency cap, per-request served model, `agent.sh llm` probe (7 new tests). Pinned Groq `openai/gpt-oss-120b`; 1-task IR-1 smoke resolved; Gemini call OK on `gemini-3.5-flash`. Fit check: Groq free tier (100 RPD, 8k TPM) → STOP; recalibration not run.
 - **2026-12-20, session 17:** ADR-013 round 4 run (IR-4, 10 tasks, seed 0): 200k 2/10, 400k 1/10, 0 failures, 0 OOM. Stop rule hit; RQ3 not started, `configs/rq3.toml` unchanged. Options for Aadil in "Next exact step".
 - **2026-12-17, session 16 (later):** disk churn: `setup_storage.sh` mounts btrfs with `discard=async` (unverified, A15); free-space guard (10 GB on data fs and C:) before every RQ3 cell and calibration task.
 - **2026-12-17, session 16 (end):** ADR-013 (RQ3 budget axis {B, 2B, 4B}, round-4 IR-4 keep rule, pilot-scale paired analysis); `scripts/llm_env.sh` + agent.sh LLM-env guard + `CALIB_BUDGET` in the runner; round3.md regenerated with the ct-ttl-expire IR-4 retry (1/10); "Next exact step" rewritten for a cold resume. Paused until 2026-12-20; nothing running.

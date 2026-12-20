@@ -10,7 +10,7 @@
 
 [groq]
 base_url = "https://api.groq.com/openai/v1"
-model = "PIN-ME"                    # set by ADR-014 after GET /models (exact ID + date)
+model = "openai/gpt-oss-120b"       # pinned 2026-12-20 (ADR-014), GET /models: production, 131072 ctx
 key_env = "GROQ_API_KEY"
 max_concurrency = 4
 max_completion = 1024
@@ -22,7 +22,7 @@ model = "PIN-ME"
 key_env = "GEMINI_API_KEY"
 max_concurrency = 2
 max_completion = 1024
-send_seed = true
+send_seed = false                   # endpoint rejects "seed" (HTTP 400, 2026-12-20)
 
 [ollama]                            # calibration rounds 1-4 (ADR-013), superseded by ADR-014
 base_url = "http://localhost:11434/v1"
