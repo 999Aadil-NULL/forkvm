@@ -12,3 +12,8 @@ results/**/*.png
 results/smoke/
 results/smoke-fake/
 .vscode/
+
+# API keys: .env is local only (see .env.example)
+.env
+.env.*
+!.env.example
