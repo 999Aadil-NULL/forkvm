@@ -249,6 +249,25 @@ def test_parse_edit_strips_copied_line_numbers() -> None:
     assert H.parse_edit("no block here") is None
 
 
+def test_gutter_stripped_and_marker_rejected() -> None:
+    # the dev E defect: SEARCH copied the numbered view including an omission marker
+    e = H.parse_edit(
+        block("  586  def add(a, b):\n       … docstring lines 9-12 omitted …\n  604      return a - b", "x")
+    )
+    assert e is not None and "omission marker" in H.check_edit(LIB.splitlines(), fn(), e)
+    e = H.parse_edit(block("   15      return a - b", "   15      return a + b"))
+    assert e is not None and (e.search, e.replace) == ("    return a - b", "    return a + b")
+    e = H.parse_edit(block("   15      return a - b", "    return a + b"))  # REPLACE without gutter kept
+    assert e is not None and e.replace == "    return a + b"
+    e = H.parse_edit(block("    x = 1\n   15      return a - b", "y"))  # not every line: no stripping
+    assert e is not None and e.search.endswith("   15      return a - b")
+
+
+def test_keep_rule_is_shared() -> None:
+    assert H.gained(37, 2, 38, 1) and H.gained(37, 2, 37, 1)
+    assert not H.gained(37, 2, 37, 2) and not H.gained(37, 2, 36, 0)
+
+
 def test_rank_candidates_mentions_aliases_and_ids() -> None:
     fns = [
         fn(name="helper", qualname="helper", start=4, end=5, used_as=["Box.put"]),
@@ -300,7 +319,12 @@ def test_ir_v2_resolves_and_reverts_no_gain_edits(setup: tuple[LocalClient, T.Ta
     edit_prompts = [c["user"] for c in llm.calls if c["phase"] == "edit"]
     assert "rejected" in edit_prompts[2] and "Previous attempts" in edit_prompts[1]
     assert "#1 add:" in edit_prompts[1] and "reverted" in edit_prompts[1]  # one-line history, not transcript
-    assert "docstring lines" in edit_prompts[0]  # long docstring elided, real line numbers kept
+    # amendment 2 (23): edit view = exact source (full docstring, no gutter);
+    # hypothesize keeps the compact numbered view
+    assert "    Longer description.\n" in edit_prompts[0] and "docstring lines" not in edit_prompts[0]
+    assert "    return a - b" in edit_prompts[0] and "   14      return" not in edit_prompts[0]
+    hyp_prompt = next(c["user"] for c in llm.calls if c["phase"] == "hypothesize")
+    assert "docstring lines" in hyp_prompt and "   14      return a - b" in hyp_prompt
     assert client.envs == {}
 
 
@@ -347,6 +371,8 @@ def test_ts_v2_resolves_and_cleans_up(setup: tuple[LocalClient, T.Task], tmp_pat
         llm, client, task, s, out, p=TS.Params(k0=3, k_max=3, parallel=2), node="task-node", grade_fn=grade_fn
     )
     assert r["resolved"] and r["harness"] == "v2" and r["candidates"] >= 1 and r["duplicates"] >= 1
+    # amendment 2 (25): the no-gain edit (a * b) makes no child, like IR's revert
+    assert r["no_gain"] >= 1 and r["children"] == r["candidates"]
     rows = [json.loads(x) for x in next(out.glob("*.jsonl")).read_text().splitlines()]
     assert [x["phase"] for x in rows if x["type"] == "step"][0] == "localize"  # once, at the root
     assert r["tokens"] == sum(

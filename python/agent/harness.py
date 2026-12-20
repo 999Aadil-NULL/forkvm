@@ -27,7 +27,7 @@ from forkvm_sdk import Client
 from . import grade as G
 from . import llm as L
 from . import tasks as T
-from .tools import _numbered, _unnumber, run_visible
+from .tools import run_visible
 
 # -- protocol constants (ADR-015) -------------------------------------------
 PHASE_TEMPERATURE = {"localize": 0.3, "hypothesize": 0.8, "edit": 0.2}  # (11)
@@ -120,6 +120,8 @@ class Card:
     failed: int = 0
     #: current lines of each file holding a ranked function (edit checks without an env)
     files: dict[str, list[str]] = field(default_factory=dict)
+    #: exact current source of each ranked function, verbatim (edit view, amendment 2 (23))
+    exact: dict[str, str] = field(default_factory=dict)
 
     def copy(self) -> Card:
         return Card(
@@ -131,6 +133,7 @@ class Card:
             self.passed,
             self.failed,
             dict(self.files),
+            dict(self.exact),
         )
 
     def history_text(self) -> str:
@@ -324,9 +327,10 @@ def rank_candidates(fns: list[Fn], issue: str, failure_output: str) -> list[Fn]:
     return out
 
 
-def numbered_source(client: Client, env: str, task: T.Task, fn: Fn) -> tuple[str, Fn]:
-    """Current source of ``fn`` with real line numbers, re-located by qualname
-    (line numbers shift after edits); long docstrings elided."""
+def numbered_source(client: Client, env: str, task: T.Task, fn: Fn) -> tuple[str, Fn, str]:
+    """Current source of ``fn`` re-located by qualname (line numbers shift after
+    edits): (numbered view with long docstrings elided, for hypothesize;
+    the relocated Fn; the exact verbatim source, for edit — amendment 2 (23))."""
     fresh = _relocate(client, env, task, fn)
     text = client.read_file(env, f"{task.workdir}/{fresh.file}").decode(errors="replace").splitlines()
     out: list[str] = []
@@ -339,7 +343,7 @@ def numbered_source(client: Client, env: str, task: T.Task, fn: Fn) -> tuple[str
         out.append(f"{i:5d}  {text[i - 1]}")
     if len(out) > SOURCE_MAX_LINES:
         out = out[:SOURCE_MAX_LINES] + [f"{'':5}  … {len(out) - SOURCE_MAX_LINES} more lines …"]
-    return "\n".join(out), fresh
+    return "\n".join(out), fresh, "\n".join(text[fresh.start - 1 : fresh.end])
 
 
 def _relocate(client: Client, env: str, task: T.Task, fn: Fn) -> Fn:
@@ -355,14 +359,31 @@ def _relocate(client: Client, env: str, task: T.Task, fn: Fn) -> Fn:
 _BLOCK = re.compile(r"<<<<<<< ?SEARCH[^\n]*\n(.*?)\n?=======[^\n]*\n(.*?)\n?>>>>>>> ?REPLACE", re.S)
 
 
+#: our own line-number gutter (``f"{i:5d}  "``), amendment 2 (24)
+GUTTER = re.compile(r"^ {0,4}\d{1,5}  ")
+#: omission markers of the numbered view (18); never valid in SEARCH
+MARKER = re.compile(r"…\s*(docstring lines \d+-\d+ omitted|\d+ more lines)\s*…")
+
+
+def _gutter_all(text: str) -> bool:
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    return bool(lines) and all(GUTTER.match(ln) for ln in lines)
+
+
+def _strip_gutter(text: str) -> str:
+    return "\n".join(GUTTER.sub("", ln, count=1) for ln in text.split("\n"))
+
+
 def parse_edit(text: str) -> Edit | None:
+    """The first SEARCH/REPLACE block, with boundary normalization (24): a gutter
+    on every non-blank SEARCH line is stripped (and from REPLACE if it has one)."""
     m = _BLOCK.search(text)
     if m is None:
         return None
     search, replace = m.group(1), m.group(2)
-    if _numbered(search):
-        search = _unnumber(search)
-        replace = _unnumber(replace) if _numbered(replace) else replace
+    if not MARKER.search(search) and _gutter_all(search):
+        search = _strip_gutter(search)
+        replace = _strip_gutter(replace) if _gutter_all(replace) else replace
     return Edit(search, replace)
 
 
@@ -370,6 +391,8 @@ def check_edit(source_lines: list[str], fn: Fn, e: Edit) -> str:
     """'' if ``e.search`` occurs exactly once inside ``fn``'s line range, else a specific error."""
     if not e.search.strip():
         return "the SEARCH part is empty"
+    if MARKER.search(e.search):
+        return "SEARCH contains an omission marker; copy the exact source lines"
     if e.search == e.replace:
         return "SEARCH and REPLACE are identical (no change)"
     body = "\n".join(source_lines[fn.start - 1 : fn.end])
@@ -455,10 +478,11 @@ def edit_prompt(card: Card, fn: Fn, hypothesis: str, error: str = "") -> str:
     return (
         f"## Issue\n{_issue(card)}\n\n## Failing tests (current code)\n{card.failure}\n\n"
         f"## Hypothesis\n{hypothesis}\n\n"
-        f"## Function to change: {fn.label()}\n{card.sources.get(fn.id, '')}\n\n"
+        f"## Function to change: {fn.qualname} in {fn.file}, lines {fn.start}-{fn.end} (exact source)\n"
+        f"{card.exact.get(fn.id, '')}\n\n"
         f"## Previous attempts\n{card.history_text()}\n\n"
         f"Fix the bug in {fn.qualname} according to the hypothesis with ONE search/replace block:\n"
-        "<<<<<<< SEARCH\n(lines copied exactly from the function above, without the line numbers)\n=======\n"
+        "<<<<<<< SEARCH\n(lines copied exactly from the function above)\n=======\n"
         "(the replacement lines)\n>>>>>>> REPLACE\n"
         "Rules: copy SEARCH lines exactly, with their indentation; keep SEARCH short (the lines you change "
         "plus one line of context) and unique; change only this function; write nothing after the block."
@@ -571,8 +595,9 @@ def refresh_sources(client: Client, env: str, task: T.Task, card: Card) -> None:
     client.write_file(env, AST_PATH, _AST_SCRIPT)  # envs spawned from the task node lack it
     fresh: list[Fn] = []
     for f in card.ranked:
-        text, nf = numbered_source(client, env, task, f)
+        text, nf, exact = numbered_source(client, env, task, f)
         card.sources[f.id] = text
+        card.exact[f.id] = exact
         fresh.append(nf)
     card.ranked = fresh
     for f in fresh:
@@ -581,6 +606,12 @@ def refresh_sources(client: Client, env: str, task: T.Task, card: Card) -> None:
 
 def file_lines(client: Client, env: str, task: T.Task, fn: Fn) -> list[str]:
     return client.read_file(env, f"{task.workdir}/{fn.file}").decode(errors="replace").splitlines()
+
+
+def gained(passed: int, failed: int, new_passed: int, new_failed: int) -> bool:
+    """The keep rule of both arms (amendment 2 (25)): more visible tests pass, or
+    fewer fail with no fewer passing."""
+    return new_passed > passed or (new_failed < failed and new_passed >= passed)
 
 
 def _short(s: str, n: int = 140) -> str:
@@ -667,7 +698,7 @@ def run_one(
                     _attempt(rec, rollout, attempt, fn, hyp, "rejected", aerr)
                     continue
                 new = run_visible(client, env, task)
-                if new.passed > card.passed or (new.failed < card.failed and new.passed >= card.passed):
+                if gained(card.passed, card.failed, new.passed, new.failed):
                     card.history.append(f"{line} kept: visible {new.passed} passed, {new.failed} failed")
                     card.passed, card.failed, card.failure = new.passed, new.failed, summarize(new)
                     refresh_sources(client, env, task, card)
@@ -782,6 +813,7 @@ class SearchV2:
             "expansions": 0,
             "duplicates": 0,
             "rejected": 0,
+            "no_gain": 0,
             "pruned": 0,
             "hot_steps": 0,
         }
@@ -937,8 +969,27 @@ class SearchV2:
                     s.card.history.append(f"{line} edit rejected: {_short(aerr, 100)}")
                 return None
             vis = run_visible(self.client, env, self.task)
+            if not gained(s.card.passed, s.card.failed, vis.passed, vis.failed):  # amendment 2 (25)
+                why = first_failure(summarize(vis))
+                with self._lock:
+                    self.n["no_gain"] += 1
+                    s.card.history.append(
+                        f"{line} no gain ({vis.passed} passed, {vis.failed} failed), discarded"
+                        + (f": {why}" if why else "")
+                    )
+                self.rec.write(
+                    {
+                        "type": "discarded",
+                        "parent": s.sid,
+                        "function": fn.qualname,
+                        "hypothesis": hyp,
+                        "visible_passed": vis.passed,
+                        "visible_failed": vis.failed,
+                    }
+                )
+                return None
             card = s.card.copy()
-            card.history.append(f"{line} applied: visible {vis.passed} passed, {vis.failed} failed")
+            card.history.append(f"{line} kept: visible {vis.passed} passed, {vis.failed} failed")
             card.passed, card.failed, card.failure = vis.passed, vis.failed, summarize(vis)
             refresh_sources(self.client, env, self.task, card)
             child = self._new(s, s.depth + reqs, card)
