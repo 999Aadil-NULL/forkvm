@@ -310,6 +310,17 @@ Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 
   - *Fit:* Groq free tier: 100 requests/day → calibration alone ≈ 40–60 days; 8k TPM → ≥ 25 h of pure throttle for calibration, ≥ 75 h for RQ3 at both budgets. **Does not fit.** Groq Developer tier (third-party figures, unverified: ~250k TPM, ~1k RPM, ~500k RPD) would fit: ≥ 48 min throttle floor for calibration, ≤ 2.4 h for RQ3; cost not verified (rough order ≈ $10 for 48 M tokens, mostly input). Gemini: unknown until Aadil reads the project's tier in AI Studio; third-party free-tier figures (≤ 1 500 requests/day on flash models, often far fewer) do not fit.
   - **Decision (ADR-014 (5)): STOP.** Neither provider fits on the limits that can be verified. Recalibration not started; `configs/rq3.toml` unchanged.
 
+### 50k calibration (session 18, 2026-12-21; v2.2, Ollama 8k)
+
+| B = 50k | IR-1 | IR-4 |
+|---|---|---|
+| seed 0 | 7/10 | 7/10 |
+| seed 1 | 4/10 | 7/10 |
+
+40/40 cells, 0 failed runs, 0 crashes, 4 limit hits (all mi-windowed-step). **Mean IR-4 7.0/10: exactly the inclusive upper bound of 2–7/10 → kept**
+(one more resolved cell would have dropped it). Per task: `results/rq3/calibration/r5v22-b50k-s0.md`, `-s1.md`. Mean IR-4 falls with B (7.0, 6.5, 5.5):
+within noise at 2 seeds, and 50k ran at 8k context, the others at 32k. The memory guard restarted Ollama twice between cells (RSS 6.7 → 0.8 GiB, 44 s and 86 s).
+
 ### ADR-017 context reduction (session 18, 2026-12-21)
 
 Ollama restarted at `OLLAMA_CONTEXT_LENGTH=8192`; same model, Q4_K_M, KV f16, flash attention enabled.
@@ -347,7 +358,7 @@ Ollama restarted at `OLLAMA_CONTEXT_LENGTH=8192`; same model, Q4_K_M, KV f16, fl
 - **The host paused WSL during this session**: 9 861 s of guest uptime against ≈ 13 300 s of wall clock since the 04:36 boot (≈ 57 min lost), last
   gap 08:07:31–08:16:12 UTC (`journalctl`: "Clock change detected"). Cell wall times use a monotonic clock that does not run while paused.
   RQ3 would be delayed by such gaps; check Windows sleep/lid settings first.
-- RQ3 grid prepared, not started: 240 cells. Rough estimate **≈ 12 h** (IR-1 ≈ 80 s, IR-4 ≈ 120/200 s measured in round 5; IR-8 ≈ IR-4 and
+- RQ3 grid with 50k: 360 cells, rough estimate **≈ 15–16 h** (100k + 200k alone ≈ 12 h) (IR-1 ≈ 80 s, IR-4 ≈ 120/200 s measured in round 5; IR-8 ≈ IR-4 and
   TS ≈ 240/400 s are assumptions from one cell each).
 
 ### Round 5 with harness v2.2 (session 18, 2026-12-21) — the calibration result

@@ -4,7 +4,7 @@
 platform = "wsl2-nested"            # results/<platform>/rq3/
 tasks = "all"                       # or a list of task ids
 methods = ["IR-1", "IR-4", "IR-8", "TS"]
-budgets = [100000, 200000]          # B per task; kept by ADR-016 (round 5, v2.2: mean IR-4 6.5/10, 5.5/10)
+budgets = [50000, 100000, 200000]   # B per task; kept by ADR-016 (round 5, v2.2: mean IR-4 7.0, 6.5, 5.5 of 10)
 seeds = [0, 1, 2]                   # >= 3 seeds per (task, method, budget)
 steps = 60                          # S_max: LLM requests per trajectory / TS path (ADR-015 (12))
 harness = "v2"                      # code tag harness-v2.2 (ADR-015)
