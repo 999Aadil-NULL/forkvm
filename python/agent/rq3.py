@@ -26,11 +26,11 @@ import tomllib
 import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from . import diskguard
+from . import diskguard, memguard
 from . import grade as G
 from . import llm as L
 from . import rollout as R
@@ -243,7 +243,11 @@ def main(argv: list[str]) -> int:
     llm.chat(
         [{"role": "user", "content": "ok"}], seed=0, temperature=0.0, max_tokens=1
     )  # warm-up, unrecorded
-    ok, bad, stopped = run_grid(llm, backend, g, root, max_cells=a.max_cells)
+    memory_ok = memguard.for_provider(getattr(llm, "provider", ""))
+    disk_ok = backend.space_check
+    backend = replace(backend, space_check=lambda: disk_ok() or memory_ok())
+    with memguard.Logger(root / "memory.csv"):
+        ok, bad, stopped = run_grid(llm, backend, g, root, max_cells=a.max_cells)
     if not a.no_analyze:
         analyze.main([str(root)])
     print(f"cells run: {ok} ok, {bad} failed; rerun the same command to retry failures", flush=True)
