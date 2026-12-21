@@ -89,7 +89,7 @@ def summary(argv: list[str]) -> int:
 def run_round(argv: list[str]) -> int:
     from forkvm_sdk import Client, RetryPolicy
 
-    from . import diskguard
+    from . import diskguard, memguard
     from . import llm as L
     from . import rollout as R
 
@@ -112,7 +112,9 @@ def run_round(argv: list[str]) -> int:
     llm.chat([{"role": "user", "content": "ok"}], seed=0, temperature=0.0, max_tokens=1)  # warm-up
     failed = 0
     retry = RetryPolicy(max_attempts=30, base_delay_s=0.5, max_delay_s=5.0)
-    with Client(a.url, timeout=600, retry_429=retry) as client:
+    memory_ok = memguard.for_provider(getattr(llm, "provider", ""))
+    log = memguard.Logger(a.root / f"{a.round}-memory.csv")
+    with log, Client(a.url, timeout=600, retry_429=retry) as client:
         for n in a.n or [1, 4]:
             out = a.root / f"{a.round}-ir{n}"
             done = results(out) if out.is_dir() else {}
@@ -121,7 +123,7 @@ def run_round(argv: list[str]) -> int:
                 if tid in done:
                     print(f"IR-{n} {tid}: done already", flush=True)
                     continue
-                low = diskguard.low_space()
+                low = diskguard.low_space() or memory_ok()
                 if low:
                     print(f"IR-{n} {tid}: STOPPED, {low}; rerun the same command later", flush=True)
                     return 3
