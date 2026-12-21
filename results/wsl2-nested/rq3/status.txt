@@ -18,3 +18,8 @@ B50_CHAIN_DONE
 2026-12-21T13:10:13Z ollama restarted between cells: llama-server RSS 6.8 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.8 -> 8.9 GiB, 71 s; context 8192, size_vram/size 4994472344/4994472344
 2026-12-21T13:36:33Z ollama restarted between cells: llama-server RSS 6.6 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.0 -> 9.0 GiB, 63 s; context 8192, size_vram/size 4994472344/4994472344
 2026-12-21T14:00:14Z ollama restarted between cells: llama-server RSS 6.9 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.7 -> 8.9 GiB, 61 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T14:16:24Z ollama restarted between cells: llama-server RSS 6.6 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.0 -> 8.9 GiB, 49 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T14:50:59Z ollama restarted between cells: llama-server RSS 6.6 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.1 -> 9.0 GiB, 67 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T15:09:07Z ollama restarted between cells: llama-server RSS 6.6 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.0 -> 9.0 GiB, 56 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T15:23:42Z ollama restarted between cells: llama-server RSS 6.8 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.8 -> 9.0 GiB, 48 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T15:56:13Z ollama restarted between cells: llama-server RSS 8.2 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 1.5 -> 8.9 GiB, 40 s; context 8192, size_vram/size 4994472344/4994472344
