@@ -335,6 +335,11 @@ Ollama restarted at `OLLAMA_CONTEXT_LENGTH=8192`; same model, Q4_K_M, KV f16, fl
   seeds 0 and 2 at 8k: ✅ in 3 requests. At 32k (v2.2) the task was ✅ in 4/4 IR-1 cells, but v2.1 had ✗ once at seed 1. Plausible cause: the
   layer that ran on the CPU now runs on the GPU, so logits differ in the last digits and a sampled token flips (not proven).
   Consequence either way: calibration (32k) and RQ3 (8k) are not the same numerical system; per-seed outcomes do not transfer.
+- **Cache-token test (2026-12-21, 8k server): PASS.** 12 harness-size prompts, each cold (after an Ollama restart), warm, repeated at once, and with
+  a changed ending: `usage.prompt_tokens` equals llama-server's own `/tokenize` count in 48/48 requests while cached tokens go from 391 to 12 042
+  of 12 054; total = prompt + completion. So B is counted the same whatever the cache holds, and restarts do not change the accounting (confirms
+  L3). Side finding: with the same prompt and seed, the reply text differed from the cold one for 4 of 12 warm prompts: cache state is a
+  source of same-seed noise. `results/rq3/cache-token-test/`.
 - **IR-8 memory smoke** (`adr017-ir8-smoke`: sc-delitem-slice, B 100k, seed 0; 1 s sampling): 8 VMs live, **peak llama-server RSS 3.57 GiB,
   peak used 5.55 GiB, min MemAvailable 5.14 GiB, swap 1.01 GiB (unchanged from the start), 0 OOM lines.** ✗ (as in every sc-delitem-slice
   cell), 90 578 tokens, 76 requests, 458 s. RSS still grows (2.07 → 3.57 GiB in 7.6 min), so ADR-017 (3)'s restart stays needed.
