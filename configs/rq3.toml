@@ -4,11 +4,12 @@
 platform = "wsl2-nested"            # results/<platform>/rq3/
 tasks = "all"                       # or a list of task ids
 methods = ["IR-1", "IR-4", "IR-8", "TS"]
-budgets = [50000, 100000, 200000]   # B per task, prompt + completion tokens as reported (>= 3 values)
+budgets = [100000, 200000]          # B per task; kept by ADR-016 (round 5, v2.2: mean IR-4 6.5/10, 5.5/10)
 seeds = [0, 1, 2]                   # >= 3 seeds per (task, method, budget)
-steps = 30                          # S_max: IR steps per rollout = TS trajectory depth (ADR-012)
+steps = 60                          # S_max: LLM requests per trajectory / TS path (ADR-015 (12))
+harness = "v2"                      # code tag harness-v2.2 (ADR-015)
 tmax_s = 900                        # T_max: wall clock per method run
-temperature = 0.7
+temperature = 0.7                   # v1 only; v2 uses per-phase temperatures (ADR-015 (11))
 
 [ts]                                # tree_search.Params overrides; defaults are ARCHITECTURE §9
 parallel = 4                        # concurrent child envs (orchestrator --max-live-envs 8)
