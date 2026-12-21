@@ -512,6 +512,16 @@ test passed, RQ3 launched 2026-12-21 09:47 UTC: 360 cells = 10 tasks × {IR-1, I
 (`configs/rq3.toml`), rough estimate 15–16 h. Everything is on `master`; no unfinished branch. Until RQ3 is complete, do not change `python/`,
 `tasks/`, `configs/rq3.toml` or the Ollama settings.
 
+**RQ3 run record** (`scripts/rq3_autosave.sh` adds an entry here when the runner exits)
+<!-- rq3-run-record -->
+
+**Token counting in RQ3 (confirmed 2026-12-21).** RQ3 charges the budget B with the endpoint's own `usage` numbers: `prompt_tokens +
+completion_tokens` per request (`Completion.tokens`: `total_tokens` if that is larger), never an estimate; the pre-request estimate only decides
+whether a request still fits. Cached prompt tokens are charged in full. Basis: the cache-token test (`results/rq3/cache-token-test/`): **PASS**,
+`usage.prompt_tokens` equals llama-server's `/tokenize` count in 48/48 requests, whatever the cache held, so Ollama restarts do not change the
+accounting. Checked on the RQ3 data too: in the first 102 finished cells (3 277 requests) the sum of prompt + completion tokens equals the
+cell's recorded `tokens` in 102/102. Each raw step record also keeps `cached_tokens`.
+
 **Startup checklist** (after any Windows/WSL restart nothing below survives)
 1. **PowerShell:** `powercfg /change standby-timeout-ac 0`; laptop on mains, lid open; keep one Ubuntu window open.
 2. `cd ~/forkvm && git status -sb` (expected: only new files under `results/wsl2-nested/rq3/`).
@@ -532,13 +542,17 @@ tail -5 ~/forkvm-exp-rq3.log; tail -15 ~/forkvm-experiments.status    # last cel
 cat results/wsl2-nested/rq3/failures.jsonl 2>/dev/null | wc -l        # failed cells (rerun by resuming)
 ```
 
-**Resume** (skips finished cells, retries failed ones; the env stage starts the orchestrator)
+**Resume** (skips finished cells, retries failed ones). The first command starts the orchestrator if it is down and must finish before the
+second. The second runs the grid without analysis, pushes a raw snapshot every 2 h, and commits everything plus a run record at the end; its
+own log is `~/forkvm-autosave.log`.
 ```bash
 cd ~/forkvm
-CALIBRATION_ACCEPTED=1 nohup scripts/run_all_experiments.sh env rq3 analyze > /dev/null 2>&1 &
+pgrep -x forkvm-orch || (sg kvm -c "setsid nohup target/release/forkvm-orch --data $HOME/forkvm-data --listen 127.0.0.1:7878 \
+  --prewarm tierA --max-live-envs 8 > $HOME/forkvm-orch.log 2>&1 &"); until curl -sf localhost:7878/stats > /dev/null; do sleep 2; done
+setsid nohup scripts/rq3_autosave.sh > ~/forkvm-autosave.log 2>&1 < /dev/null &
 ```
 
-**Save the raw results** (`raw/` is gitignored; commit it as an archive, < 5 MB)
+**Save the raw results by hand** (only if the autosave did not; `raw/` is gitignored; commit it as an archive, < 5 MB)
 ```bash
 cd ~/forkvm
 tar cJf results/wsl2-nested/rq3/raw.tar.xz -C results/wsl2-nested/rq3 raw && ls -lh results/wsl2-nested/rq3/raw.tar.xz
@@ -555,7 +569,7 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
 **Remaining order**
 1. **RQ3**: finish all 360 cells, 0 missing; commit the raw archive.
 2. **RQ3a**: after Aadil defines it.
-3. **Analysis**: `scripts/agent.sh analyze results/wsl2-nested/rq3` (the runner also calls it at the end; those tables are unreviewed). Check
+3. **Analysis**: `scripts/agent.sh analyze results/wsl2-nested/rq3` (not run yet: the unattended run uses `--no-analyze`). Check
    `missing.txt` and `duplicates.txt` first.
 4. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only.
 
