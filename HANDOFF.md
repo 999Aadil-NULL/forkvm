@@ -2,7 +2,7 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-20, session 17 end: M0–M6 done; ADR-015 harness v2 built, tuned on the 3-task dev set (IR-1 2/3 at iteration 1) and tags `harness-v2`, then **`harness-v2.1`** (amendment 2, dev 3/3); round 5 calibration on the frozen 10 in progress)
+## Current state (2026-12-21, session 18: M0–M6 done; harness frozen as tag **`harness-v2.2`** (ADR-015 amendment 3, dev 3/3); full round-5 rerun with v2.2 **paused after 4/80 cells** for a WSL restart)
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. ADR-014 (API model) stopped at its fit check (Groq free tier). Then ADR-015: harness v2 (phase machine + state card, IR and TS), dev set `tasks-dev/`, tag `harness-v2` ("Harness v2 iterations"). Remaining: a new calibration on the frozen 10 with v2 (Aadil decides), RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
@@ -424,21 +424,28 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 
 ## Next exact step
 
-**Harness v2 is frozen (tag `harness-v2`, ADR-015). Nothing runs on the frozen 10 eval tasks until Aadil decides the next calibration.** State: ADR-013 rounds 1–4 were v1 (stop rule hit); ADR-014 (Groq API model) stopped at its fit check (free tier: 100 requests/day, 8k tokens/min); ADR-015 v2 tuned only on `tasks-dev/`.
+**Resume round 5 with harness v2.2** (ADR-016 amendment 2). Paused by Aadil on 2026-12-21 for a WSL restart after 4 of 80 cells
+(`r5v22-b100k-s0` IR-1: ct-lru-get ✓, ct-ttl-expire ✓, mi-chunked-strict ✓, mi-windowed-step ✗); sc-bisect-key was interrupted
+and reruns from the start (its JSONL has no `result` record, so it is ignored).
 
-Options for Aadil (each needs its own ADR before any run):
-1. **Recalibrate the frozen 10 with v2 on `qwen2.5-coder:7b`** (ADR-013-style rule, budgets to decide; S_max 60). Command shape (seeds via `CALIB_SEED`; `calib run` defaults to `--harness v2`, S_max 60):
-   ```bash
-   cd ~/forkvm && source scripts/llm_env.sh          # provider ollama (default since ADR-015)
-   nohup bash -c 'for sd in 0 1; do CALIB_ROUND=v2-b100k-s$sd CALIB_N="1 4" CALIB_BUDGET=100000 CALIB_SEED=$sd scripts/run_all_experiments.sh env calibration; done' > /dev/null 2>&1 &
-   tail -f ~/forkvm-experiments.status
-   ```
-2. **Fix the E-task defect first** (marker/line-number copying in SEARCH, "Harness v2 iterations") as ADR-015 amendment 2, re-run the dev set, tag `harness-v2.1`.
-3. **Groq Developer tier** (ADR-014) with v2: re-run the fit check; v2's ≈ 920 prompt tokens/request cuts the ADR-014 token estimate by about two thirds.
+```bash
+cd ~/forkvm
+bash scripts/setup_storage.sh      # sudo password
+bash scripts/resume_round5.sh      # starts Ollama (32k context) and the four rounds; skips finished cells
+tail -f ~/forkvm-exp-calibration.log
+```
 
-For RQ3 under v2, `configs/rq3.toml` must also set `harness = "v2"` and `steps = 60` (ADR-015 (22)).
+Do **not** start Ollama with RUNBOOK §1's 8 192 before this round is complete: ADR-017 applies after it. Do not change
+`python/` or `tasks/` meanwhile (the script checks against the tag). End marker: `ROUND5V22_CHAIN_DONE` in `~/forkvm-experiments.status`.
 
-**Startup checklist:** `git status --short` clean; `bash scripts/setup_storage.sh`; Ollama running (RUNBOOK §1); `source scripts/llm_env.sh`; `scripts/agent.sh llm`; `bash scripts/check_env.sh`; `findmnt -no OPTIONS ~/forkvm-data | grep -o discard=async`; `df -h ~/forkvm-data /mnt/d` (≥ 10 GB each). Dev-set run: `scripts/agent.sh rollout --task dev-tz-compose-left --n 1 --budget 100000 --seed 0 --out results/harness-dev/<name>` (orchestrator up).
+Then, in order:
+1. Report the v2.2 table with `crashes` / `limit_hits` per cell; apply the rule of ADR-016 amendment 1 (mean IR-4 in 2–7/10;
+   if both budgets are above 7/10, calibrate 50k as `r5v22-b50k-s0|s1`).
+2. ADR-017: restart Ollama with context 8 192 (RUNBOOK §1), check `/api/ps` size_vram == size, llama-server RSS, `free -h`;
+   equivalence check on the three cells named there (32k side: `r5v22-b100k-s1`).
+3. IR-8 memory smoke on one task: peak llama-server RSS, peak used memory, swap, `dmesg` OOM lines.
+4. If the rule passes: `configs/rq3.toml` with the kept budgets, `harness = "v2"`, `steps = 60`; estimate wall time; 2 cells in
+   the foreground; then RQ3 in the background.
 
 ## Overnight runs
 
@@ -608,6 +615,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-21, session 18:** round 5 (v2.1) finished, provisional (crash classification flips 200k); cause of the lost runs found (OOM-killed pytest takes the agent unit down); ADR-017 (8k context, not applied yet); ADR-015 amendment 3 → harness v2.2 (cgroup caps, crash = failed attempt), tests 3×, dev 3/3, tagged; v2.2 round 5 started and paused at 4/80 cells for a restart; `scripts/resume_round5.sh`.
 - **2026-12-20, session 17 (harness v2):** ADR-015 + amendment 1; dev set `tasks-dev/` (3 tasks, selfcheck ×3); `agent/harness.py` (IR + TS v2), `llm.chat(response_format=…)`, `harness` setting; 7 new tests ×3, smoke 1–3 OK. Iteration 1: IR-1 2/3 on the dev set, 919 prompt tok/req (v1: 2 778) → frozen, tag `harness-v2`. E-task SEARCH-copy defect recorded, not fixed. Eval tasks not run.
 - **2026-12-20, session 17 (later):** ADR-014 (API model swap, S_max 60, two-seed recalibration). `.env.example` + `.env` ignored; backend: `configs/llm.toml` providers, 429 backoff with throttle excluded from T_max, concurrency cap, per-request served model, `agent.sh llm` probe (7 new tests). Pinned Groq `openai/gpt-oss-120b`; 1-task IR-1 smoke resolved; Gemini call OK on `gemini-3.5-flash`. Fit check: Groq free tier (100 RPD, 8k TPM) → STOP; recalibration not run.
 - **2026-12-20, session 17:** ADR-013 round 4 run (IR-4, 10 tasks, seed 0): 200k 2/10, 400k 1/10, 0 failures, 0 OOM. Stop rule hit; RQ3 not started, `configs/rq3.toml` unchanged. Options for Aadil in "Next exact step".

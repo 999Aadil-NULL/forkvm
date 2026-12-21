@@ -25,7 +25,7 @@ Keep the host awake for every long run (**PowerShell**, as admin, while plugged 
 
 HANDOFF L4 records the setup the M7 calibration ran with: `llama-server -c 32768 -np 1` (32k
 context, one request slot), weights in VRAM. Since ADR-017 the context is 8192 (KV f16, model and
-flash attention unchanged; all layers in VRAM). Start it with:
+flash attention unchanged). **Exception: round 5 with v2.2 finishes on 32768; use `scripts/resume_round5.sh`.** Start it with:
 
 ```bash
 OLLAMA_CONTEXT_LENGTH=8192 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=30m \
