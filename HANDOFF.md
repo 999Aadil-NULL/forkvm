@@ -310,6 +310,35 @@ Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 
   - *Fit:* Groq free tier: 100 requests/day → calibration alone ≈ 40–60 days; 8k TPM → ≥ 25 h of pure throttle for calibration, ≥ 75 h for RQ3 at both budgets. **Does not fit.** Groq Developer tier (third-party figures, unverified: ~250k TPM, ~1k RPM, ~500k RPD) would fit: ≥ 48 min throttle floor for calibration, ≤ 2.4 h for RQ3; cost not verified (rough order ≈ $10 for 48 M tokens, mostly input). Gemini: unknown until Aadil reads the project's tier in AI Studio; third-party free-tier figures (≤ 1 500 requests/day on flash models, often far fewer) do not fit.
   - **Decision (ADR-014 (5)): STOP.** Neither provider fits on the limits that can be verified. Recalibration not started; `configs/rq3.toml` unchanged.
 
+### Round 5 with harness v2.2 (session 18, 2026-12-21) — the calibration result
+
+ADR-016 amendment 2. IR-1/IR-4, B 100k/200k, seeds 0/1, S_max 60, T_max 900 s, `qwen2.5-coder:7b`, Ollama context 32k.
+80/80 cells, 0 failed runs. Cell = resolved, tokens, wall. A WSL restart fell between cells 4 and 5.
+
+| task | tier | 100k s0 IR-1 | 100k s0 IR-4 | 100k s1 IR-1 | 100k s1 IR-4 | 200k s0 IR-1 | 200k s0 IR-4 | 200k s1 IR-1 | 200k s1 IR-4 |
+|---|---|---|---|---|---|---|---|---|---|
+| ct-lru-get | H | ✅ 1.7k 16s | ✅ 45.8k 113s | ✅ 2.8k 11s | ✅ 34.9k 95s | ✅ 1.8k 8s | ✅ 21.7k 62s | ✅ 2.8k 12s | ✅ 12.6k 41s |
+| ct-ttl-expire | M | ✅ 2.0k 20s | ✅ 8.0k 22s | ✅ 2.0k 8s | ✅ 9.6k 27s | ✅ 4.5k 16s | ✅ 8.4k 22s | ✅ 2.0k 7s | ✅ 9.6k 32s |
+| mi-chunked-strict | E | ✅ 2.7k 33s | ✅ 10.8k 37s | ✅ 2.7k 15s | ✅ 11.3k 49s | ✅ 3.2k 27s | ✅ 12.3k 54s | ✅ 2.7k 16s | ✅ 11.2k 63s |
+| mi-windowed-step | M | ✗ 97.1k 257s (1 limit) | ✗ 91.3k 158s | ✗ 97.1k 237s | ✗ 92.3k 139s | ✗ 104.3k 240s (2 limit) | ✗ 192.9k 279s (1 limit) | ✅ 46.6k 124s | ✗ 191.5k 272s (2 limit) |
+| sc-bisect-key | H | ✗ 84.3k 161s | ✗ 96.1k 136s | ✅ 13.5k 44s | ✅ 86.8k 167s | ✗ 84.3k 162s | ✗ 192.8k 264s | ✅ 13.5k 47s | ✗ 190.5k 318s |
+| sc-delitem-slice | H | ✗ 80.0k 259s | ✗ 91.5k 405s | ✗ 81.0k 278s | ✗ 95.0k 493s | ✗ 81.2k 286s | ✗ 193.2k 761s | ✗ 85.1k 396s | ✗ 194.6k 826s |
+| tl-tz-offset | M | ✅ 2.0k 10s | ✅ 22.2k 72s | ✅ 2.0k 10s | ✅ 8.1k 27s | ✅ 2.0k 10s | ✅ 22.4k 74s | ✅ 2.0k 10s | ✅ 8.1k 49s |
+| tl-unicode-escape | M | ✅ 2.8k 13s | ✅ 11.2k 38s | ✅ 2.8k 12s | ✅ 14.7k 44s | ✅ 2.8k 13s | ✅ 57.5k 191s | ✅ 6.6k 26s | ✅ 15.0k 65s |
+| tz-merge-with | M | ✗ 75.2k 111s | ✅ 80.4k 126s | ✅ 74.1k 106s | ✅ 54.4k 112s | ✅ 7.7k 20s | ✗ 194.1k 289s | ✗ 75.7k 123s | ✅ 147.1k 242s |
+| tz-partition-all | E | ✗ 2.7k 12s | ✗ 13.8k 44s | ✗ 5.6k 19s | ✗ 20.1k 70s | ✗ 2.7k 11s | ✗ 13.9k 46s | ✗ 3.7k 16s | ✗ 20.1k 71s |
+| **resolved** | | **5/10** | **6/10** | **7/10** | **7/10** | **6/10** | **5/10** | **7/10** | **6/10** |
+
+- Sandbox crashes recovered: **0**. Capped test runs: **6**, all on mi-windowed-step (table), each one failed attempt.
+- **Rule (ADR-016 amendment 1), mean IR-4 over seeds: 100k 6.5/10, 200k 5.5/10 → both in 2–7/10, both kept.** 50k is not needed.
+- IR-1 means: 6.0/10 (100k), 6.5/10 (200k). IR-4 is not separated from IR-1 here, and IR-4 at 200k is below 100k: with 10 tasks and
+  2 seeds a difference of 1 task is within same-seed run-to-run noise. No method claim follows from this table.
+- sc-delitem-slice and tz-partition-all were resolved in 0 of 8 cells, five tasks (ct-lru-get, ct-ttl-expire, mi-chunked-strict,
+  tl-tz-offset, tl-unicode-escape) in 8 of 8: only mi-windowed-step, sc-bisect-key and tz-merge-with vary, so RQ3 can show
+  method differences on about 3 (at most 5) of the 10 tasks.
+- Largest request over 3047 requests: 2069 prompt, 2262 prompt + reply tokens (ADR-017: < 6k holds); mean prompt 1158.
+- Raw: `results/rq3/calibration/r5v22-*`.
+
 ### Round 5 with harness v2.1 — PROVISIONAL (sessions 17–18, superseded by the v2.2 rerun)
 
 IR-1/IR-4, B 100k/200k, seeds 0/1, Ollama context 32k. Cell = resolved, tokens, wall. "crash" = the method run was lost
