@@ -2,7 +2,7 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-21, session 18: M0–M6 done; harness `harness-v2.2`; round 5 done, 100k and 200k kept; Ollama at 8k, equivalence check not passed → RQ3 waits for Aadil)
+## Current state (2026-12-21, session 18 end: M0–M8 done; harness `harness-v2.2`; calibration done; **RQ3 launched, project paused to 2026-12-28**; see "Next exact step")
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. ADR-014 (API model) stopped at its fit check (Groq free tier). Then ADR-015: harness v2 (phase machine + state card, IR and TS), dev set `tasks-dev/`, tag `harness-v2` ("Harness v2 iterations"). Remaining: a new calibration on the frozen 10 with v2 (Aadil decides), RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
@@ -504,18 +504,60 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 
 ## Next exact step
 
-**Aadil decides whether RQ3 may start.** The calibration rule passed (100k and 200k kept), but ADR-017's equivalence check did not: IR-1
-ct-lru-get changed from ✅ to ✗ at 8k. Options: (A) accept 8k as run-to-run numerics and record it in ADR-017 (recommended: IR-8 is safe there,
-all methods share the server, 3 seeds); (B) recalibrate at 8k first (≈ 80 cells, ≈ 2.7 h of cell time); (C) go back to 32k (≈ 8 GiB RSS, restarts
-between cells; IR-8 at risk). Also stop the host from sleeping.
+**Project paused 2026-12-21 (evening IST) to Mon 2026-12-28. RQ3 was launched before the pause and left running unattended.** First step on
+return: see whether it finished, and resume it if not.
 
-After the decision (Ollama at 8k per RUNBOOK §1, data fs mounted):
+**State.** M0–M8 done. M9: harness frozen (tag `harness-v2.2`), calibration done (50k, 100k, 200k kept; mean IR-4 7.0, 6.5, 5.5 of 10), cache-token
+test passed, RQ3 launched 2026-12-21 09:47 UTC: 360 cells = 10 tasks × {IR-1, IR-4, IR-8, TS} × {50k, 100k, 200k} × seeds {0, 1, 2}
+(`configs/rq3.toml`), rough estimate 15–16 h. Everything is on `master`; no unfinished branch. Until RQ3 is complete, do not change `python/`,
+`tasks/`, `configs/rq3.toml` or the Ollama settings.
+
+**Startup checklist** (after any Windows/WSL restart nothing below survives)
+1. **PowerShell:** `powercfg /change standby-timeout-ac 0`; laptop on mains, lid open; keep one Ubuntu window open.
+2. `cd ~/forkvm && git status -sb` (expected: only new files under `results/wsl2-nested/rq3/`).
+3. Is RQ3 still running? `pgrep -af "agent.rq3"`. If it prints a line, do **not** start anything; go to "Progress".
+4. Data fs: `mountpoint ~/forkvm-data || bash scripts/setup_storage.sh` (sudo password).
+5. Ollama, only if `pgrep -af "ollama serve"` prints nothing. **8k context, not `ollama.sh`** (that sets a q8_0 KV cache):
+   ```bash
+   OLLAMA_CONTEXT_LENGTH=8192 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=30m \
+     nohup ~/.local/ollama/bin/ollama serve > ~/forkvm-ollama.log 2>&1 &
+   ```
+6. `free -h`: more than 2 GiB available, or the guard will not start cells.
+
+**Progress**
 ```bash
 cd ~/forkvm && source scripts/llm_env.sh
-scripts/agent.sh rq3 --config configs/rq3.toml --max-cells 2                                             # foreground check
-CALIBRATION_ACCEPTED=1 nohup scripts/run_all_experiments.sh env selfcheck rq3 analyze > /dev/null 2>&1 &  # resumable
-tail -f ~/forkvm-exp-rq3.log ; cat ~/forkvm-experiments.status
+scripts/agent.sh rq3 --config configs/rq3.toml --dry-run | tail -1    # "N of 360 cells to run"; 0 = complete
+tail -5 ~/forkvm-exp-rq3.log; tail -15 ~/forkvm-experiments.status    # last cells; Ollama restarts, stops, ALL_DONE
+cat results/wsl2-nested/rq3/failures.jsonl 2>/dev/null | wc -l        # failed cells (rerun by resuming)
 ```
+
+**Resume** (skips finished cells, retries failed ones; the env stage starts the orchestrator)
+```bash
+cd ~/forkvm
+CALIBRATION_ACCEPTED=1 nohup scripts/run_all_experiments.sh env rq3 analyze > /dev/null 2>&1 &
+```
+
+**Save the raw results** (`raw/` is gitignored; commit it as an archive, < 5 MB)
+```bash
+cd ~/forkvm
+tar cJf results/wsl2-nested/rq3/raw.tar.xz -C results/wsl2-nested/rq3 raw && ls -lh results/wsl2-nested/rq3/raw.tar.xz
+git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
+```
+
+**Open decisions for Aadil**
+- **RQ3a is not defined anywhere in the repo.** Define it (question, cells, budget) before running it.
+- 8k context for RQ3: recorded as accepted because the launch was ordered after the equivalence check showed one flip (IR-1 ct-lru-get). 100k and
+  200k were calibrated at 32k, 50k at 8k. State this in the write-up, or recalibrate.
+- Statistical power: in round 5 seven of ten tasks had the same outcome in every 100k/200k cell. Decide how to report RQ3 if no method separates.
+- `~/patchpilot/scripts/ollama.sh` has an uncommitted change (default context 8 192; PatchPilot itself needs 32 768). Keep or revert.
+
+**Remaining order**
+1. **RQ3**: finish all 360 cells, 0 missing; commit the raw archive.
+2. **RQ3a**: after Aadil defines it.
+3. **Analysis**: `scripts/agent.sh analyze results/wsl2-nested/rq3` (the runner also calls it at the end; those tables are unreviewed). Check
+   `missing.txt` and `duplicates.txt` first.
+4. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only.
 
 ## Overnight runs
 
@@ -685,7 +727,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
-- **2026-12-21, session 18:** round 5 (v2.1) finished, provisional (crash classification flips 200k); cause of the lost runs found (OOM-killed pytest takes the agent unit down); ADR-017 (8k context, not applied yet); ADR-015 amendment 3 → harness v2.2 (cgroup caps, crash = failed attempt), tests 3×, dev 3/3, tagged; v2.2 round 5 started and paused at 4/80 cells for a restart; `scripts/resume_round5.sh`. Later: round 5 (v2.2) complete, memory guard, 8k context, IR-8 smoke.
+- **2026-12-21, session 18:** round 5 (v2.1) finished, provisional (crash classification flips 200k); cause of the lost runs found (OOM-killed pytest takes the agent unit down); ADR-017 (8k context, not applied yet); ADR-015 amendment 3 → harness v2.2 (cgroup caps, crash = failed attempt), tests 3×, dev 3/3, tagged; v2.2 round 5 started and paused at 4/80 cells for a restart; `scripts/resume_round5.sh`. Later: round 5 (v2.2) complete, memory guard, 8k context, IR-8 smoke, cache-token test passed, 50k kept, RQ3 (360 cells) launched 09:47 UTC; paused to 2026-12-28.
 - **2026-12-20, session 17 (harness v2):** ADR-015 + amendment 1; dev set `tasks-dev/` (3 tasks, selfcheck ×3); `agent/harness.py` (IR + TS v2), `llm.chat(response_format=…)`, `harness` setting; 7 new tests ×3, smoke 1–3 OK. Iteration 1: IR-1 2/3 on the dev set, 919 prompt tok/req (v1: 2 778) → frozen, tag `harness-v2`. E-task SEARCH-copy defect recorded, not fixed. Eval tasks not run.
 - **2026-12-20, session 17 (later):** ADR-014 (API model swap, S_max 60, two-seed recalibration). `.env.example` + `.env` ignored; backend: `configs/llm.toml` providers, 429 backoff with throttle excluded from T_max, concurrency cap, per-request served model, `agent.sh llm` probe (7 new tests). Pinned Groq `openai/gpt-oss-120b`; 1-task IR-1 smoke resolved; Gemini call OK on `gemini-3.5-flash`. Fit check: Groq free tier (100 RPD, 8k TPM) → STOP; recalibration not run.
 - **2026-12-20, session 17:** ADR-013 round 4 run (IR-4, 10 tasks, seed 0): 200k 2/10, 400k 1/10, 0 failures, 0 OOM. Stop rule hit; RQ3 not started, `configs/rq3.toml` unchanged. Options for Aadil in "Next exact step".
