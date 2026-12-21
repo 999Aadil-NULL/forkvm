@@ -24,13 +24,14 @@ Keep the host awake for every long run (**PowerShell**, as admin, while plugged 
 ## 1. LLM endpoint (Ollama, local)
 
 HANDOFF L4 records the setup the M7 calibration ran with: `llama-server -c 32768 -np 1` (32k
-context, one request slot), weights in VRAM. Start it so that it matches:
+context, one request slot), weights in VRAM. Since ADR-017 the context is 8192 (KV f16, model and
+flash attention unchanged; all layers in VRAM). Start it with:
 
 ```bash
-OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=30m \
+OLLAMA_CONTEXT_LENGTH=8192 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=30m \
   nohup ~/.local/ollama/bin/ollama serve > ~/forkvm-ollama.log 2>&1 &
 curl -s localhost:11434/v1/models | head -c 200; echo
-pgrep -fa llama-server | grep -o -- '-c [0-9]*\|-np [0-9]*'   # after the first request: -c 32768, -np 1
+pgrep -fa llama-server | grep -o -- '-c [0-9]*\|-np [0-9]*'   # after the first request: -c 8192, -np 1 (ADR-017; rounds 1-5 ran -c 32768)
 FORKVM_LLM_PROVIDER=ollama source scripts/llm_env.sh   # rounds 1-4 only (ADR-013)
 ```
 

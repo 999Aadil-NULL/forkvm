@@ -310,6 +310,33 @@ Settings for every round: B_cal = 100k tokens per task, seed 0, S_max 30, T_max 
   - *Fit:* Groq free tier: 100 requests/day → calibration alone ≈ 40–60 days; 8k TPM → ≥ 25 h of pure throttle for calibration, ≥ 75 h for RQ3 at both budgets. **Does not fit.** Groq Developer tier (third-party figures, unverified: ~250k TPM, ~1k RPM, ~500k RPD) would fit: ≥ 48 min throttle floor for calibration, ≤ 2.4 h for RQ3; cost not verified (rough order ≈ $10 for 48 M tokens, mostly input). Gemini: unknown until Aadil reads the project's tier in AI Studio; third-party free-tier figures (≤ 1 500 requests/day on flash models, often far fewer) do not fit.
   - **Decision (ADR-014 (5)): STOP.** Neither provider fits on the limits that can be verified. Recalibration not started; `configs/rq3.toml` unchanged.
 
+### Round 5 with harness v2.1 — PROVISIONAL (sessions 17–18, superseded by the v2.2 rerun)
+
+IR-1/IR-4, B 100k/200k, seeds 0/1, Ollama context 32k. Cell = resolved, tokens, wall. "crash" = the method run was lost
+because a candidate (infinite `windowed()`) exhausted the guest; each crashed cell was rerun once on 2026-12-21
+(100k s1 IR-4 and 200k s1 IR-4 crashed again; 200k s0 IR-4 and 200k s1 IR-1 finished, both ✗). Four rerun cells ran
+partly alongside test development on the same host, so their wall times are not comparable.
+
+| task | tier | 100k s0 IR-1 | 100k s0 IR-4 | 100k s1 IR-1 | 100k s1 IR-4 | 200k s0 IR-1 | 200k s0 IR-4 | 200k s1 IR-1 | 200k s1 IR-4 |
+|---|---|---|---|---|---|---|---|---|---|
+| ct-lru-get | H | ✅ 2.9k 11s | ✅ 40.5k 103s | ✅ 30.1k 84s | ✅ 19.2k 67s | ✅ 1.8k 10s | ✅ 59.8k 161s | ✗ 55.1k 144s | ✅ 14.1k 46s |
+| ct-ttl-expire | M | ✅ 3.9k 13s | ✅ 30.9k 82s | ✅ 2.0k 9s | ✅ 7.8k 22s | ✅ 2.0k 9s | ✅ 18.8k 57s | ✅ 2.0k 9s | ✅ 8.5k 24s |
+| mi-chunked-strict | E | ✅ 3.2k 28s | ✅ 11.4k 51s | ✅ 2.7k 18s | ✅ 11.8k 71s | ✅ 2.7k 20s | ✅ 11.8k 46s | ✅ 2.7k 19s | ✅ 11.7k 65s |
+| mi-windowed-step | M | ✗ 98.1k 215s | ✅ 76.5k 128s | ✗ 98.7k 314s | crash | ✅ 58.4k 176s | ✗ 192.6k 592s | ✗ 106.1k 909s | crash |
+| sc-bisect-key | H | ✗ 83.2k 148s | ✅ 78.9k 156s | ✗ 84.4k 163s | ✅ 76.6k 173s | ✗ 83.5k 172s | ✅ 132.0k 199s | ✅ 7.2k 25s | ✅ 110.0k 189s |
+| sc-delitem-slice | H | ✗ 87.7k 439s | ✗ 90.6k 517s | ✗ 80.8k 292s | ✗ 91.0k 574s | ✗ 81.6k 317s | ✗ 142.3k 941s | ✗ 81.4k 308s | ✗ 193.3k 792s |
+| tl-tz-offset | M | ✅ 2.0k 10s | ✅ 9.4k 34s | ✅ 2.0k 12s | ✅ 8.1k 33s | ✅ 2.0k 13s | ✅ 9.4k 36s | ✅ 2.0k 13s | ✅ 9.4k 36s |
+| tl-unicode-escape | M | ✅ 2.7k 9s | ✅ 31.3k 110s | ✅ 4.6k 20s | ✅ 12.9k 50s | ✅ 2.8k 17s | ✅ 11.2k 40s | ✅ 4.6k 19s | ✅ 12.9k 46s |
+| tz-merge-with | M | ✗ 76.5k 104s | ✅ 71.8k 127s | ✗ 73.1k 128s | ✅ 45.1k 103s | ✅ 59.8k 106s | ✅ 88.0k 145s | ✅ 4.5k 13s | ✅ 110.3k 194s |
+| tz-partition-all | E | ✗ 2.7k 12s | ✗ 12.8k 44s | ✗ 6.9k 35s | ✗ 29.5k 127s | ✗ 9.1k 41s | ✗ 27.4k 104s | ✗ 6.9k 32s | ✗ 20.5k 86s |
+| **resolved** | | 5/10 | 8/10 | 5/10 | 7/9 | 7/10 | 7/10 | 6/10 | 7/9 |
+
+Mean IR-4 over seeds, both ways: **crash = excluded**: 100k 8/10 and 7/9 → 7.9/10; 200k 7/10 and 7/9 → 7.4/10 (both above
+7/10). **crash = failed attempt** (Aadil's classification): 100k 8 and 7 → 7.5/10 (above); 200k 7 and 7 → 7.0/10 (in range).
+The classification alone flips the rule's outcome at 200k, so no decision is taken from this table; v2.2 (ADR-015
+amendment 3) makes crashes ordinary failed attempts and round 5 is rerun in full (ADR-016 amendment 2).
+Raw: `results/rq3/calibration/r5-b*`. Largest single request: 2 087 prompt tokens, 3 023 prompt + reply (ADR-017).
+
 ### Harness v2 iterations (ADR-015, session 17, 2026-12-20)
 
 Dev set (`tasks-dev/`, ADR-015 (17)); never in `tasks.all_ids()`; `grade --selfcheck --dev` 3/3 PASS ×3:
@@ -343,6 +370,8 @@ Old-harness baseline (v1 ReAct, measured from committed calibration JSONL): mean
 | dev-tz-compose-left | ✅ | 7713 | 9 | 703 | 38.4 | submit | 1/3/0 | 0 |
 
 **3/3, no dev task regressed → tag `harness-v2.1`.** E (compose_left) now resolves in 9 requests (iteration 1: 19/19 edits rejected). Mean prompt tokens per request **766** over 19 requests (iteration 1: 919; v1: 2 778). 0 OOM lines. Single seed: the dev set is a gross-failure guard, not a measurement.
+
+**Iteration 3 = harness v2.2** (ADR-015 amendment 3, commit `5d9387d`: cgroup memory cap + CPU/file/wall caps per test run, crash = failed attempt with respawn from the last good node, same in TS). Same protocol. Raw: `results/harness-dev/iter3-v2.2/`. **3/3, no regression → tag `harness-v2.2`.** E 2 396 tokens / 3 requests / 22.3 s; M 2 649 / 3 / 21.6 s; H 2 678 / 3 / 27.1 s; 0 crashes, 0 limit hits. Tests 3×: 48 unit; 4 microVM (infinite generator → "memory > 320 MiB"; agent killed and VM panic → "candidate crashed sandbox", then resolved; 1.4 GiB virtual reservation not flagged). Selfcheck with the caps on: 13/13.
 
 ### Disk churn (session 16, 2026-12-17)
 
