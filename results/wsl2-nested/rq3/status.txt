@@ -1,0 +1,20 @@
+ROUND5_CHAIN_DONE
+ROUND5V22_CHAIN_DONE
+B50_CHAIN_DONE
+2026-12-21T09:47:38Z chain start: stages env selfcheck rq3 analyze (round round2, config configs/rq3.toml)
+2026-12-21T09:47:38Z env start (log ~/forkvm-exp-env.log)
+2026-12-21T09:47:39Z env ok
+2026-12-21T09:47:39Z selfcheck start (log ~/forkvm-exp-selfcheck.log)
+2026-12-21T09:48:52Z selfcheck ok
+2026-12-21T09:48:52Z rq3 start (log ~/forkvm-exp-rq3.log)
+2026-12-21T10:08:39Z ollama restarted between cells: llama-server RSS 7.1 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.5 -> 8.9 GiB, 81 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T10:35:18Z ollama restarted between cells: llama-server RSS 6.5 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.1 -> 8.9 GiB, 38 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T10:58:48Z ollama restarted between cells: llama-server RSS 7.4 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.2 -> 8.9 GiB, 45 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T11:24:49Z ollama restarted between cells: llama-server RSS 7.1 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.6 -> 8.9 GiB, 45 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T11:50:32Z ollama restarted between cells: llama-server RSS 7.9 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 1.7 -> 9.0 GiB, 49 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T12:15:22Z ollama restarted between cells: llama-server RSS 6.6 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.0 -> 8.9 GiB, 58 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T12:42:45Z rq3 start (autosave, no analysis; log ~/forkvm-exp-rq3.log)
+2026-12-21T12:45:41Z ollama restarted between cells: llama-server RSS 6.5 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.1 -> 8.9 GiB, 48 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T13:10:13Z ollama restarted between cells: llama-server RSS 6.8 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.8 -> 8.9 GiB, 71 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T13:36:33Z ollama restarted between cells: llama-server RSS 6.6 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.0 -> 9.0 GiB, 63 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-21T14:00:14Z ollama restarted between cells: llama-server RSS 6.9 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.7 -> 8.9 GiB, 61 s; context 8192, size_vram/size 4994472344/4994472344
