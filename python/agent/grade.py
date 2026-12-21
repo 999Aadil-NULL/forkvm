@@ -13,11 +13,14 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
-from forkvm_sdk import Client
+from forkvm_sdk import Client, ExecResult, ForkVMError
 
 from . import tasks as T
 
@@ -31,6 +34,8 @@ class TestRun:
     failed: int
     output: str
     duration_s: float
+    #: which guest-side cap ended or broke the run (ADR-015 (26)); "" = none
+    limit: str = ""
 
     @property
     def fraction(self) -> float:
@@ -47,13 +52,105 @@ def parse_counts(out: str) -> tuple[int, int]:
     return counts.get("passed", 0), counts.get("failed", 0) + counts.get("error", 0) + counts.get("errors", 0)
 
 
+class SandboxCrash(Exception):
+    """A candidate killed its sandbox (ADR-015 (27)): a failed attempt, not infrastructure."""
+
+
+#: Orchestrator 500s that mean the guest agent is gone or no longer answers.
+_AGENT_LOST = re.compile(
+    r"agent closed the connection|agent request timed out|connection re(set|fused)|broken pipe", re.I
+)
+
+
+def agent_lost(client: Client, env: str, e: ForkVMError) -> bool:
+    """True if ``e`` means the guest agent died or hangs. Any other server error
+    counts only if a trivial command in the same env fails as well."""
+    if e.status != 500:
+        return False
+    if _AGENT_LOST.search(e.message):
+        return True
+    try:
+        client.sh(env, "true", timeout_ms=5_000)
+    except ForkVMError:
+        return True
+    return False
+
+
+@contextmanager
+def candidate_ops(client: Client, env: str) -> Iterator[None]:
+    """Env operations that run (or directly follow) a candidate's code: losing
+    the agent here raises :class:`SandboxCrash`; every other error passes through."""
+    try:
+        yield
+    except ForkVMError as e:
+        if agent_lost(client, env, e):
+            raise SandboxCrash(e.message) from e
+        raise
+
+
+_OOM_MARK = "@@forkvm oom_kill="
+
+
+def scoped(cmd: str) -> str:
+    """``cmd`` in its own transient systemd scope with a resident-memory cap. The
+    OOM killer then acts inside the scope and picks ``cmd`` (score 1000) over the
+    shell around it, which reports the kill count after the test output."""
+    inner = (
+        "echo 0 > /proc/self/oom_score_adj; "  # the agent's -1000 is inherited
+        f"(echo 1000 > /proc/self/oom_score_adj; exec {cmd}); rc=$?; "
+        "n=$(sed -n 's/^oom_kill //p' /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.events); "
+        f"echo; echo '{_OOM_MARK}'$n; exit $rc"
+    )
+    return (
+        f"systemd-run --scope --quiet --collect -p MemoryMax={T.TEST_MEM_BYTES} -p MemorySwapMax=0 "
+        f"-p OOMPolicy=continue -- sh -c {shlex.quote(inner)}"
+    )
+
+
+def limited(cmd: str) -> str:
+    """``cmd`` under the guest-side caps of ADR-015 (26): memory, CPU, file size."""
+    return scoped(
+        f"prlimit --cpu={T.TEST_CPU_S}:{T.TEST_CPU_S + 2} --fsize={T.TEST_FSIZE_BYTES} "
+        f"sh -c {shlex.quote(cmd)}"
+    )
+
+
+def split_oom(out: str) -> tuple[str, int]:
+    """(test output, processes the OOM killer ended in the scope)."""
+    head, mark, tail = out.rpartition(_OOM_MARK)
+    if not mark:
+        return out, 0
+    n = tail.strip()
+    return head.rstrip("\n") + "\n", int(n) if n.isdigit() else 0
+
+
+_FSIZE = re.compile(r"\[Errno 27\] File too large")
+
+
+def limit_hit(r: ExecResult, out: str, oom_kills: int) -> str:
+    """Which cap a finished test command ran into ("" = none)."""
+    if r.timed_out:
+        return f"wall time > {T.TEST_TIMEOUT_MS // 1000} s"
+    if oom_kills:
+        return f"memory > {T.TEST_MEM_BYTES >> 20} MiB"
+    if r.ok:
+        return ""
+    if r.code in (128 + 24, 128 + 9):  # SIGXCPU at the soft CPU limit, SIGKILL at the hard one
+        return f"CPU time > {T.TEST_CPU_S} s"
+    if _FSIZE.search(out):
+        return f"file size > {T.TEST_FSIZE_BYTES >> 20} MiB"
+    return ""
+
+
 def run_tests(client: Client, env: str, task: T.Task, files: list[str]) -> TestRun:
     t = time.monotonic()
-    r = client.sh(env, task.test_cmd(files) + " 2>&1", timeout_ms=T.TEST_TIMEOUT_MS)
-    passed, failed = parse_counts(r.stdout)
-    if r.timed_out and failed == 0:
+    r = client.sh(env, limited(task.test_cmd(files) + " 2>&1"), timeout_ms=T.TEST_TIMEOUT_MS)
+    out, oom_kills = split_oom(r.stdout)
+    passed, failed = parse_counts(out)
+    limit = limit_hit(r, out, oom_kills)
+    if limit and failed == 0:
         failed = 1
-    return TestRun(r.ok, passed, failed, r.stdout, time.monotonic() - t)
+    return TestRun(r.ok and not limit, passed, failed, out, time.monotonic() - t, limit)
 
 
 def grade(client: Client, task: T.Task, node: str) -> TestRun:
@@ -62,7 +159,11 @@ def grade(client: Client, task: T.Task, node: str) -> TestRun:
     try:
         for path, data in task.hidden_files().items():
             client.write_file(env, path, data)
-        return run_tests(client, env, task, task.hidden_tests)
+        try:
+            with candidate_ops(client, env):
+                return run_tests(client, env, task, task.hidden_tests)
+        except SandboxCrash as e:
+            return TestRun(False, 0, 1, f"candidate crashed sandbox: {e}", 0.0, "sandbox crash")
     finally:
         client.destroy_env(env)
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -14,8 +15,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from forkvm_sdk import ExecResult
+from forkvm_sdk import ExecResult, ForkVMError
 
+from agent import grade as G
 from agent import harness as H
 from agent import llm as L
 from agent import rollout as R
@@ -216,6 +218,15 @@ def setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[LocalClient,
     return LocalClient(tmp_path, make_base(tmp_path)), toy_task()
 
 
+@pytest.fixture(autouse=True)
+def host_scope(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No systemd scope on the host: a SIGKILLed test stands for an OOM kill
+    (the real cgroup cap is covered by the microVM tests below)."""
+    if "kvm" not in request.node.name:
+        mark = f"rc=$?; echo; echo '{G._OOM_MARK}'$([ $rc = 137 ] && echo 1 || echo 0); exit $rc"
+        monkeypatch.setattr(G, "scoped", lambda cmd: f"({cmd}); {mark}")
+
+
 # -- pure functions ---------------------------------------------------------------
 def fn(**kw: Any) -> H.Fn:
     d = {
@@ -379,3 +390,278 @@ def test_ts_v2_resolves_and_cleans_up(setup: tuple[LocalClient, T.Task], tmp_pat
         x["prompt_tokens"] + x["completion_tokens"] for x in rows if x["type"] == "step"
     )
     assert client.envs == {} and set(client.nodes) == {"task-node"}
+
+
+# -- amendment 3: resource caps and crash recovery ------------------------------------
+TWO_BUGS = """from toy.lib import add, helper
+
+
+def test_add():
+    assert add(2, 3) == 5
+
+
+def test_helper():
+    assert helper(1) == 2
+"""
+HOST_OOM = "    import os\n    os.kill(os.getpid(), 9)"
+CRASH = "agent closed the connection before a terminal reply"
+
+
+class CrashClient(LocalClient):
+    """An env whose lib.py contains ``CRASH_ME`` dies when pytest runs in it."""
+
+    message = CRASH
+
+    def __init__(self, root: Path, base: Path) -> None:
+        super().__init__(root, base)
+        self.dead: set[str] = set()
+        self.crashes = 0
+        self.spawned_from: list[str] = []
+
+    def spawn(self, node: str, n: int = 1) -> list[str]:
+        self.spawned_from += [node] * n
+        return super().spawn(node, n)
+
+    def sh(self, env: str, script: str, *, timeout_ms: int | None = None) -> ExecResult:
+        lib = (self.envs[env] / "repo" / "toy" / "lib.py").read_text()
+        if env in self.dead or ("pytest" in script and "CRASH_ME" in lib):
+            self.dead.add(env)
+            self.crashes += 1
+            raise ForkVMError(500, self.message)
+        return super().sh(env, script, timeout_ms=timeout_ms)
+
+    def destroy_env(self, env: str) -> None:
+        super().destroy_env(env)
+        if env in self.dead:
+            raise ForkVMError(500, "firecracker already gone")
+
+
+def two_bug_base(tmp: Path) -> Path:
+    base = make_base(tmp)
+    (base / "repo" / "tests" / "test_issue.py").write_text(TWO_BUGS)
+    g = ["git", "-C", str(base / "repo"), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*g, "commit", "-qam", "two bugs"], check=True)
+    subprocess.run([*g, "tag", "-f", "task-start"], check=True, capture_output=True)
+    return base
+
+
+def two_bug_replies(bad: str) -> dict[str, list[str]]:
+    """Fix ``helper`` (kept), then a bad ``add`` edit, then the good one."""
+    return {
+        "localize": ['{"candidates": ["c1", "c2"]}'],
+        "hypothesize": [
+            '{"function": "c1", "hypothesis": "helper returns x"}',
+            '{"function": "c2", "hypothesis": "add loops"}',
+            '{"function": "c2", "hypothesis": "add subtracts"}',
+        ],
+        "edit": [
+            block("    return x", "    return x + 1"),
+            block("    return a - b", bad),
+            block("    return a - b", "    return a + b"),
+        ],
+    }
+
+
+def two_bug_task() -> T.Task:
+    t = toy_task()
+    issue = "# `add` subtracts, `helper` returns its input\n\n`add(2, 3)` is -1; `add` in `toy/lib.py`.\n"
+    return T.Task(t.id, t.meta, issue, "", t.visible_tests, t.hidden_tests, t.dir)
+
+
+def ir(client: Any, llm: Any, task: T.Task, rec: Rec) -> Any:
+    s = R.Settings(100_000, 1, 0, 60, 900.0, harness="v2")
+    return H.run_one(llm, client, task, "task-node", s, 0, L.Deadline(llm, 900), rec)
+
+
+def outcomes(rec: Rec) -> list[str]:
+    return [r["outcome"] for r in rec.rows if r["type"] == "attempt"]
+
+
+@pytest.fixture
+def ast_tmp(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(H, "AST_PATH", "/tmp/forkvm_ast.py")
+
+
+def test_ir_crash_is_a_failed_attempt_and_respawns_last_good_node(tmp_path: Path, ast_tmp: None) -> None:
+    client = CrashClient(tmp_path, two_bug_base(tmp_path))
+    llm = ScriptLLM(two_bug_replies("    return a * b  # CRASH_ME"))
+    rec = Rec()
+    cand = ir(client, llm, two_bug_task(), rec)
+    assert outcomes(rec) == ["kept", "crashed", "kept"]
+    assert cand.submitted and cand.value == 1.0 and cand.extra["crashes"] == 1 == client.crashes
+    # respawned from the checkpoint of the kept helper edit, not from the task node
+    assert client.spawned_from[0] == "task-node" and client.spawned_from[1] != "task-node"
+    assert "+    return x + 1" in cand.patch and "+    return a + b" in cand.patch
+    assert cand.tokens == sum(
+        r["prompt_tokens"] + r["completion_tokens"] for r in rec.rows if r["type"] == "step"
+    )
+    last = [c["user"] for c in llm.calls if c["phase"] == "hypothesize"][-1]
+    assert "candidate crashed sandbox" in last
+    assert client.envs == {} and set(client.nodes) == {"task-node", cand.node}
+
+
+def test_ts_crash_prunes_the_branch_and_search_continues(tmp_path: Path, ast_tmp: None) -> None:
+    client = CrashClient(tmp_path, make_base(tmp_path))
+    replies = {
+        **GOOD,
+        "hypothesize": [f'{{"function": "c1", "hypothesis": "h{i}"}}' for i in range(3)],
+        "edit": [
+            block("    return a - b", "    return a * b  # CRASH_ME"),
+            block("    return a - b", "    return a + b"),
+        ],
+    }
+    llm = ScriptLLM(replies)
+    s = R.Settings(20_000, 1, 0, 60, 900.0, harness="v2")
+    p = TS.Params(k0=1, k_max=3, parallel=2)
+
+    def grade_fn(c: Any, t: T.Task, node: str) -> Any:
+        return G.TestRun(True, 1, 0, "", 0.0)
+
+    r = TS.run_method(
+        llm, client, toy_task(), s, tmp_path / "out", p=p, node="task-node", grade_fn=grade_fn
+    )
+    assert r["crashes"] == 1 and r["resolved"] and r["candidates"] >= 1
+    rows = [json.loads(x) for x in next((tmp_path / "out").glob("*.jsonl")).read_text().splitlines()]
+    assert [x["outcome"] for x in rows if x["type"] == "discarded"] == ["crashed"]
+    assert r["tokens"] == sum(
+        x["prompt_tokens"] + x["completion_tokens"] for x in rows if x["type"] == "step"
+    )
+    assert client.envs == {} and set(client.nodes) == {"task-node"}
+
+
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [(HOST_OOM, "memory >"), ("    while True:\n        pass", "CPU time >")],
+)
+def test_capped_run_is_a_specific_failed_verify(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ast_tmp: None, bad: str, reason: str
+) -> None:
+    monkeypatch.setattr(T, "TEST_CPU_S", 3)
+    client = LocalClient(tmp_path, two_bug_base(tmp_path))
+    llm = ScriptLLM(two_bug_replies(bad))
+    rec = Rec()
+    cand = ir(client, llm, two_bug_task(), rec)
+    assert outcomes(rec) == ["kept", "limit", "kept"] and cand.value == 1.0
+    assert cand.extra["limit_hits"] == 1 and cand.extra["crashes"] == 0
+    last = [c["user"] for c in llm.calls if c["phase"] == "hypothesize"][-1]
+    assert f"resource limit exceeded ({reason}" in last
+
+
+def test_capped_run_never_counts_as_a_gain() -> None:
+    card = H.Card("", "", [], passed=1, failed=2)
+    assert H.accepts(card, G.TestRun(False, 2, 1, "", 0.0))
+    assert not H.accepts(card, G.TestRun(False, 2, 1, "", 0.0, "memory > 1 MiB"))
+
+
+def test_other_server_errors_stay_infrastructure_failures(tmp_path: Path) -> None:
+    client = LocalClient(tmp_path, make_base(tmp_path))
+    env = client.spawn("task-node")[0]
+    for err in (ForkVMError(500, "disk full"), ForkVMError(429, CRASH)):  # env still answers / not a 500
+        with pytest.raises(ForkVMError) as ei, G.candidate_ops(client, env):  # type: ignore[arg-type]
+            raise err
+        assert ei.value is err
+    with pytest.raises(G.SandboxCrash), G.candidate_ops(client, env):  # type: ignore[arg-type]
+        raise ForkVMError(500, CRASH)
+
+
+def test_grading_a_candidate_that_kills_its_sandbox_is_unresolved(tmp_path: Path) -> None:
+    client = CrashClient(tmp_path, make_base(tmp_path))
+    lib = client.nodes["task-node"] / "repo" / "toy" / "lib.py"
+    lib.write_text(LIB + "# CRASH_ME\n")
+
+    class NoHidden(T.Task):
+        def hidden_files(self) -> dict[str, bytes]:
+            return {}
+
+    t = toy_task()
+    task = NoHidden(t.id, t.meta, t.issue, "", t.visible_tests, t.hidden_tests, t.dir)
+    monkey_destroy = LocalClient.destroy_env
+    client.destroy_env = lambda env: monkey_destroy(client, env)  # type: ignore[method-assign]
+    run = G.grade(client, task, "task-node")  # type: ignore[arg-type]
+    assert not run.ok and "candidate crashed sandbox" in run.output
+
+
+# -- on real microVMs (FORKVM_KVM_TESTS=1, orchestrator running) ---------------------------
+@pytest.mark.skipif(os.environ.get("FORKVM_KVM_TESTS") != "1", reason="FORKVM_KVM_TESTS != 1")
+@pytest.mark.parametrize(
+    ("bad", "outcome"),
+    [
+        ("    filler = map(window.append, chain(iterable, repeat(fillvalue)))", "limit"),
+        ("    __import__('os').system('pkill -9 forkvm-agent')", "crashed"),
+        ("    __import__('os').system('echo c > /proc/sysrq-trigger')", "crashed"),
+    ],
+    ids=["infinite-generator", "agent-killed", "vm-panic"],
+)
+def test_kvm_bad_edit_on_windowed_step_is_a_failed_attempt(bad: str, outcome: str) -> None:
+    """The round-5 failure (an edit that makes ``windowed`` infinite) ends inside
+    the guest's caps; edits that kill the agent or the whole VM cost one attempt."""
+    from forkvm_sdk import Client
+
+    task = T.load("mi-windowed-step")
+    old = "    filler = map(window.append, chain(iterable, padding))"
+    pad = "    padding = (fillvalue,) * (n - {0} if step >= n else step - {0})"
+    llm = ScriptLLM(
+        {
+            "localize": ['{"candidates": ["c1"]}'],
+            "hypothesize": [f'{{"function": "c1", "hypothesis": "h{i}"}}' for i in range(3)],
+            "edit": [
+                block(old, bad),
+                block(pad.format(2), pad.format(1)),
+            ],
+        }
+    )
+    s = R.Settings(100_000, 1, 0, 60, 900.0, harness="v2")
+    rec = Rec()
+    with Client(os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"), timeout=600) as client:
+        node = T.task_node(client, task)
+        cand = H.run_one(llm, client, task, node, s, 0, L.Deadline(llm, 900), rec)
+        try:
+            assert outcomes(rec) == [outcome, "kept"], rec.rows
+            notes = [r["note"] for r in rec.rows if r["type"] == "attempt"]
+            assert outcome != "limit" or notes[0].startswith("memory >"), notes
+            print("first attempt:", notes[0])
+            assert cand.value == 1.0 and G.grade(client, task, str(cand.node)).ok
+        finally:
+            client.drop_node(str(cand.node))
+
+
+RESERVE = """    if not hasattr(windowed, "_reserved"):
+        import mmap
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+
+        flags = mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS
+        pool = ThreadPoolExecutor(32)
+        list(pool.map(time.sleep, [0.05] * 64))
+        windowed._reserved = [mmap.mmap(-1, 300 << 20, flags=flags) for _ in range(4)] + [pool]
+        with open("/proc/self/status") as f:
+            size = next(int(x.split()[1]) for x in f if x.startswith("VmSize"))
+        assert size > 1_400_000, size
+"""
+
+
+@pytest.mark.skipif(os.environ.get("FORKVM_KVM_TESTS") != "1", reason="FORKVM_KVM_TESTS != 1")
+def test_kvm_large_virtual_reservation_is_not_a_limit_hit() -> None:
+    """A correct fix that reserves > 1.4 GiB of address space (32 thread stacks,
+    4 x 300 MiB mappings) but touches little of it is kept and resolved."""
+    from forkvm_sdk import Client
+
+    task = T.load("mi-windowed-step")
+    pad = "    padding = (fillvalue,) * (n - {0} if step >= n else step - {0})"
+    llm = ScriptLLM(
+        {
+            "localize": ['{"candidates": ["c1"]}'],
+            "hypothesize": ['{"function": "c1", "hypothesis": "padding is one short"}'],
+            "edit": [block(pad.format(2), RESERVE + pad.format(1))],
+        }
+    )
+    s = R.Settings(20_000, 1, 0, 60, 900.0, harness="v2")
+    rec = Rec()
+    with Client(os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"), timeout=600) as client:
+        cand = H.run_one(llm, client, task, T.task_node(client, task), s, 0, L.Deadline(llm, 900), rec)
+        try:
+            assert outcomes(rec) == ["kept"] and cand.extra["limit_hits"] == 0, rec.rows
+            run = G.grade(client, task, str(cand.node))
+            assert run.ok and not run.limit, run.output[-2000:]
+        finally:
+            client.drop_node(str(cand.node))

@@ -440,6 +440,8 @@ def summarize(run: G.TestRun) -> str:
     """Concise failure summary (ADR-015 (7))."""
     lines = run.output.splitlines()
     head = [f"visible tests: {run.passed} passed, {run.failed} failed"]
+    if run.limit:
+        head.append(f"resource limit exceeded ({run.limit})")
     failed = [ln[:200] for ln in lines if ln.startswith(("FAILED ", "ERROR "))]
     detail = [ln[:200] for ln in lines if ln.startswith("E  ")]
     frames = [ln[:200] for ln in lines if _FRAME.match(ln)]
@@ -608,6 +610,21 @@ def file_lines(client: Client, env: str, task: T.Task, fn: Fn) -> list[str]:
     return client.read_file(env, f"{task.workdir}/{fn.file}").decode(errors="replace").splitlines()
 
 
+def accepts(card: Card, new: G.TestRun) -> bool:
+    """Keep rule of both arms: the run stayed within its caps (26) and gained (25)."""
+    return not new.limit and gained(card.passed, card.failed, new.passed, new.failed)
+
+
+CRASHED = "candidate crashed sandbox"
+
+
+def refusal(new: G.TestRun) -> tuple[str, str]:
+    """(history phrase, reason) for an applied edit that is not kept."""
+    if new.limit:
+        return f"resource limit exceeded ({new.limit})", new.limit
+    return f"no gain ({new.passed} passed, {new.failed} failed)", first_failure(summarize(new))
+
+
 def gained(passed: int, failed: int, new_passed: int, new_failed: int) -> bool:
     """The keep rule of both arms (amendment 2 (25)): more visible tests pass, or
     fewer fail with no fewer passing."""
@@ -637,6 +654,8 @@ def run_one(
     asker = Asker(llm, rec, s.rollout_budget, s.steps, deadline, rollout=rollout)
     seed0 = (s.seed * 100 + rollout) * 1000
     reason, submitted, depth = "steps", False, 0
+    good = node  # last good node: the task node, then a checkpoint per kept edit (27)
+    crashes = limits = 0
     try:
         vis, cands = reproduce_and_candidates(client, env, task)
         card = Card(task.issue, summarize(vis), [], passed=vis.passed, failed=vis.failed)
@@ -692,25 +711,47 @@ def run_one(
                     card.history.append(f"{line} edit rejected: {_short(err, 100)}")
                     _attempt(rec, rollout, attempt, fn, hyp, "rejected", err)
                     continue
-                aerr, before = apply_edit(client, env, task, fn, e)
-                if aerr:
+                kept = False
+                new: G.TestRun | None = None
+                try:
+                    with G.candidate_ops(client, env):
+                        aerr, before = apply_edit(client, env, task, fn, e)
+                        if not aerr:
+                            new = run_visible(client, env, task)
+                            if accepts(card, new):
+                                refreshed = card.copy()
+                                refreshed.passed, refreshed.failed = new.passed, new.failed
+                                refreshed.failure = summarize(new)
+                                refresh_sources(client, env, task, refreshed)
+                                if refreshed.failed > 0:  # last good node for (27)
+                                    prev, good = good, client.checkpoint(env)
+                                    if prev != node:
+                                        client.drop_node(prev)
+                                kept = True
+                            else:
+                                client.write_file(env, f"{task.workdir}/{fn.file}", before)
+                except G.SandboxCrash as crash:
+                    crashes += 1
+                    _destroy_quietly(client, env)
+                    env = ""
+                    env = client.spawn(good, 1)[0]
+                    card.history.append(f"{line} {CRASHED}, reverted")
+                    _attempt(rec, rollout, attempt, fn, hyp, "crashed", str(crash))
+                    continue
+                if new is None:
                     card.history.append(f"{line} edit rejected: {_short(aerr, 100)}")
                     _attempt(rec, rollout, attempt, fn, hyp, "rejected", aerr)
                     continue
-                new = run_visible(client, env, task)
-                if gained(card.passed, card.failed, new.passed, new.failed):
+                if kept:
+                    card = refreshed
                     card.history.append(f"{line} kept: visible {new.passed} passed, {new.failed} failed")
-                    card.passed, card.failed, card.failure = new.passed, new.failed, summarize(new)
-                    refresh_sources(client, env, task, card)
                     _attempt(rec, rollout, attempt, fn, hyp, "kept", "", new)
                 else:
-                    client.write_file(env, f"{task.workdir}/{fn.file}", before)
-                    why = first_failure(summarize(new))
-                    card.history.append(
-                        f"{line} no gain ({new.passed} passed, {new.failed} failed), reverted"
-                        + (f": {why}" if why else "")
-                    )
-                    _attempt(rec, rollout, attempt, fn, hyp, "reverted", why, new)
+                    limits += bool(new.limit)
+                    phrase, why = refusal(new)
+                    tail = f": {why}" if why and not new.limit else ""
+                    card.history.append(f"{line} {phrase}, reverted{tail}")
+                    _attempt(rec, rollout, attempt, fn, hyp, "limit" if new.limit else "reverted", why, new)
             submitted, reason = True, "submit"
         except Stop as st:
             reason = st.reason
@@ -729,14 +770,31 @@ def run_one(
             visible_passed=final.passed,
             visible_failed=final.failed,
             last_error=False,
-            extra={"harness": "v2", "mean_prompt_tokens": _mean(asker.prompt_tokens)},
+            extra={
+                "harness": "v2",
+                "mean_prompt_tokens": _mean(asker.prompt_tokens),
+                "crashes": crashes,
+                "limit_hits": limits,
+            },
         )
     finally:
-        client.destroy_env(env)
+        try:
+            if env:
+                client.destroy_env(env)
+        finally:
+            if good != node:
+                client.drop_node(good)
     rec.write(
         {"type": "rollout_end", **{k: v for k, v in asdict(cand).items() if k != "extra"}, **cand.extra}
     )
     return cand
+
+
+def _destroy_quietly(client: Client, env: str) -> None:
+    try:
+        client.destroy_env(env)
+    except Exception:  # noqa: BLE001 - cleanup must not mask the original error
+        pass
 
 
 def _attempt(
@@ -815,6 +873,8 @@ class SearchV2:
             "rejected": 0,
             "no_gain": 0,
             "pruned": 0,
+            "crashes": 0,
+            "limit_hits": 0,
             "hot_steps": 0,
         }
         self.frontier_left = 0
@@ -959,48 +1019,69 @@ class SearchV2:
         return [c for c in kids if c is not None]
 
     def _child(self, s: TNode, pr: tuple[Fn, str, Edit, int], env: str) -> TNode | None:
-        fn, hyp, e, reqs = pr
-        line = f"{fn.qualname}: {_short(hyp)} ->"
+        """The child state, or None if the edit is not kept. A crash prunes only this branch (28)."""
+        fn, hyp, e, _ = pr
         try:
-            aerr, _ = apply_edit(self.client, env, self.task, fn, e)
-            if aerr:
-                with self._lock:
-                    self.n["rejected"] += 1
-                    s.card.history.append(f"{line} edit rejected: {_short(aerr, 100)}")
-                return None
-            vis = run_visible(self.client, env, self.task)
-            if not gained(s.card.passed, s.card.failed, vis.passed, vis.failed):  # amendment 2 (25)
-                why = first_failure(summarize(vis))
-                with self._lock:
-                    self.n["no_gain"] += 1
-                    s.card.history.append(
-                        f"{line} no gain ({vis.passed} passed, {vis.failed} failed), discarded"
-                        + (f": {why}" if why else "")
-                    )
-                self.rec.write(
-                    {
-                        "type": "discarded",
-                        "parent": s.sid,
-                        "function": fn.qualname,
-                        "hypothesis": hyp,
-                        "visible_passed": vis.passed,
-                        "visible_failed": vis.failed,
-                    }
-                )
-                return None
-            card = s.card.copy()
-            card.history.append(f"{line} kept: visible {vis.passed} passed, {vis.failed} failed")
-            card.passed, card.failed, card.failure = vis.passed, vis.failed, summarize(vis)
-            refresh_sources(self.client, env, self.task, card)
-            child = self._new(s, s.depth + reqs, card)
-            child.value = child.V = _value(vis.passed, vis.failed)
-            child.visible = (vis.passed, vis.failed)
-            child.candidate = child.submitted = vis.failed == 0
-            if child.candidate:
-                child.patch = self._diff(env)
-            child.node = self.client.checkpoint(env)
+            with G.candidate_ops(self.client, env):
+                return self._child_ops(s, pr, env)
+        except G.SandboxCrash as crash:
+            with self._lock:
+                self.n["crashes"] += 1
+                s.card.history.append(f"{fn.qualname}: {_short(hyp)} -> {CRASHED}, discarded")
+            self.rec.write(
+                {
+                    "type": "discarded",
+                    "parent": s.sid,
+                    "function": fn.qualname,
+                    "hypothesis": hyp,
+                    "outcome": "crashed",
+                    "note": str(crash)[:500],
+                }
+            )
+            return None
         finally:
             self._destroy_quietly(env)
+
+    def _child_ops(self, s: TNode, pr: tuple[Fn, str, Edit, int], env: str) -> TNode | None:
+        fn, hyp, e, reqs = pr
+        line = f"{fn.qualname}: {_short(hyp)} ->"
+        aerr, _ = apply_edit(self.client, env, self.task, fn, e)
+        if aerr:
+            with self._lock:
+                self.n["rejected"] += 1
+                s.card.history.append(f"{line} edit rejected: {_short(aerr, 100)}")
+            return None
+        vis = run_visible(self.client, env, self.task)
+        if not accepts(s.card, vis):  # amendments 2 (25) and 3 (26)
+            phrase, why = refusal(vis)
+            with self._lock:
+                self.n["limit_hits" if vis.limit else "no_gain"] += 1
+                tail = f": {why}" if why and not vis.limit else ""
+                s.card.history.append(f"{line} {phrase}, discarded{tail}")
+            self.rec.write(
+                {
+                    "type": "discarded",
+                    "parent": s.sid,
+                    "function": fn.qualname,
+                    "hypothesis": hyp,
+                    "outcome": "limit" if vis.limit else "no_gain",
+                    "note": why[:500],
+                    "visible_passed": vis.passed,
+                    "visible_failed": vis.failed,
+                }
+            )
+            return None
+        card = s.card.copy()
+        card.history.append(f"{line} kept: visible {vis.passed} passed, {vis.failed} failed")
+        card.passed, card.failed, card.failure = vis.passed, vis.failed, summarize(vis)
+        refresh_sources(self.client, env, self.task, card)
+        patch = self._diff(env) if vis.failed == 0 else ""
+        node = self.client.checkpoint(env)
+        child = self._new(s, s.depth + reqs, card)  # only once nothing can crash any more
+        child.node, child.patch = node, patch
+        child.value = child.V = _value(vis.passed, vis.failed)
+        child.visible = (vis.passed, vis.failed)
+        child.candidate = child.submitted = vis.failed == 0
         self.rec.write(
             {
                 "type": "child",
@@ -1046,10 +1127,7 @@ class SearchV2:
         return ranked[: self.p.frontier_cap]
 
     def _destroy_quietly(self, env: str) -> None:
-        try:
-            self.client.destroy_env(env)
-        except Exception:  # noqa: BLE001 - cleanup must not mask the original error
-            pass
+        _destroy_quietly(self.client, env)
 
     def choose(self) -> TNode:
         from .tree_search import best

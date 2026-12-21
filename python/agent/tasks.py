@@ -31,11 +31,24 @@ CACHE = DATA / "cache" / "repos"
 NODES_FILE = DATA / "tasks" / "nodes.json"
 IMAGE = "tierA"
 TARBALL = "/opt/forkvm/tierA.tar"
-TEST_TIMEOUT_MS = 300_000
+# Caps on every test run in the guest (ADR-015 (26)); sized so that the guest
+# agent survives (idle 512 MiB guest: 438 MiB available; /tmp is tmpfs).
+TEST_TIMEOUT_MS = 120_000
+TEST_CPU_S = 60
+TEST_MEM_BYTES = 320 << 20  # cgroup MemoryMax: resident memory + tmpfs, not address space
+TEST_FSIZE_BYTES = 32 << 20
 VISIBLE_NAME = "test_issue.py"
 HIDDEN_NAME = "test_hidden.py"
 #: Bump when build_node changes, so existing task nodes are rebuilt.
-NODE_RECIPE = 3
+NODE_RECIPE = 4
+
+#: The guest agent must outlive an OOM kill (ADR-015 (26)): never the victim, and
+#: not stopped by systemd when a process of its unit is. Drop-in + the live process.
+PROTECT_AGENT = (
+    "d=/etc/systemd/system/forkvm-agent.service.d; mkdir -p $d; "
+    r"printf '[Service]\nOOMScoreAdjust=-1000\nOOMPolicy=continue\n' > $d/oom.conf; systemctl daemon-reload; "
+    "echo -1000 > /proc/$(systemctl show forkvm-agent -p MainPID --value)/oom_score_adj"
+)
 
 
 @dataclass(frozen=True)
@@ -143,7 +156,8 @@ def build_node(client: Client, task: Task) -> str:
                 env,
                 f"set -e; test -d /work || {{ mkdir -p /work && tar -xf {TARBALL} -C /work; }}; "
                 "chown -R root:root /work; git config --system --add safe.directory '*'; "
-                "git config --system core.fileMode false; ln -sf /usr/bin/python3 /usr/local/bin/python",
+                "git config --system core.fileMode false; ln -sf /usr/bin/python3 /usr/local/bin/python; "
+                + PROTECT_AGENT,
                 timeout_ms=120_000,
             ),
             "unpack",

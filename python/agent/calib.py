@@ -72,6 +72,10 @@ def summary(argv: list[str]) -> int:
             totals[i][0] += bool(r["resolved"])
             totals[i][1] += 1
             stops = ",".join(sorted(set(r["reasons"])))
+            # ADR-015 (26)/(27): recovered sandbox crashes and capped test runs (absent before v2.2)
+            for k, label in (("crashes", "crash"), ("limit_hits", "limit")):
+                if r.get(k):
+                    stops += f"; {r[k]} {label}"
             row += (
                 f" {'✅' if r['resolved'] else '✗'} | {'✅' if r['oracle_any'] else '✗'} | {r['tokens']} |"
                 f" {r['steps']} | {r['wall_s']} | {stops} |"

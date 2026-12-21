@@ -352,6 +352,8 @@ def run_method(
         "wall_s": round(time.monotonic() - t0, 1),
         "selected_value": chosen.value,
         "reasons": [c.reason for c in cands],
+        "crashes": sum(c.extra.get("crashes", 0) for c in cands),
+        "limit_hits": sum(c.extra.get("limit_hits", 0) for c in cands),
     }
     rec.write(result)
     return {**ident, **result}
