@@ -52,6 +52,9 @@ class Params:
     alpha: float = 0.5
     frontier_cap: int = 32
     parallel: int = 4
+    # ADR-018 (harness v2 only): keep fully widened nodes in the frontier and stop at the
+    # first candidate; False = harness v2.2 behaviour (retire a node after k_max proposals).
+    persist: bool = False
 
 
 @dataclass(eq=False)
@@ -393,6 +396,8 @@ def run_method(
 ) -> dict[str, Any]:
     """Run TS on one task with total budget ``s.budget`` (``s.n`` is ignored)."""
     p = p or Params()
+    if p.persist and getattr(s, "harness", "v1") != "v2":
+        raise ValueError("Params.persist (ADR-018) is implemented for harness v2 only")
     if getattr(s, "harness", "v1") == "v2":
         from . import harness as H
 

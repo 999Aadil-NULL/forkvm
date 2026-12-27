@@ -948,13 +948,21 @@ class SearchV2:
                 frontier.remove(s)
                 self._retire(s)
                 continue
-            k = min(max(1, widen(s.N, self.p) - s.proposed), self.p.k_max - s.proposed)
+            k = max(1, widen(s.N, self.p) - s.proposed)
+            if not self.p.persist:
+                k = min(k, self.p.k_max - s.proposed)
             props, stopped = self._propose(s, k)
             children = self._expand(s, props)
             frontier += [c for c in children if not c.candidate]
             self._backup(s, max((c.value for c in children), default=None))
             self.n["expansions"] += 1
-            if s.proposed >= self.p.k_max:
+            if self.p.persist:
+                # ADR-018: a fully widened node stays (one proposal per later expansion);
+                # the search ends at the first candidate, like an IR trajectory at a full pass.
+                if any(c.candidate for c in children):
+                    self.stop = "solved"
+                    break
+            elif s.proposed >= self.p.k_max:  # ADR-012 (2): retire a fully widened node
                 frontier.remove(s)
                 self._retire(s)
             frontier = self._prune(frontier)

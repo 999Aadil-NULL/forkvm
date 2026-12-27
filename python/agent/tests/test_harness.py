@@ -517,9 +517,7 @@ def test_ts_crash_prunes_the_branch_and_search_continues(tmp_path: Path, ast_tmp
     def grade_fn(c: Any, t: T.Task, node: str) -> Any:
         return G.TestRun(True, 1, 0, "", 0.0)
 
-    r = TS.run_method(
-        llm, client, toy_task(), s, tmp_path / "out", p=p, node="task-node", grade_fn=grade_fn
-    )
+    r = TS.run_method(llm, client, toy_task(), s, tmp_path / "out", p=p, node="task-node", grade_fn=grade_fn)
     assert r["crashes"] == 1 and r["resolved"] and r["candidates"] >= 1
     rows = [json.loads(x) for x in next((tmp_path / "out").glob("*.jsonl")).read_text().splitlines()]
     assert [x["outcome"] for x in rows if x["type"] == "discarded"] == ["crashed"]
@@ -665,3 +663,131 @@ def test_kvm_large_virtual_reservation_is_not_a_limit_hit() -> None:
             assert run.ok and not run.limit, run.output[-2000:]
         finally:
             client.drop_node(str(cand.node))
+
+
+# -- ADR-018: persistent tree search (Params.persist) --------------------------------
+def _no_gain_then_fix(n_bad: int) -> dict[str, list[str]]:
+    """n_bad distinct edits that leave test_add failing, then the fix."""
+    return {
+        "localize": GOOD["localize"],
+        "hypothesize": [
+            f'{{"function": "c1", "hypothesis": "add is wrong, guess {i}"}}' for i in range(n_bad + 1)
+        ],
+        "edit": [block("    return a - b", f"    return a - b + 0 * {i}") for i in range(n_bad)]
+        + [block("    return a - b", "    return a + b")],
+    }
+
+
+def _grade_sum(c: Any, t: T.Task, node: str) -> Any:
+    return type("Run", (), {"ok": "a + b" in (c.nodes[node] / "repo" / "toy" / "lib.py").read_text()})()
+
+
+def _ts(client: Any, task: T.Task, llm: Any, out: Path, budget: int, **p: Any) -> dict[str, Any]:
+    s = R.Settings(budget, 1, 0, 60, 900.0, harness="v2")
+    return TS.run_method(llm, client, task, s, out, p=TS.Params(**p), node="task-node", grade_fn=_grade_sum)
+
+
+def _rows(out: Path) -> list[dict[str, Any]]:
+    return [json.loads(x) for x in next(out.glob("*.jsonl")).read_text().splitlines()]
+
+
+def test_ts_v22_retires_root_after_k_max_proposals(setup: tuple[LocalClient, T.Task], tmp_path: Path) -> None:
+    """The RQ3 mechanism: one failing test, no gaining edit among the first 6 → frontier empty."""
+    client, task = setup
+    assert TS.Params().persist is False
+    r = _ts(client, task, ScriptLLM(_no_gain_then_fix(7)), tmp_path / "o", 200_000)
+    assert r["reasons"] == ["frontier"] and r["expansions"] == 3 and r["no_gain"] == 6 and not r["resolved"]
+    assert client.envs == {} and set(client.nodes) == {"task-node"}
+
+
+def test_ts_persist_keeps_expanding_until_solved(setup: tuple[LocalClient, T.Task], tmp_path: Path) -> None:
+    client, task = setup
+    out = tmp_path / "o"
+    r = _ts(client, task, ScriptLLM(_no_gain_then_fix(7)), out, 200_000, persist=True)
+    assert r["resolved"] and r["reasons"] == ["solved"] and r["no_gain"] == 7 and r["candidates"] == 1
+    assert r["expansions"] > 3  # 3 + 2 + 1, then one proposal per expansion
+    rows = _rows(out)
+    assert r["tokens"] == sum(
+        x["prompt_tokens"] + x["completion_tokens"] for x in rows if x["type"] == "step"
+    )
+    assert client.envs == {} and set(client.nodes) == {"task-node"}
+
+
+def test_ts_persist_stops_on_budget_without_overspending(
+    setup: tuple[LocalClient, T.Task], tmp_path: Path
+) -> None:
+    client, task = setup
+    out = tmp_path / "o"
+    replies = _no_gain_then_fix(0)
+    replies["hypothesize"] = [f'{{"function": "c1", "hypothesis": "guess {i}"}}' for i in range(400)]
+    replies["edit"] = [block("    return a - b", f"    return a - b + 0 * {i}") for i in range(400)]
+    r = _ts(client, task, ScriptLLM(replies), out, 12_000, persist=True)
+    assert r["reasons"] == ["budget"] and not r["resolved"] and r["tokens"] <= 12_000
+    assert r["tokens"] > 12_000 - 2_000  # spent up to the last request that fit (edit cap 1 500 + prompt)
+    rows = _rows(out)
+    assert r["tokens"] == sum(
+        x["prompt_tokens"] + x["completion_tokens"] for x in rows if x["type"] == "step"
+    )
+    assert client.envs == {} and set(client.nodes) == {"task-node"}
+
+
+TWO_FAILING = """from toy.lib import add, helper
+
+
+def test_add():
+    assert add(2, 3) == 5
+
+
+def test_helper():
+    assert helper(1) == 2
+"""
+
+
+def test_ts_persist_reaches_depth_two_on_partial_progress(tmp_path: Path, ast_tmp: None) -> None:
+    base = make_base(tmp_path)
+    (base / "repo" / "tests" / "test_issue.py").write_text(TWO_FAILING)
+    g = ["git", "-C", str(base / "repo"), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*g, "commit", "-qam", "two failing"], check=True)
+    subprocess.run([*g, "tag", "-f", "task-start"], check=True, capture_output=True)
+    client = LocalClient(tmp_path, base)
+    replies = {
+        "localize": ['{"candidates": ["c1", "c2"]}'],
+        "hypothesize": [
+            '{"function": "c1", "hypothesis": "helper returns x"}',
+            '{"function": "c2", "hypothesis": "add is off by zero"}',
+            '{"function": "c2", "hypothesis": "add subtracts"}',
+        ],
+        "edit": [
+            block("    return x", "    return x + 1"),
+            block("    return a - b", "    return a - b + 0"),
+            block("    return a - b", "    return a + b"),
+        ],
+    }
+    out = tmp_path / "o"
+    r = _ts(client, two_bug_task(), ScriptLLM(replies), out, 200_000, persist=True)
+    kids = [x for x in _rows(out) if x["type"] == "child"]
+    partial = [k for k in kids if not k["candidate"]]
+    # root children that fixed one of the two failing tests stay in the frontier ...
+    assert partial and all(k["parent"] == 0 and k["visible_failed"] == 1 for k in partial)
+    # ... and the candidate is a grandchild of the root (tree depth 2)
+    final = [k for k in kids if k["candidate"]]
+    assert final and final[0]["parent"] in {k["node"] for k in partial}
+    assert r["max_depth"] > max(k["depth"] for k in partial)
+    assert r["resolved"] and r["reasons"] == ["solved"]
+    assert client.envs == {} and set(client.nodes) == {"task-node"}
+
+
+def test_ts_persist_is_v2_only(setup: tuple[LocalClient, T.Task], tmp_path: Path) -> None:
+    client, task = setup
+    s = R.Settings(10_000, 1, 0, 60, 900.0)  # harness v1
+    with pytest.raises(ValueError, match="harness v2 only"):
+        TS.run_method(
+            ScriptLLM(GOOD),
+            client,
+            task,
+            s,
+            tmp_path,
+            p=TS.Params(persist=True),
+            node="task-node",
+            grade_fn=_grade_sum,
+        )
