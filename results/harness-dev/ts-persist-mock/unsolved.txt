@@ -1,0 +1,7 @@
+UNSOLVED {"persist": false, "budget": 50000, "reasons": ["frontier"], "tokens": 14560, "requests": 13, "expansions": 3, "max_depth": 0, "children": 0, "no_gain": 6}
+.UNSOLVED {"persist": true, "budget": 50000, "reasons": ["budget"], "tokens": 49280, "requests": 44, "expansions": 19, "max_depth": 0, "children": 0, "no_gain": 21}
+.UNSOLVED {"persist": false, "budget": 100000, "reasons": ["frontier"], "tokens": 14560, "requests": 13, "expansions": 3, "max_depth": 0, "children": 0, "no_gain": 6}
+.UNSOLVED {"persist": true, "budget": 100000, "reasons": ["budget"], "tokens": 98560, "requests": 88, "expansions": 41, "max_depth": 0, "children": 0, "no_gain": 43}
+.UNSOLVED {"persist": false, "budget": 200000, "reasons": ["frontier"], "tokens": 14560, "requests": 13, "expansions": 3, "max_depth": 0, "children": 0, "no_gain": 6}
+.UNSOLVED {"persist": true, "budget": 200000, "reasons": ["budget"], "tokens": 199360, "requests": 178, "expansions": 86, "max_depth": 0, "children": 0, "no_gain": 88}
+6 passed, 25 deselected in 45.98s

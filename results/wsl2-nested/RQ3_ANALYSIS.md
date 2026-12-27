@@ -246,3 +246,51 @@ childless; on tasks with one failing visible test (7 of 10) every kept child is 
 root and emptied after 6 proposals. The process gap is that TS was not re-run on the dev set after amendment 2.
 Consequence for RQ3: the arms did not differ "only in search" as ADR-015 (25) intended; TS had a hard cap of 6 proposals
 per node that IR-N trajectories did not have.
+
+### 6.1 ADR-018 validation and rerun estimate (post-hoc follow-up preparation; no eval task run)
+
+**Eval tasks with more than one failing visible test** (the only ones where tree depth > 1 is possible under the gain rule):
+mi-windowed-step (2), sc-delitem-slice (4), tl-unicode-escape (2). Of these, only **mi-windowed-step** is among the tasks
+that separated the methods (section 4.1; TS 0/9 there). sc-delitem-slice was never solved by any method, and
+tl-unicode-escape was solved in every cell. The other two separating tasks (sc-bisect-key, tz-merge-with) have one
+failing visible test, so under ADR-018 TS can only retry from the root on them, not go deeper.
+
+**Dev set, real microVMs** (`ts.persist`, B 100k, seed 0, same model and 8k server; raw `results/harness-dev/ts-persist/`):
+
+| dev task | resolved | stop | tokens (share of B) | requests | expansions | max depth (requests on path) | children / candidates | wall s |
+|---|---|---|---|---|---|---|---|---|
+| dev-tz-compose-left | ✓ | solved | 5 546 (5.5 %) | 7 | 1 | 3 | 1 / 1 | 28.5 |
+| dev-mi-unique-everseen | ✓ | solved | 6 313 (6.3 %) | 7 | 1 | 3 | 1 / 1 | 25.7 |
+| dev-sc-view-delslice | ✓ | solved | 6 347 (6.3 %) | 7 | 1 | 3 | 2 / 2 | 44.1 |
+
+All three solved in the first expansion (depth 3 = localize + hypothesize + edit, i.e. one tree level), so these runs do
+not exercise the changed stop rule.
+
+**Unsolved search, scripted mock LLM** (edits that never improve the visible tests, ≈ 1 100 prompt tokens per request,
+real git and pytest, no VM; `test_ts_unsolved_search_stop_reason`, output `results/harness-dev/ts-persist-mock/unsolved.txt`):
+
+| B | persist | stop | tokens | requests | expansions |
+|---|---|---|---|---|---|
+| 50k | false (v2.2) | frontier | 14 560 | 13 | 3 |
+| 50k | true | budget | 49 280 | 44 | 19 |
+| 100k | false (v2.2) | frontier | 14 560 | 13 | 3 |
+| 100k | true | budget | 98 560 | 88 | 41 |
+| 200k | false (v2.2) | frontier | 14 560 | 13 | 3 |
+| 200k | true | budget | 199 360 | 178 | 86 |
+
+v2.2 reproduces the RQ3 mechanism (13 requests, 3 expansions, `frontier`); with `persist` the search runs to the budget and
+never exceeds it.
+
+**Estimate for rerunning only the 90 TS cells with `persist`** (not run; needs Aadil's decision). Cells that found a
+candidate in RQ3 should stop about as early (mean wall 39–41 s; 18 / 20 / 20 cells at 50k / 100k / 200k). The 12 / 10 / 10
+cells without a candidate are assumed to run to B or T_max (an upper bound: some may now find one). Throughput from RQ3:
+TS 281 tokens/s (median; spawns and test runs included), IR-1 long cells 177–715 (median 452).
+
+| assumed throughput | 50k | 100k | 200k | total |
+|---|---|---|---|---|
+| 177 tok/s | 1.2 h | 1.8 h | 2.7 h (T_max binds) | ≈ 5.7 h |
+| 281 tok/s (central) | 0.8 h | 1.2 h | 2.2 h | ≈ 4.2 h |
+| 452 tok/s | 0.6 h | 0.8 h | 1.4 h | ≈ 2.9 h |
+
+Add ≈ 5 % for Ollama restarts between cells (24 in the 10 h RQ3 run). So **about 3–6 h, ≈ 4.5 h central**, using the
+`platform = "wsl2-nested-ts-persist"` config of ADR-018 (separate output directory).

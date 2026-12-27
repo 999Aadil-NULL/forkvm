@@ -791,3 +791,27 @@ def test_ts_persist_is_v2_only(setup: tuple[LocalClient, T.Task], tmp_path: Path
             node="task-node",
             grade_fn=_grade_sum,
         )
+
+
+@pytest.mark.parametrize("persist", [False, True])
+@pytest.mark.parametrize("budget", [50_000, 100_000, 200_000])
+def test_ts_unsolved_search_stop_reason(
+    setup: tuple[LocalClient, T.Task], tmp_path: Path, budget: int, persist: bool
+) -> None:
+    """Edits that never improve the visible tests, at the RQ3 budgets: v2.2 stops on an empty
+    frontier after 6 proposals; ADR-018 runs to the budget (≈ 1 100 prompt tokens per request,
+    near RQ3's TS mean)."""
+    client, task = setup
+    replies = _no_gain_then_fix(0)
+    replies["hypothesize"] = [f'{{"function": "c1", "hypothesis": "guess {i}"}}' for i in range(2000)]
+    replies["edit"] = [block("    return a - b", f"    return a - b + 0 * {i}") for i in range(2000)]
+    out = tmp_path / "o"
+    r = _ts(client, task, ScriptLLM(replies, prompt_tokens=1100), out, budget, persist=persist)
+    keys = ("budget", "reasons", "tokens", "requests", "expansions", "max_depth", "children", "no_gain")
+    print("UNSOLVED " + json.dumps({"persist": persist, **{k: r[k] for k in keys}}))
+    assert not r["resolved"] and r["children"] == 0
+    if persist:
+        assert r["reasons"] == ["budget"] and budget - 2_000 < r["tokens"] <= budget
+    else:
+        assert r["reasons"] == ["frontier"] and r["expansions"] == 3 and r["no_gain"] == 6
+    assert client.envs == {} and set(client.nodes) == {"task-node"}

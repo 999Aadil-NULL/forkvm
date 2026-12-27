@@ -574,10 +574,16 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
 2. ~~**RQ3 analysis**~~ done (session 19, pilot): `results/wsl2-nested/RQ3_ANALYSIS.md`. Regenerate: `scripts/agent.sh analyze
    results/wsl2-nested/rq3`, `scripts/agent.sh rq3_report results/wsl2-nested/rq3`, `.venv/bin/python scripts/plot.py rq3
    results/wsl2-nested/rq3` (PNGs are gitignored).
-3. **RQ3a**: after Aadil defines it (question, cells, budget). Not started. The analysis suggests questions (TS never searched
+3. **Decide on the ADR-018 follow-up (Aadil).** Diagnosis of TS's short searches: `RQ3_ANALYSIS.md` §6 (configuration interaction:
+   ADR-012 (2) retirement at k_max × ADR-015 (25) gain-only children × 7/10 tasks with one failing visible test; not a code bug).
+   ADR-018 (draft) + `ts.persist` implemented (default off = v2.2), dev set 3/3 solved in 1 expansion, mock unsolved search runs to B
+   (§6.1). Rerun of the 90 TS cells only, as a labelled post-hoc follow-up: ≈ 3–6 h. Not started; no eval task was run.
+   Config to create if approved: copy `configs/rq3.toml` with `platform = "wsl2-nested-ts-persist"`, `methods = ["TS"]`,
+   `[ts] persist = true`. Not tagged yet (tag `harness-v2.3` when approved).
+4. **RQ3a**: after Aadil defines it (question, cells, budget). Not started. The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
-4. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only. Not started.
+5. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only. Not started.
 
 ## Overnight runs
 
@@ -747,6 +753,10 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-27, session 19 (cont., TS diagnosis):** cause of TS's 7–27 % budget use found and written up (RQ3_ANALYSIS §6);
+  ADR-018 draft; `ts.persist` in `SearchV2` + `tree_search --persist` (IR-N untouched); 6 new test functions (11 cases), agent+scripts
+  78 passed / 5 skipped ×3, workspace 50 passed / 1 ignored. Dev validation on microVMs (data fs mounted by Aadil): 3/3 solved,
+  stop `solved`; mock unsolved search stops on `budget`. Orchestrator and Ollama started for the dev runs and stopped after.
 - **2026-12-27, session 19 (RQ3 analysis only):** HANDOFF state fixed; analysis plan committed before any result (`3bc0fa4`);
   `analyze.py` (unchanged) + new `agent/rq3_report.py` (integrity, per-task, costs, exploratory E1–E4; 6 tests ×3) + `plot.py rq3`
   (2 figures; 1 test ×3); report `results/wsl2-nested/RQ3_ANALYSIS.md`. No runs; tasks, harness, raw results untouched. Data fs not

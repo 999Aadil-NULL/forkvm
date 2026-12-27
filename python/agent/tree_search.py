@@ -484,6 +484,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--tmax-s", type=float, default=900.0)
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--parallel", type=int, default=Params.parallel)
+    ap.add_argument("--persist", action="store_true", help="ADR-018: expand until solved or a cap (v2 only)")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--url", default=os.environ.get("FORKVM_URL", "http://127.0.0.1:7878"))
     a = ap.parse_args(argv)
@@ -499,8 +500,9 @@ def main(argv: list[str]) -> int:
     retry = RetryPolicy(max_attempts=30, base_delay_s=0.5, max_delay_s=5.0)
     with Client(a.url, timeout=600, retry_429=retry) as client:
         for tid in ids:
-            r = run_method(llm, client, T.load(tid), s, out, p=Params(parallel=a.parallel))
+            r = run_method(llm, client, T.load(tid), s, out, p=Params(parallel=a.parallel, persist=a.persist))
             keys = ("run_id", "resolved", "oracle_any", "tokens", "steps", "wall_s", "reasons")
+            keys += ("expansions", "max_depth", "children", "candidates") if a.harness == "v2" else ()
             print(json.dumps({k: r[k] for k in keys}), flush=True)
     return 0
 
