@@ -1,0 +1,13 @@
+method,budget,unresolved,a_localization_missed,b_no_edit_kept,c_visible_pass_hidden_fail,d_partial_progress,unresolved_cells_by_stop_reason
+IR-1,50000,13,0,10,3,0,budget:10 submit:3
+IR-1,100000,11,0,8,3,0,budget:2 steps:6 submit:3
+IR-1,200000,12,0,9,3,0,steps:9 submit:3
+IR-4,50000,12,0,9,3,0,budget:9 submit:3
+IR-4,100000,10,0,6,3,1,budget:7 submit:3
+IR-4,200000,9,0,5,3,1,budget:6 submit:3
+IR-8,50000,13,0,10,3,0,budget:13 submit:3
+IR-8,100000,9,0,6,3,0,budget:6 submit:3
+IR-8,200000,7,0,3,3,1,budget:4 submit:3 tmax:1
+TS,50000,15,0,12,3,0,frontier:15
+TS,100000,13,0,10,3,0,frontier:13
+TS,200000,13,0,10,3,0,frontier:13

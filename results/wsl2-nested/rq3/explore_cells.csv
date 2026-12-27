@@ -1,0 +1,361 @@
+task,method,budget,seed,resolved,oracle_any,selection_loss,localizations,localization_hits,all_missed,selected_localization_hit,failure_phase,reasons
+ct-lru-get,IR-1,50000,0,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-1,50000,1,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-1,50000,2,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-1,100000,0,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-1,100000,1,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-1,100000,2,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-1,200000,0,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-1,200000,1,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-1,200000,2,1,1,0,1,1,0,1,,submit
+ct-lru-get,IR-4,50000,0,1,1,0,4,4,0,1,,submit submit budget submit
+ct-lru-get,IR-4,50000,1,1,1,0,4,4,0,1,,submit budget submit budget
+ct-lru-get,IR-4,50000,2,1,1,0,4,4,0,1,,submit submit submit submit
+ct-lru-get,IR-4,100000,0,1,1,0,4,4,0,1,,submit submit submit submit
+ct-lru-get,IR-4,100000,1,1,1,0,4,4,0,1,,submit budget submit submit
+ct-lru-get,IR-4,100000,2,1,1,0,4,4,0,1,,submit submit budget submit
+ct-lru-get,IR-4,200000,0,1,1,0,4,4,0,1,,submit submit submit submit
+ct-lru-get,IR-4,200000,1,1,1,0,4,4,0,1,,submit budget submit submit
+ct-lru-get,IR-4,200000,2,1,1,0,4,4,0,1,,submit submit submit submit
+ct-lru-get,IR-8,50000,0,1,1,0,8,8,0,1,,submit budget budget submit submit budget submit budget
+ct-lru-get,IR-8,50000,1,1,1,0,8,8,0,1,,budget submit submit budget submit budget submit budget
+ct-lru-get,IR-8,50000,2,1,1,0,8,8,0,1,,budget submit budget budget submit budget submit submit
+ct-lru-get,IR-8,100000,0,1,1,0,8,8,0,1,,submit submit budget submit submit submit submit submit
+ct-lru-get,IR-8,100000,1,1,1,0,8,8,0,1,,submit budget submit submit budget submit budget budget
+ct-lru-get,IR-8,100000,2,1,1,0,8,8,0,1,,submit submit submit submit submit budget submit budget
+ct-lru-get,IR-8,200000,0,1,1,0,8,8,0,1,,submit submit budget submit submit budget submit budget
+ct-lru-get,IR-8,200000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit budget
+ct-lru-get,IR-8,200000,2,1,1,0,8,8,0,1,,submit submit submit submit submit budget budget submit
+ct-lru-get,TS,50000,0,1,1,0,1,1,0,1,,frontier
+ct-lru-get,TS,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+ct-lru-get,TS,50000,2,1,1,0,1,1,0,1,,frontier
+ct-lru-get,TS,100000,0,1,1,0,1,1,0,1,,frontier
+ct-lru-get,TS,100000,1,1,1,0,1,1,0,1,,frontier
+ct-lru-get,TS,100000,2,1,1,0,1,1,0,1,,frontier
+ct-lru-get,TS,200000,0,1,1,0,1,1,0,1,,frontier
+ct-lru-get,TS,200000,1,1,1,0,1,1,0,1,,frontier
+ct-lru-get,TS,200000,2,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,IR-1,50000,0,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-1,50000,1,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-1,50000,2,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-1,100000,0,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-1,100000,1,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-1,100000,2,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-1,200000,0,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-1,200000,1,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-1,200000,2,1,1,0,1,1,0,1,,submit
+ct-ttl-expire,IR-4,50000,0,1,1,0,4,4,0,1,,submit submit submit submit
+ct-ttl-expire,IR-4,50000,1,1,1,0,4,4,0,1,,submit budget submit submit
+ct-ttl-expire,IR-4,50000,2,1,1,0,4,4,0,1,,submit submit submit budget
+ct-ttl-expire,IR-4,100000,0,1,1,0,4,4,0,1,,submit submit submit submit
+ct-ttl-expire,IR-4,100000,1,1,1,0,4,4,0,1,,submit submit submit submit
+ct-ttl-expire,IR-4,100000,2,1,1,0,4,4,0,1,,submit submit submit budget
+ct-ttl-expire,IR-4,200000,0,1,1,0,4,4,0,1,,submit submit submit submit
+ct-ttl-expire,IR-4,200000,1,1,1,0,4,4,0,1,,submit submit submit submit
+ct-ttl-expire,IR-4,200000,2,1,1,0,4,4,0,1,,submit submit submit submit
+ct-ttl-expire,IR-8,50000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,IR-8,50000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,IR-8,50000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,IR-8,100000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,IR-8,100000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,IR-8,100000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,IR-8,200000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,IR-8,200000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,IR-8,200000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+ct-ttl-expire,TS,50000,0,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,TS,50000,1,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,TS,50000,2,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,TS,100000,0,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,TS,100000,1,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,TS,100000,2,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,TS,200000,0,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,TS,200000,1,1,1,0,1,1,0,1,,frontier
+ct-ttl-expire,TS,200000,2,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,IR-1,50000,0,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-1,50000,1,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-1,50000,2,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-1,100000,0,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-1,100000,1,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-1,100000,2,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-1,200000,0,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-1,200000,1,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-1,200000,2,1,1,0,1,1,0,1,,submit
+mi-chunked-strict,IR-4,50000,0,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-4,50000,1,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-4,50000,2,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-4,100000,0,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-4,100000,1,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-4,100000,2,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-4,200000,0,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-4,200000,1,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-4,200000,2,1,1,0,4,4,0,1,,submit submit submit submit
+mi-chunked-strict,IR-8,50000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,IR-8,50000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,IR-8,50000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,IR-8,100000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,IR-8,100000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,IR-8,100000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,IR-8,200000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,IR-8,200000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,IR-8,200000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+mi-chunked-strict,TS,50000,0,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,TS,50000,1,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,TS,50000,2,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,TS,100000,0,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,TS,100000,1,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,TS,100000,2,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,TS,200000,0,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,TS,200000,1,1,1,0,1,1,0,1,,frontier
+mi-chunked-strict,TS,200000,2,1,1,0,1,1,0,1,,frontier
+mi-windowed-step,IR-1,50000,0,1,1,0,1,1,0,1,,submit
+mi-windowed-step,IR-1,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,budget
+mi-windowed-step,IR-1,50000,2,0,0,0,1,1,0,1,b_no_edit_kept,budget
+mi-windowed-step,IR-1,100000,0,1,1,0,1,1,0,1,,submit
+mi-windowed-step,IR-1,100000,1,0,0,0,1,1,0,1,b_no_edit_kept,budget
+mi-windowed-step,IR-1,100000,2,0,0,0,1,1,0,1,b_no_edit_kept,budget
+mi-windowed-step,IR-1,200000,0,1,1,0,1,1,0,1,,submit
+mi-windowed-step,IR-1,200000,1,0,0,0,1,1,0,1,b_no_edit_kept,steps
+mi-windowed-step,IR-1,200000,2,0,0,0,1,1,0,1,b_no_edit_kept,steps
+mi-windowed-step,IR-4,50000,0,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+mi-windowed-step,IR-4,50000,1,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+mi-windowed-step,IR-4,50000,2,1,1,0,4,4,0,1,,budget budget submit budget
+mi-windowed-step,IR-4,100000,0,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+mi-windowed-step,IR-4,100000,1,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+mi-windowed-step,IR-4,100000,2,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+mi-windowed-step,IR-4,200000,0,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+mi-windowed-step,IR-4,200000,1,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+mi-windowed-step,IR-4,200000,2,1,1,0,4,4,0,1,,budget budget submit budget
+mi-windowed-step,IR-8,50000,0,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+mi-windowed-step,IR-8,50000,1,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+mi-windowed-step,IR-8,50000,2,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+mi-windowed-step,IR-8,100000,0,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+mi-windowed-step,IR-8,100000,1,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+mi-windowed-step,IR-8,100000,2,1,1,0,8,8,0,1,,budget budget submit budget budget budget budget budget
+mi-windowed-step,IR-8,200000,0,1,1,0,8,8,0,1,,budget budget submit submit budget budget budget budget
+mi-windowed-step,IR-8,200000,1,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+mi-windowed-step,IR-8,200000,2,1,1,0,8,8,0,1,,budget budget submit budget budget budget budget budget
+mi-windowed-step,TS,50000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+mi-windowed-step,TS,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+mi-windowed-step,TS,50000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+mi-windowed-step,TS,100000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+mi-windowed-step,TS,100000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+mi-windowed-step,TS,100000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+mi-windowed-step,TS,200000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+mi-windowed-step,TS,200000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+mi-windowed-step,TS,200000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,IR-1,50000,0,0,0,0,1,1,0,1,b_no_edit_kept,budget
+sc-bisect-key,IR-1,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,budget
+sc-bisect-key,IR-1,50000,2,0,0,0,1,1,0,1,b_no_edit_kept,budget
+sc-bisect-key,IR-1,100000,0,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-bisect-key,IR-1,100000,1,1,1,0,1,1,0,1,,submit
+sc-bisect-key,IR-1,100000,2,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-bisect-key,IR-1,200000,0,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-bisect-key,IR-1,200000,1,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-bisect-key,IR-1,200000,2,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-bisect-key,IR-4,50000,0,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-bisect-key,IR-4,50000,1,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-bisect-key,IR-4,50000,2,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-bisect-key,IR-4,100000,0,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-bisect-key,IR-4,100000,1,1,1,0,4,4,0,1,,submit budget budget submit
+sc-bisect-key,IR-4,100000,2,1,1,0,4,4,0,1,,budget budget submit budget
+sc-bisect-key,IR-4,200000,0,1,1,0,4,4,0,1,,budget budget budget submit
+sc-bisect-key,IR-4,200000,1,1,1,0,4,4,0,1,,submit budget submit submit
+sc-bisect-key,IR-4,200000,2,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-bisect-key,IR-8,50000,0,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-bisect-key,IR-8,50000,1,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-bisect-key,IR-8,50000,2,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-bisect-key,IR-8,100000,0,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-bisect-key,IR-8,100000,1,1,1,0,8,8,0,1,,budget budget budget budget budget budget submit budget
+sc-bisect-key,IR-8,100000,2,1,1,0,8,8,0,1,,budget budget budget budget budget budget submit budget
+sc-bisect-key,IR-8,200000,0,1,1,0,8,8,0,1,,budget submit budget submit budget submit budget budget
+sc-bisect-key,IR-8,200000,1,1,1,0,8,8,0,1,,budget budget budget budget budget submit budget budget
+sc-bisect-key,IR-8,200000,2,1,1,0,8,8,0,1,,budget budget budget submit submit budget submit budget
+sc-bisect-key,TS,50000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,TS,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,TS,50000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,TS,100000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,TS,100000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,TS,100000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,TS,200000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,TS,200000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-bisect-key,TS,200000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,IR-1,50000,0,0,0,0,1,1,0,1,b_no_edit_kept,budget
+sc-delitem-slice,IR-1,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,budget
+sc-delitem-slice,IR-1,50000,2,0,0,0,1,1,0,1,b_no_edit_kept,budget
+sc-delitem-slice,IR-1,100000,0,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-delitem-slice,IR-1,100000,1,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-delitem-slice,IR-1,100000,2,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-delitem-slice,IR-1,200000,0,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-delitem-slice,IR-1,200000,1,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-delitem-slice,IR-1,200000,2,0,0,0,1,1,0,1,b_no_edit_kept,steps
+sc-delitem-slice,IR-4,50000,0,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-delitem-slice,IR-4,50000,1,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-delitem-slice,IR-4,50000,2,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-delitem-slice,IR-4,100000,0,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-delitem-slice,IR-4,100000,1,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-delitem-slice,IR-4,100000,2,0,0,0,4,4,0,1,d_partial_progress,budget budget budget budget
+sc-delitem-slice,IR-4,200000,0,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-delitem-slice,IR-4,200000,1,0,0,0,4,4,0,1,d_partial_progress,budget budget budget budget
+sc-delitem-slice,IR-4,200000,2,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+sc-delitem-slice,IR-8,50000,0,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-delitem-slice,IR-8,50000,1,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-delitem-slice,IR-8,50000,2,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-delitem-slice,IR-8,100000,0,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-delitem-slice,IR-8,100000,1,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-delitem-slice,IR-8,100000,2,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-delitem-slice,IR-8,200000,0,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+sc-delitem-slice,IR-8,200000,1,0,0,0,8,8,0,1,b_no_edit_kept,tmax budget budget budget budget budget budget budget
+sc-delitem-slice,IR-8,200000,2,0,0,0,8,8,0,1,d_partial_progress,budget budget budget budget budget budget budget budget
+sc-delitem-slice,TS,50000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,TS,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,TS,50000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,TS,100000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,TS,100000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,TS,100000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,TS,200000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,TS,200000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+sc-delitem-slice,TS,200000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+tl-tz-offset,IR-1,50000,0,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-1,50000,1,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-1,50000,2,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-1,100000,0,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-1,100000,1,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-1,100000,2,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-1,200000,0,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-1,200000,1,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-1,200000,2,1,1,0,1,1,0,1,,submit
+tl-tz-offset,IR-4,50000,0,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-4,50000,1,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-4,50000,2,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-4,100000,0,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-4,100000,1,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-4,100000,2,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-4,200000,0,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-4,200000,1,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-4,200000,2,1,1,0,4,4,0,1,,submit submit submit submit
+tl-tz-offset,IR-8,50000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-tz-offset,IR-8,50000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-tz-offset,IR-8,50000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit budget
+tl-tz-offset,IR-8,100000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-tz-offset,IR-8,100000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-tz-offset,IR-8,100000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit budget
+tl-tz-offset,IR-8,200000,0,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-tz-offset,IR-8,200000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-tz-offset,IR-8,200000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-tz-offset,TS,50000,0,1,1,0,1,1,0,1,,frontier
+tl-tz-offset,TS,50000,1,1,1,0,1,1,0,1,,frontier
+tl-tz-offset,TS,50000,2,1,1,0,1,1,0,1,,frontier
+tl-tz-offset,TS,100000,0,1,1,0,1,1,0,1,,frontier
+tl-tz-offset,TS,100000,1,1,1,0,1,1,0,1,,frontier
+tl-tz-offset,TS,100000,2,1,1,0,1,1,0,1,,frontier
+tl-tz-offset,TS,200000,0,1,1,0,1,1,0,1,,frontier
+tl-tz-offset,TS,200000,1,1,1,0,1,1,0,1,,frontier
+tl-tz-offset,TS,200000,2,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,IR-1,50000,0,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-1,50000,1,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-1,50000,2,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-1,100000,0,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-1,100000,1,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-1,100000,2,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-1,200000,0,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-1,200000,1,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-1,200000,2,1,1,0,1,1,0,1,,submit
+tl-unicode-escape,IR-4,50000,0,1,1,0,4,4,0,1,,submit budget submit budget
+tl-unicode-escape,IR-4,50000,1,1,1,0,4,4,0,1,,submit submit submit submit
+tl-unicode-escape,IR-4,50000,2,1,1,0,4,4,0,1,,submit submit submit submit
+tl-unicode-escape,IR-4,100000,0,1,1,0,4,4,0,1,,submit submit submit budget
+tl-unicode-escape,IR-4,100000,1,1,1,0,4,4,0,1,,submit submit submit submit
+tl-unicode-escape,IR-4,100000,2,1,1,0,4,4,0,1,,submit submit submit submit
+tl-unicode-escape,IR-4,200000,0,1,1,0,4,4,0,1,,submit submit budget submit
+tl-unicode-escape,IR-4,200000,1,1,1,0,4,4,0,1,,submit submit submit submit
+tl-unicode-escape,IR-4,200000,2,1,1,0,4,4,0,1,,submit submit submit submit
+tl-unicode-escape,IR-8,50000,0,1,1,0,8,8,0,1,,submit submit submit budget submit submit budget submit
+tl-unicode-escape,IR-8,50000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit budget submit
+tl-unicode-escape,IR-8,50000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-unicode-escape,IR-8,100000,0,1,1,0,8,8,0,1,,submit submit submit budget budget submit submit submit
+tl-unicode-escape,IR-8,100000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit budget submit
+tl-unicode-escape,IR-8,100000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-unicode-escape,IR-8,200000,0,1,1,0,8,8,0,1,,submit submit budget submit budget submit submit submit
+tl-unicode-escape,IR-8,200000,1,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-unicode-escape,IR-8,200000,2,1,1,0,8,8,0,1,,submit submit submit submit submit submit submit submit
+tl-unicode-escape,TS,50000,0,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,TS,50000,1,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,TS,50000,2,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,TS,100000,0,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,TS,100000,1,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,TS,100000,2,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,TS,200000,0,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,TS,200000,1,1,1,0,1,1,0,1,,frontier
+tl-unicode-escape,TS,200000,2,1,1,0,1,1,0,1,,frontier
+tz-merge-with,IR-1,50000,0,1,1,0,1,1,0,1,,submit
+tz-merge-with,IR-1,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,budget
+tz-merge-with,IR-1,50000,2,0,0,0,1,1,0,1,b_no_edit_kept,budget
+tz-merge-with,IR-1,100000,0,1,1,0,1,1,0,1,,submit
+tz-merge-with,IR-1,100000,1,1,1,0,1,1,0,1,,submit
+tz-merge-with,IR-1,100000,2,0,0,0,1,1,0,1,b_no_edit_kept,steps
+tz-merge-with,IR-1,200000,0,1,1,0,1,1,0,1,,submit
+tz-merge-with,IR-1,200000,1,0,0,0,1,1,0,1,b_no_edit_kept,steps
+tz-merge-with,IR-1,200000,2,1,1,0,1,1,0,1,,submit
+tz-merge-with,IR-4,50000,0,1,1,0,4,4,0,1,,submit budget budget budget
+tz-merge-with,IR-4,50000,1,0,0,0,4,4,0,1,b_no_edit_kept,budget budget budget budget
+tz-merge-with,IR-4,50000,2,1,1,0,4,4,0,1,,submit submit budget budget
+tz-merge-with,IR-4,100000,0,1,1,0,4,4,0,1,,budget budget submit submit
+tz-merge-with,IR-4,100000,1,1,1,0,4,4,0,1,,budget submit budget budget
+tz-merge-with,IR-4,100000,2,1,1,0,4,4,0,1,,submit budget budget submit
+tz-merge-with,IR-4,200000,0,1,1,0,4,4,0,1,,submit budget submit submit
+tz-merge-with,IR-4,200000,1,1,1,0,4,4,0,1,,budget submit budget budget
+tz-merge-with,IR-4,200000,2,1,1,0,4,4,0,1,,budget submit budget budget
+tz-merge-with,IR-8,50000,0,0,0,0,8,8,0,1,b_no_edit_kept,budget budget budget budget budget budget budget budget
+tz-merge-with,IR-8,50000,1,1,1,0,8,8,0,1,,budget submit budget budget budget budget budget budget
+tz-merge-with,IR-8,50000,2,1,1,0,8,8,0,1,,budget budget submit budget budget budget budget budget
+tz-merge-with,IR-8,100000,0,1,1,0,8,8,0,1,,budget submit submit budget budget submit budget budget
+tz-merge-with,IR-8,100000,1,1,1,0,8,8,0,1,,budget submit budget submit submit submit budget budget
+tz-merge-with,IR-8,100000,2,1,1,0,8,8,0,1,,submit submit submit budget budget submit submit budget
+tz-merge-with,IR-8,200000,0,1,1,0,8,8,0,1,,submit budget submit budget budget budget budget budget
+tz-merge-with,IR-8,200000,1,1,1,0,8,8,0,1,,budget budget budget submit submit submit submit budget
+tz-merge-with,IR-8,200000,2,1,1,0,8,8,0,1,,submit budget submit budget budget submit submit submit
+tz-merge-with,TS,50000,0,1,1,0,1,1,0,1,,frontier
+tz-merge-with,TS,50000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+tz-merge-with,TS,50000,2,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+tz-merge-with,TS,100000,0,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+tz-merge-with,TS,100000,1,1,1,0,1,1,0,1,,frontier
+tz-merge-with,TS,100000,2,1,1,0,1,1,0,1,,frontier
+tz-merge-with,TS,200000,0,1,1,0,1,1,0,1,,frontier
+tz-merge-with,TS,200000,1,0,0,0,1,1,0,1,b_no_edit_kept,frontier
+tz-merge-with,TS,200000,2,1,1,0,1,1,0,1,,frontier
+tz-partition-all,IR-1,50000,0,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-1,50000,1,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-1,50000,2,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-1,100000,0,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-1,100000,1,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-1,100000,2,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-1,200000,0,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-1,200000,1,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-1,200000,2,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,submit
+tz-partition-all,IR-4,50000,0,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-4,50000,1,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-4,50000,2,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-4,100000,0,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-4,100000,1,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-4,100000,2,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-4,200000,0,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-4,200000,1,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-4,200000,2,0,0,0,4,4,0,1,c_visible_pass_hidden_fail,submit submit submit submit
+tz-partition-all,IR-8,50000,0,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,budget budget budget budget submit submit budget submit
+tz-partition-all,IR-8,50000,1,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,budget submit budget submit budget budget budget submit
+tz-partition-all,IR-8,50000,2,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,submit submit submit submit submit submit budget submit
+tz-partition-all,IR-8,100000,0,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,submit submit submit submit submit submit submit submit
+tz-partition-all,IR-8,100000,1,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,submit submit submit submit submit submit submit submit
+tz-partition-all,IR-8,100000,2,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,submit submit submit submit submit submit submit submit
+tz-partition-all,IR-8,200000,0,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,submit submit submit submit submit submit submit submit
+tz-partition-all,IR-8,200000,1,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,submit submit submit submit submit submit submit submit
+tz-partition-all,IR-8,200000,2,0,0,0,8,8,0,1,c_visible_pass_hidden_fail,submit submit submit submit submit submit submit submit
+tz-partition-all,TS,50000,0,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier
+tz-partition-all,TS,50000,1,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier
+tz-partition-all,TS,50000,2,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier
+tz-partition-all,TS,100000,0,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier
+tz-partition-all,TS,100000,1,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier
+tz-partition-all,TS,100000,2,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier
+tz-partition-all,TS,200000,0,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier
+tz-partition-all,TS,200000,1,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier
+tz-partition-all,TS,200000,2,0,0,0,1,1,0,1,c_visible_pass_hidden_fail,frontier

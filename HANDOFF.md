@@ -2,11 +2,11 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-27, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`)**; RQ3 analysis in progress; see "Next exact step")
+## Current state (2026-12-27, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`); RQ3 analysis done (pilot)**; see "Next exact step")
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. ADR-014 (API model) stopped at its fit check (Groq free tier). Then ADR-015: harness v2 (phase machine + state card, IR and TS), dev set `tasks-dev/`, tag `harness-v2` ("Harness v2 iterations"). Remaining: a new calibration on the frozen 10 with v2 (Aadil decides), RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
-- **M9 🟡 RQ3 run complete, analysis in progress:** tooling from session 15 (`agent.rq3`, `agent.analyze`); grid `configs/rq3.toml` (50k/100k/200k × IR-1/IR-4/IR-8/TS × seeds 0–2 × 10 tasks, harness v2.2, Ollama 8k context). Run 2026-12-21 09:47–20:02 UTC: 360/360 cells, 0 failed cells, 24 Ollama restarts between cells (run record in "Next exact step"). Analysis plan (pre-registered vs exploratory) in `results/wsl2-nested/RQ3_ANALYSIS_PLAN.md`.
+- **M9 🟡 RQ3 run complete, analysis in progress:** tooling from session 15 (`agent.rq3`, `agent.analyze`); grid `configs/rq3.toml` (50k/100k/200k × IR-1/IR-4/IR-8/TS × seeds 0–2 × 10 tasks, harness v2.2, Ollama 8k context). Run 2026-12-21 09:47–20:02 UTC: 360/360 cells, 0 failed cells, 24 Ollama restarts between cells (run record in "Next exact step"). Analysis plan (pre-registered vs exploratory) in `results/wsl2-nested/RQ3_ANALYSIS_PLAN.md` (committed before any result); analysis in `results/wsl2-nested/RQ3_ANALYSIS.md` (session 19). M9 acceptance met (`analyze` rebuilds every table from raw JSONL; `missing.txt` empty).
 - **Smoke mode (session 15):** mock LLM + fake backend + `scripts/smoke.sh`; stages 1–4 passed (stages 3–4 in session 16).
 - **M10 skeleton (session 15):** README sections, `RUNBOOK.md`, `scripts/run_all_experiments.sh`; paper and demo not started.
 - **Environment (2026-12-17):** distro + sparse VHD on D:, WSL memory 11 GB / swap 8 GB; data fs mounted with `discard=async` after `setup_storage.sh` (sudo, run by Aadil after each WSL restart). LLM settings: `source scripts/llm_env.sh`.
@@ -507,7 +507,11 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 **State (2026-12-27, session 19).** M0–M8 done. M9: harness frozen (tag `harness-v2.2`), calibration done (50k, 100k, 200k kept; mean IR-4
 7.0, 6.5, 5.5 of 10), cache-token test passed, **RQ3 run complete**: 360/360 cells = 10 tasks × {IR-1, IR-4, IR-8, TS} × {50k, 100k, 200k} ×
 seeds {0, 1, 2} (`configs/rq3.toml`), 2026-12-21 09:47–20:02 UTC, raw data committed (`ee65b92`). Session 19 = RQ3 analysis only (no new runs;
-tasks, harness and raw results unchanged); plan in `results/wsl2-nested/RQ3_ANALYSIS_PLAN.md`. The data fs is not mounted after the WSL
+tasks, harness and raw results unchanged): plan `results/wsl2-nested/RQ3_ANALYSIS_PLAN.md` (`3bc0fa4`, before any result), report
+`results/wsl2-nested/RQ3_ANALYSIS.md`. **Headline (pilot):** integrity clean (360/360 cells, tokens reconcile, 0 over budget); no TS − IR-N
+difference detected at any budget (all 9 task-bootstrap CIs include 0; all point estimates ≤ 0, no task favoured TS); TS stopped on an
+empty frontier in 90/90 cells after 3 root expansions (≈ 13k tokens, depth 1), so its budget never bound; only 3–4 of 10 tasks
+separate the methods. Read section 4.5 and the caveats before using any of it. The data fs is not mounted after the WSL
 restart (`check_env.sh`: 3 FAIL, all data-fs); analysis does not need it.
 
 **RQ3 run record** (`scripts/rq3_autosave.sh` adds an entry here when the runner exits)
@@ -566,11 +570,14 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
 - `~/patchpilot/scripts/ollama.sh` has an uncommitted change (default context 8 192; PatchPilot itself needs 32 768). Keep or revert.
 
 **Remaining order**
-1. **RQ3**: finish all 360 cells, 0 missing; commit the raw archive.
-2. **RQ3a**: after Aadil defines it.
-3. **Analysis**: `scripts/agent.sh analyze results/wsl2-nested/rq3` (not run yet: the unattended run uses `--no-analyze`). Check
-   `missing.txt` and `duplicates.txt` first.
-4. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only.
+1. ~~**RQ3**~~ done (360/360, `ee65b92`).
+2. ~~**RQ3 analysis**~~ done (session 19, pilot): `results/wsl2-nested/RQ3_ANALYSIS.md`. Regenerate: `scripts/agent.sh analyze
+   results/wsl2-nested/rq3`, `scripts/agent.sh rq3_report results/wsl2-nested/rq3`, `.venv/bin/python scripts/plot.py rq3
+   results/wsl2-nested/rq3` (PNGs are gitignored).
+3. **RQ3a**: after Aadil defines it (question, cells, budget). Not started. The analysis suggests questions (TS never searched
+   past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
+   and any TS parameter change needs an ADR.
+4. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only. Not started.
 
 ## Overnight runs
 
@@ -740,6 +747,12 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-27, session 19 (RQ3 analysis only):** HANDOFF state fixed; analysis plan committed before any result (`3bc0fa4`);
+  `analyze.py` (unchanged) + new `agent/rq3_report.py` (integrity, per-task, costs, exploratory E1–E4; 6 tests ×3) + `plot.py rq3`
+  (2 figures; 1 test ×3); report `results/wsl2-nested/RQ3_ANALYSIS.md`. No runs; tasks, harness, raw results untouched. Data fs not
+  mounted (no VM needed). Workspace 50 passed / 1 ignored; agent + scripts tests 67 passed / 5 skipped. Ruff: `python/` and `scripts/`
+  check clean; two older files fail format/lint and were left alone this session (`python/agent/tests/test_harness.py` format,
+  `tasks-dev/dev-sc-view-delslice/hidden/test_hidden.py` E501). ruff is not in `.venv`; used `uvx ruff` (0.17.8).
 - **2026-12-21, session 18:** round 5 (v2.1) finished, provisional (crash classification flips 200k); cause of the lost runs found (OOM-killed pytest takes the agent unit down); ADR-017 (8k context, not applied yet); ADR-015 amendment 3 → harness v2.2 (cgroup caps, crash = failed attempt), tests 3×, dev 3/3, tagged; v2.2 round 5 started and paused at 4/80 cells for a restart; `scripts/resume_round5.sh`. Later: round 5 (v2.2) complete, memory guard, 8k context, IR-8 smoke, cache-token test passed, 50k kept, RQ3 (360 cells) launched 09:47 UTC; paused to 2026-12-28.
 - **2026-12-20, session 17 (harness v2):** ADR-015 + amendment 1; dev set `tasks-dev/` (3 tasks, selfcheck ×3); `agent/harness.py` (IR + TS v2), `llm.chat(response_format=…)`, `harness` setting; 7 new tests ×3, smoke 1–3 OK. Iteration 1: IR-1 2/3 on the dev set, 919 prompt tok/req (v1: 2 778) → frozen, tag `harness-v2`. E-task SEARCH-copy defect recorded, not fixed. Eval tasks not run.
 - **2026-12-20, session 17 (later):** ADR-014 (API model swap, S_max 60, two-seed recalibration). `.env.example` + `.env` ignored; backend: `configs/llm.toml` providers, 429 backoff with throttle excluded from T_max, concurrency cap, per-request served model, `agent.sh llm` probe (7 new tests). Pinned Groq `openai/gpt-oss-120b`; 1-task IR-1 smoke resolved; Gemini call OK on `gemini-3.5-flash`. Fit check: Groq free tier (100 RPD, 8k TPM) → STOP; recalibration not run.

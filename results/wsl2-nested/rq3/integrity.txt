@@ -1,0 +1,6 @@
+grid cells: 360; cells with a result: 360
+raw files without a result record (not cells): 1 ['ir1-tl-tz-offset-B200000-s0-20261221T124235Z.jsonl']
+requests: 12049; token totals reconcile in 360/360 cells
+cells over budget: 0; IR rollouts over B/N: 0; over S_max: 0
+llm_cache cells: 0; truncated replies (rejected, still charged): 0
+model {'qwen2.5-coder:7b': 360}; provider {'ollama': 360}; harness {'v2': 360}

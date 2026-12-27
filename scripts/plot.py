@@ -3,6 +3,7 @@
 Usage:
     python3 scripts/plot.py results/                 # one PNG next to every CSV (needs matplotlib)
     python3 scripts/plot.py summary results/<host>/ckpt-stall.csv
+    python3 scripts/plot.py rq3 results/<host>/rq3      # RQ3 figures (after agent.analyze)
     python3 scripts/plot.py compare results/<host>/ckpt-stall.csv \
         --metric parent_stall_ms --a ingest-in-pause --b resume-first
 
@@ -276,7 +277,83 @@ def cmd_render(root: Path) -> int:
     return 0 if made == len(csvs) else 1
 
 
+RQ3_METHODS = ("IR-1", "IR-4", "IR-8", "TS")
+
+
+def rq3_method_order(m: str) -> tuple[int, int]:
+    return (1, 0) if m == "TS" else (0, int(m.split("-")[1]))
+
+
+def cmd_rq3(root: Path) -> int:
+    """Two pilot RQ3 figures from analyze's summary.csv and cells.csv in `root`:
+    resolved rate vs budget per method (95 % bootstrap CI over tasks), and a
+    task x (budget, method) heatmap of resolved seeds (k of 3)."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    label = f"pilot, 10 Tier A tasks, 3 seeds [{root.parent.name}]"
+    summary = read_rows(root / "summary.csv")
+    methods = sorted({r["method"] for r in summary}, key=rq3_method_order)
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    for i, m in enumerate(methods):
+        rows = sorted((r for r in summary if r["method"] == m), key=lambda r: int(r["budget"]))
+        dodge = 1 + 0.04 * (i - (len(methods) - 1) / 2)  # multiplicative: the x axis is log
+        x = [int(r["budget"]) * dodge for r in rows]
+        y = [float(r["resolved_rate"]) for r in rows]
+        err = [
+            [y_ - float(r["resolved_ci_lo"]) for y_, r in zip(y, rows, strict=True)],
+            [float(r["resolved_ci_hi"]) - y_ for y_, r in zip(y, rows, strict=True)],
+        ]
+        ax.errorbar(x, y, yerr=err, marker="o", capsize=3, label=m)
+    budgets = sorted({int(r["budget"]) for r in summary})
+    ax.set_xscale("log")
+    ax.set_xticks(budgets, [f"{b // 1000}k" for b in budgets])
+    ax.minorticks_off()
+    ax.set_ylim(-0.05, 1.05)
+    ax.set_xlabel("token budget B per task")
+    ax.set_ylabel("resolved rate, selected patch (95 % bootstrap CI over tasks)")
+    ax.set_title(f"RQ3 resolved rate vs budget\n{label}", fontsize=10)
+    ax.grid(True, alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    out1 = root / "rq3-resolved-vs-budget.png"
+    fig.savefig(out1, dpi=130)
+    plt.close(fig)
+
+    cells = read_rows(root / "cells.csv")
+    tasks = sorted({r["task"] for r in cells})
+    cols = [(b, m) for b in budgets for m in methods]
+    k = {(t, b, m): 0 for t in tasks for b, m in cols}
+    for r in cells:
+        k[(r["task"], int(r["budget"]), r["method"])] += int(r["resolved"])
+    grid = [[k[(t, b, m)] for b, m in cols] for t in tasks]
+    fig, ax = plt.subplots(figsize=(1.0 + 0.55 * len(cols), 0.9 + 0.42 * len(tasks)))
+    im = ax.imshow(grid, cmap="Blues", vmin=0, vmax=3, aspect="auto")
+    for i, row in enumerate(grid):
+        for j, v in enumerate(row):
+            ax.text(j, i, str(v), ha="center", va="center", color="white" if v >= 2 else "black", fontsize=8)
+    ax.set_xticks(range(len(cols)), [f"{m}\n{b // 1000}k" for b, m in cols], fontsize=7)
+    ax.set_yticks(range(len(tasks)), tasks, fontsize=8)
+    for j in range(len(methods), len(cols), len(methods)):
+        ax.axvline(j - 0.5, color="black", lw=1)
+    fig.colorbar(im, ax=ax, ticks=[0, 1, 2, 3], label="seeds resolved (of 3)")
+    ax.set_title(f"RQ3 per task: resolved seeds\n{label}", fontsize=10)
+    fig.tight_layout()
+    out2 = root / "rq3-per-task-heatmap.png"
+    fig.savefig(out2, dpi=130)
+    plt.close(fig)
+    print(f"{out1}\n{out2}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "rq3":
+        if len(argv) != 2:
+            print("usage: python3 scripts/plot.py rq3 results/<platform>/rq3", file=sys.stderr)
+            return 2
+        return cmd_rq3(Path(argv[1]))
     if argv and argv[0] not in ("summary", "compare", "-h", "--help"):
         return cmd_render(Path(argv[0]))
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

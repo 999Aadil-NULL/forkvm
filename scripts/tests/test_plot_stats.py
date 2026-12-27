@@ -51,3 +51,23 @@ def test_bootstrap_bounds_and_determinism() -> None:
     assert plot.bootstrap_ratio_of_medians(a, b, resamples=2000) == (point, lo, hi)
     # Disjoint samples: the interval excludes 1.
     assert hi < 1.0
+
+
+def test_rq3_figures(tmp_path: Path) -> None:
+    pytest.importorskip("matplotlib")
+    root = tmp_path / "plat" / "rq3"
+    root.mkdir(parents=True)
+    head = "method,budget,tasks,cells,resolved_rate,resolved_ci_lo,resolved_ci_hi\n"
+    rows = [f"{m},{b},2,4,0.5,0.25,0.75\n" for m in ("IR-1", "TS") for b in (50000, 100000)]
+    (root / "summary.csv").write_text(head + "".join(rows))
+    cells = "task,method,budget,seed,resolved\n" + "".join(
+        f"{t},{m},{b},{s},{(s + len(t)) % 2}\n"
+        for t in ("a", "bb")
+        for m in ("IR-1", "TS")
+        for b in (50000, 100000)
+        for s in (0, 1, 2)
+    )
+    (root / "cells.csv").write_text(cells)
+    assert plot.main(["rq3", str(root)]) == 0
+    for name in ("rq3-resolved-vs-budget.png", "rq3-per-task-heatmap.png"):
+        assert (root / name).stat().st_size > 1000
