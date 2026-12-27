@@ -2,11 +2,11 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-21, session 18 end: M0–M8 done; harness `harness-v2.2`; calibration done; **RQ3 launched, project paused to 2026-12-28**; see "Next exact step")
+## Current state (2026-12-27, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`)**; RQ3 analysis in progress; see "Next exact step")
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. ADR-014 (API model) stopped at its fit check (Groq free tier). Then ADR-015: harness v2 (phase machine + state card, IR and TS), dev set `tasks-dev/`, tag `harness-v2` ("Harness v2 iterations"). Remaining: a new calibration on the frozen 10 with v2 (Aadil decides), RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
-- **M9 🟡 tooling (session 15):** `configs/rq3.toml` (budgets unset by ADR-013: stop rule hit, file unchanged), `agent.rq3` (resumable grid runner), `agent.analyze` (tables, bootstrap CIs, paired comparison, missing cells, plot). No RQ3 cell has run.
+- **M9 🟡 RQ3 run complete, analysis in progress:** tooling from session 15 (`agent.rq3`, `agent.analyze`); grid `configs/rq3.toml` (50k/100k/200k × IR-1/IR-4/IR-8/TS × seeds 0–2 × 10 tasks, harness v2.2, Ollama 8k context). Run 2026-12-21 09:47–20:02 UTC: 360/360 cells, 0 failed cells, 24 Ollama restarts between cells (run record in "Next exact step"). Analysis plan (pre-registered vs exploratory) in `results/wsl2-nested/RQ3_ANALYSIS_PLAN.md`.
 - **Smoke mode (session 15):** mock LLM + fake backend + `scripts/smoke.sh`; stages 1–4 passed (stages 3–4 in session 16).
 - **M10 skeleton (session 15):** README sections, `RUNBOOK.md`, `scripts/run_all_experiments.sh`; paper and demo not started.
 - **Environment (2026-12-17):** distro + sparse VHD on D:, WSL memory 11 GB / swap 8 GB; data fs mounted with `discard=async` after `setup_storage.sh` (sudo, run by Aadil after each WSL restart). LLM settings: `source scripts/llm_env.sh`.
@@ -504,13 +504,11 @@ ADR-012 written first (ARCHITECTURE ADR log; §9 comment amended): `propose(n=k)
 
 ## Next exact step
 
-**Project paused 2026-12-21 (evening IST) to Mon 2026-12-28. RQ3 was launched before the pause and left running unattended.** First step on
-return: see whether it finished, and resume it if not.
-
-**State.** M0–M8 done. M9: harness frozen (tag `harness-v2.2`), calibration done (50k, 100k, 200k kept; mean IR-4 7.0, 6.5, 5.5 of 10), cache-token
-test passed, RQ3 launched 2026-12-21 09:47 UTC: 360 cells = 10 tasks × {IR-1, IR-4, IR-8, TS} × {50k, 100k, 200k} × seeds {0, 1, 2}
-(`configs/rq3.toml`), rough estimate 15–16 h. Everything is on `master`; no unfinished branch. Until RQ3 is complete, do not change `python/`,
-`tasks/`, `configs/rq3.toml` or the Ollama settings.
+**State (2026-12-27, session 19).** M0–M8 done. M9: harness frozen (tag `harness-v2.2`), calibration done (50k, 100k, 200k kept; mean IR-4
+7.0, 6.5, 5.5 of 10), cache-token test passed, **RQ3 run complete**: 360/360 cells = 10 tasks × {IR-1, IR-4, IR-8, TS} × {50k, 100k, 200k} ×
+seeds {0, 1, 2} (`configs/rq3.toml`), 2026-12-21 09:47–20:02 UTC, raw data committed (`ee65b92`). Session 19 = RQ3 analysis only (no new runs;
+tasks, harness and raw results unchanged); plan in `results/wsl2-nested/RQ3_ANALYSIS_PLAN.md`. The data fs is not mounted after the WSL
+restart (`check_env.sh`: 3 FAIL, all data-fs); analysis does not need it.
 
 **RQ3 run record** (`scripts/rq3_autosave.sh` adds an entry here when the runner exits)
 - **RQ3 complete** (2026-12-21T20:02:16Z, written by `scripts/rq3_autosave.sh`): 360 of 360 cells done, 0 missing; 0 failed cell attempts (`failures.jsonl`); 24 Ollama restarts between cells; runner exit code 0. Raw data, status and memory log are in `results/wsl2-nested/rq3/`. **Analysis not run.**
