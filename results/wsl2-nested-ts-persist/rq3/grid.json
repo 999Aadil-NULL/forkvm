@@ -1,0 +1,37 @@
+{
+ "platform": "wsl2-nested-ts-persist",
+ "tasks": [
+  "ct-lru-get",
+  "ct-ttl-expire",
+  "mi-chunked-strict",
+  "mi-windowed-step",
+  "sc-bisect-key",
+  "sc-delitem-slice",
+  "tl-tz-offset",
+  "tl-unicode-escape",
+  "tz-merge-with",
+  "tz-partition-all"
+ ],
+ "methods": [
+  "TS"
+ ],
+ "budgets": [
+  50000,
+  100000,
+  200000
+ ],
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "steps": 60,
+ "tmax_s": 900.0,
+ "temperature": 0.7,
+ "ts": {
+  "parallel": 4,
+  "persist": true
+ },
+ "backend": "orchestrator",
+ "harness": "v2"
+}

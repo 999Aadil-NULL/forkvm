@@ -1,0 +1,11 @@
+ROUND5_CHAIN_DONE
+ROUND5V22_CHAIN_DONE
+B50_CHAIN_DONE
+2026-12-27T15:28:33Z RQ3 TS-persist follow-up: 2 foreground cells (harness-v2.3)
+2026-12-27T15:29:38Z RQ3 TS-persist follow-up start (autosave, no analysis; config configs/rq3-ts-persist.toml; log ~/forkvm-exp-rq3-ts.log)
+2026-12-27T15:45:56Z ollama restarted between cells: llama-server RSS 6.7 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.0 -> 8.0 GiB, 51 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T16:01:33Z ollama restarted between cells: llama-server RSS 6.6 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.6 -> 8.4 GiB, 73 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T16:20:08Z ollama restarted between cells: llama-server RSS 6.5 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.7 -> 8.6 GiB, 56 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T16:34:55Z ollama restarted between cells: llama-server RSS 7.0 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.6 -> 8.9 GiB, 46 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T16:56:31Z ollama restarted between cells: llama-server RSS 7.3 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.4 -> 8.9 GiB, 57 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T17:09:50Z ollama restarted between cells: llama-server RSS 8.7 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 1.0 -> 9.0 GiB, 50 s; context 8192, size_vram/size 4994472344/4994472344
