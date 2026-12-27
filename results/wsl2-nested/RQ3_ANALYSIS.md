@@ -226,7 +226,7 @@ fixes some but not all failing visible tests (or passes more without failing mor
 | ct-lru-get | 15 / 1 | no | — |
 | ct-ttl-expire | 18 / 1 | no | — |
 | mi-chunked-strict | 535 / 1 | no | — |
-| mi-windowed-step | 534 / 2 | yes (in principle) | none kept (TS: 5 discarded edits had fewer failures but also fewer passes) |
+| mi-windowed-step | 534 / 2 | yes (in principle) | none (the only TS edits with fewer failures were 5 capped test runs, 0 passed) |
 | sc-bisect-key | 121 / 1 | no | — |
 | sc-delitem-slice | 127 / 4 | yes | IR kept 3 partial edits |
 | tl-tz-offset | 9 / 1 | no | — |
