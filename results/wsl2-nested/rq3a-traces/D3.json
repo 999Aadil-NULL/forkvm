@@ -1,0 +1,106 @@
+{
+  "format": "forkvm-rq3a-script/1",
+  "trace": "D3",
+  "spec": {
+    "task": "sc-delitem-slice",
+    "n": 8,
+    "budget": 200000,
+    "seed": 2,
+    "rollout": 3
+  },
+  "log": "results/wsl2-nested/rq3/raw/ir8-sc-delitem-slice-B200000-s2-20261221T193203Z.jsonl",
+  "task": "sc-delitem-slice",
+  "workdir": "/work/sortedcontainers",
+  "image": "tierA",
+  "steps": 21,
+  "points": [
+    1,
+    5,
+    10,
+    20,
+    21
+  ],
+  "ops": {
+    "setup": 4,
+    "steps": 58,
+    "probe": 2
+  },
+  "ops_per_step": [
+    9,
+    1,
+    4,
+    1,
+    0,
+    6,
+    1,
+    6,
+    1,
+    0,
+    0,
+    1,
+    9,
+    1,
+    0,
+    0,
+    1,
+    6,
+    1,
+    6,
+    4
+  ],
+  "blob_bytes": 462948,
+  "lifecycle": [
+    [
+      "create_env",
+      "setup"
+    ],
+    [
+      "checkpoint",
+      "setup"
+    ],
+    [
+      "destroy_env",
+      "setup"
+    ],
+    [
+      "spawn x1",
+      "steps"
+    ],
+    [
+      "checkpoint",
+      "steps"
+    ],
+    [
+      "checkpoint",
+      "steps"
+    ],
+    [
+      "destroy_env",
+      "steps"
+    ]
+  ],
+  "log_check": {
+    "requests": 21,
+    "cut_replies": [
+      {
+        "request": 11,
+        "phase": "edit",
+        "edit_parses": false
+      }
+    ],
+    "replayable": false,
+    "why_not": [
+      "request 11: the logged edit reply is cut and no longer parses, so the harness would send an edit retry that the log does not contain"
+    ]
+  },
+  "verification": {
+    "reproduced": false,
+    "differences": [
+      "attempt 4: replay (4, 'rejected', None, None, 'SortedList.__delitem__'), log (4, 'reverted', 127, 4, 'SortedList.__delitem__')"
+    ],
+    "kept_attempts": [
+      5
+    ],
+    "served": 21
+  }
+}

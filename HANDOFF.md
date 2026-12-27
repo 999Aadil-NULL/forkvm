@@ -2,7 +2,7 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-27, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`); RQ3 analysis done (pilot)**; see "Next exact step")
+## Current state (2026-12-27, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`); RQ3 analysis done (pilot); ADR-018 follow-up analysed (§7); RQ3a (ADR-019) stopped at trace verification**; see "Next exact step")
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. ADR-014 (API model) stopped at its fit check (Groq free tier). Then ADR-015: harness v2 (phase machine + state card, IR and TS), dev set `tasks-dev/`, tag `harness-v2` ("Harness v2 iterations"). Remaining: a new calibration on the frozen 10 with v2 (Aadil decides), RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
@@ -583,7 +583,19 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    No further search changes or reruns after this run, whatever the result. Resume if stopped:
    `RQ3_CONFIG=configs/rq3-ts-persist.toml RQ3_OUT=results/wsl2-nested-ts-persist/rq3 RQ3_LABEL="RQ3 TS-persist follow-up"
    RQ3_SINCE=<launch time> setsid nohup scripts/rq3_autosave.sh > ~/forkvm-autosave-ts.log 2>&1 < /dev/null &`
-4. **RQ3a**: defined by ADR-019 (branch `rq3a-adr`, merged next). Started session 19 after the follow-up was pushed. The analysis suggests questions (TS never searched
+4. **RQ3a (ADR-019, accepted and frozen `95fb562`) — STOPPED at step 3, waiting for Aadil.** Built and tested (`fb8b9a4`):
+   `agent.replay` (pass 1) and `forkvm-bench rq3a` (pass 2, mechanisms a2/a3/a/b/c, fidelity checks, `--plant`). Trace verification
+   (`scripts/agent.sh replay export D1 D2 D3 L1 L2`, orchestrator running; summaries in `results/wsl2-nested/rq3a-traces/`, scripts in
+   `$FORKVM_DATA/rq3a/traces/`): **D1, L1, L2 reproduce exactly; D2 and D3 do not.** D2: the logged edit reply of request 9 is cut at
+   2 000 characters and no longer parses, so the harness sends an edit retry the log lacks (replay stops at request 10). D3: the cut
+   reply is request 11, itself the retry, so the requests stay aligned but attempt 4 becomes `rejected` (never applied, no test run)
+   instead of `reverted` (applied, 127 passed / 4 failed, reverted); kept edit, final patch, tokens match. ADR-019's assumption that a
+   cut non-kept reply is "deterministically rejected or reverted" without changing the request sequence is wrong for D2. Pilot (step 4)
+   **not run**; no trace swapped. Options for Aadil: (A) accept D3 with its listed difference and replace D2 by tl-unicode-escape IR-8
+   100k s0 rollout 4 (13 requests, no cut reply, kept partial fix at request 3, diverges at 5/10/13; same task as D1; ADR excluded it),
+   (B) record fresh traces with the 2 000-character cap lifted (ADR alternative (i), needs the model), (C) a labelled constructed trace
+   (alternative (ii)). Any of them is an ADR-019 amendment. After the decision: re-export, then pilot (one trace, two points, every
+   mechanism, `--plant`). The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
 5. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only. Not started.
@@ -702,6 +714,16 @@ Observed on the target machine, session 16 (2026-12-17):
 |---|---|
 | D1 | btrfs on the loop file mounted `discard=async` (A15): `du ~/forkvm-data.img` 8.1 G → **11 G** after `dd` of 2 GiB + `sync` → 9.5 G 2 min after `rm` + `sync` → **8.0 GiB** (8215 MiB) ≈5 min after. Freed blocks are punched out of the image, but with a lag (async discard is rate-limited: `/sys/fs/btrfs/*/discard/iops_limit` = 1000). Whether the sparse VHD on D: then shrinks on the Windows side was not measured. |
 
+Observed in session 19 (2026-12-27), RQ3a tooling (`forkvm-bench rq3a` KVM test, tierA image, 3 runs):
+
+| # | Fact |
+|---|---|
+| R1 | A guest process blocked on a FIFO (the RQ3a sentinel) survives Diff and Full snapshot/restore with the same PID, counter and buffer; (a2) children spawned from the same base node get the **same sentinel PID** as the parent but a different buffer; (a) cold boots get different PIDs. |
+| R2 | After a spawn the children's RNG output differs from the parent's in every mechanism (PostFork entropy); `boot_id` is shared by spawned children and differs only for cold boots. |
+| R3 | Restored VMs (Full-copy spawns, cold boots) briefly run transient `(udev-worker)` processes; a `/proc` scan also races with exiting processes. The RQ3a process check skips both. |
+| R4 | `python3 -m py_compile` (harness edit check) writes `__pycache__` even with `PYTHONDONTWRITEBYTECODE=1`; the task repos ignore it, so it shows only in RQ3a's "ignored files" check. |
+| R5 | In the RQ3 logs a reply is stored only up to 2 000 characters; edit replies longer than that do not parse when replayed (D2, D3, and 7 replies of sc-delitem-slice IR-4 200k s1 r0). |
+
 ## To verify by experiment (M2/M4) — do not assume
 
 A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in session 3 (see X1–X8, Y1–Y3); A7 resolved in session 2 (W5); A12, A13 confirmed and A14 confirmed in M6 task 1 (Z1–Z4).
@@ -756,6 +778,10 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-27, session 19 (cont., follow-up analysis and RQ3a start):** ADR-018 follow-up 90/90 analysed with the frozen script
+  (RQ3_ANALYSIS §7, `80d5bb2`); ADR-019 merged and accepted (`95fb562`); RQ3a replayer + `forkvm-bench rq3a` built and tested
+  (`fb8b9a4`; Python 85 passed / 5 skipped, cargo 55 passed / 1 ignored, rq3a KVM test ×3); trace verification: D2 and D3 do not
+  reproduce (cut replies, R5) → stopped before the pilot. Ollama and the orchestrator stopped.
 - **2026-12-27, session 19 (cont., TS diagnosis):** cause of TS's 7–27 % budget use found and written up (RQ3_ANALYSIS §6);
   ADR-018 draft; `ts.persist` in `SearchV2` + `tree_search --persist` (IR-N untouched); 6 new test functions (11 cases), agent+scripts
   78 passed / 5 skipped ×3, workspace 50 passed / 1 ignored. Dev validation on microVMs (data fs mounted by Aadil): 3/3 solved,

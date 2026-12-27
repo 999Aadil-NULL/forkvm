@@ -1,0 +1,130 @@
+{
+  "format": "forkvm-rq3a-script/1",
+  "trace": "L1",
+  "spec": {
+    "task": "mi-windowed-step",
+    "n": 1,
+    "budget": 200000,
+    "seed": 1,
+    "rollout": 0
+  },
+  "log": "results/wsl2-nested/rq3/raw/ir1-mi-windowed-step-B200000-s1-20261221T151415Z.jsonl",
+  "task": "mi-windowed-step",
+  "workdir": "/work/more-itertools",
+  "image": "tierA",
+  "steps": 60,
+  "points": [
+    1,
+    5,
+    10,
+    20,
+    30,
+    60
+  ],
+  "ops": {
+    "setup": 4,
+    "steps": 209,
+    "probe": 2
+  },
+  "ops_per_step": [
+    9,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    0,
+    0,
+    1,
+    9
+  ],
+  "blob_bytes": 2764827,
+  "lifecycle": [
+    [
+      "create_env",
+      "setup"
+    ],
+    [
+      "checkpoint",
+      "setup"
+    ],
+    [
+      "destroy_env",
+      "setup"
+    ],
+    [
+      "spawn x1",
+      "steps"
+    ],
+    [
+      "checkpoint",
+      "steps"
+    ],
+    [
+      "destroy_env",
+      "steps"
+    ]
+  ],
+  "log_check": {
+    "requests": 60,
+    "cut_replies": [],
+    "replayable": true,
+    "why_not": []
+  },
+  "verification": {
+    "reproduced": true,
+    "differences": [],
+    "kept_attempts": [],
+    "served": 60
+  }
+}

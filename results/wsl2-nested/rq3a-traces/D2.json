@@ -1,0 +1,86 @@
+{
+  "format": "forkvm-rq3a-script/1",
+  "trace": "D2",
+  "spec": {
+    "task": "sc-delitem-slice",
+    "n": 4,
+    "budget": 100000,
+    "seed": 2,
+    "rollout": 3
+  },
+  "log": "results/wsl2-nested/rq3/raw/ir4-sc-delitem-slice-B100000-s2-20261221T180155Z.jsonl",
+  "task": "sc-delitem-slice",
+  "workdir": "/work/sortedcontainers",
+  "image": "tierA",
+  "steps": 21,
+  "points": [
+    1,
+    5,
+    10,
+    20,
+    21
+  ],
+  "ops": {
+    "setup": 4,
+    "steps": 34,
+    "probe": 2
+  },
+  "ops_per_step": [
+    9,
+    1,
+    6,
+    1,
+    9,
+    1,
+    6,
+    1
+  ],
+  "blob_bytes": 310053,
+  "lifecycle": [
+    [
+      "create_env",
+      "setup"
+    ],
+    [
+      "checkpoint",
+      "setup"
+    ],
+    [
+      "destroy_env",
+      "setup"
+    ],
+    [
+      "spawn x1",
+      "steps"
+    ],
+    [
+      "checkpoint",
+      "steps"
+    ],
+    [
+      "destroy_env",
+      "steps"
+    ]
+  ],
+  "log_check": {
+    "requests": 21,
+    "cut_replies": [
+      {
+        "request": 9,
+        "phase": "edit",
+        "edit_parses": false
+      }
+    ],
+    "replayable": false,
+    "why_not": [
+      "request 9: the logged edit reply is cut and no longer parses, so the harness would send an edit retry that the log does not contain"
+    ]
+  },
+  "verification": {
+    "reproduced": false,
+    "differences": [
+      "ReplayMismatch: request 10: (phase, seed, max_tokens, temperature) = ('edit', 203042, 1500, 0.2), log has ('hypothesize', 203050, 200, 0.8)"
+    ],
+    "served": 9
+  }
+}

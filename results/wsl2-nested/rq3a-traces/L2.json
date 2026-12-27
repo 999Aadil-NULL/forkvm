@@ -1,0 +1,104 @@
+{
+  "format": "forkvm-rq3a-script/1",
+  "trace": "L2",
+  "spec": {
+    "task": "tz-merge-with",
+    "n": 4,
+    "budget": 200000,
+    "seed": 0,
+    "rollout": 2
+  },
+  "log": "results/wsl2-nested/rq3/raw/ir4-tz-merge-with-B200000-s0-20261221T125447Z.jsonl",
+  "task": "tz-merge-with",
+  "workdir": "/work/toolz",
+  "image": "tierA",
+  "steps": 32,
+  "points": [
+    1,
+    5,
+    10,
+    20,
+    30,
+    32
+  ],
+  "ops": {
+    "setup": 4,
+    "steps": 76,
+    "probe": 2
+  },
+  "ops_per_step": [
+    9,
+    1,
+    6,
+    1,
+    6,
+    1,
+    0,
+    0,
+    1,
+    6,
+    1,
+    0,
+    0,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    12
+  ],
+  "blob_bytes": 57357,
+  "lifecycle": [
+    [
+      "create_env",
+      "setup"
+    ],
+    [
+      "checkpoint",
+      "setup"
+    ],
+    [
+      "destroy_env",
+      "setup"
+    ],
+    [
+      "spawn x1",
+      "steps"
+    ],
+    [
+      "checkpoint",
+      "steps"
+    ],
+    [
+      "destroy_env",
+      "steps"
+    ]
+  ],
+  "log_check": {
+    "requests": 32,
+    "cut_replies": [],
+    "replayable": true,
+    "why_not": []
+  },
+  "verification": {
+    "reproduced": true,
+    "differences": [],
+    "kept_attempts": [
+      13
+    ],
+    "served": 32
+  }
+}
