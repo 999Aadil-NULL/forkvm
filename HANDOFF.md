@@ -516,6 +516,7 @@ restart (`check_env.sh`: 3 FAIL, all data-fs); analysis does not need it.
 
 **RQ3 run record** (`scripts/rq3_autosave.sh` adds an entry here when the runner exits)
 - **RQ3 complete** (2026-12-21T20:02:16Z, written by `scripts/rq3_autosave.sh`): 360 of 360 cells done, 0 missing; 0 failed cell attempts (`failures.jsonl`); 24 Ollama restarts between cells; runner exit code 0. Raw data, status and memory log are in `results/wsl2-nested/rq3/`. **Analysis not run.**
+- **RQ3 TS-persist follow-up complete** (2026-12-27T18:33:55Z, written by `scripts/rq3_autosave.sh`): 90 of 90 cells done, 0 missing; 0 failed cell attempts (`failures.jsonl`); 10 Ollama restarts between cells; runner exit code 0. Raw data, status and memory log are in `results/wsl2-nested-ts-persist/rq3/`. **Analysis not run.**
 <!-- rq3-run-record -->
 
 **Token counting in RQ3 (confirmed 2026-12-21).** RQ3 charges the budget B with the endpoint's own `usage` numbers: `prompt_tokens +

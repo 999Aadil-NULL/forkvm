@@ -9,3 +9,8 @@ B50_CHAIN_DONE
 2026-12-27T16:34:55Z ollama restarted between cells: llama-server RSS 7.0 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.6 -> 8.9 GiB, 46 s; context 8192, size_vram/size 4994472344/4994472344
 2026-12-27T16:56:31Z ollama restarted between cells: llama-server RSS 7.3 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.4 -> 8.9 GiB, 57 s; context 8192, size_vram/size 4994472344/4994472344
 2026-12-27T17:09:50Z ollama restarted between cells: llama-server RSS 8.7 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 1.0 -> 9.0 GiB, 50 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T17:37:03Z ollama restarted between cells: llama-server RSS 7.1 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.6 -> 9.0 GiB, 50 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T17:58:15Z ollama restarted between cells: llama-server RSS 7.7 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 2.0 -> 9.0 GiB, 93 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T18:13:52Z ollama restarted between cells: llama-server RSS 6.5 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.2 -> 8.9 GiB, 114 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T18:31:54Z ollama restarted between cells: llama-server RSS 6.5 GiB > 6.5 GiB; now RSS 0.8 GiB, MemAvailable 3.1 -> 8.9 GiB, 66 s; context 8192, size_vram/size 4994472344/4994472344
+2026-12-27T18:33:55Z RQ3 TS-persist follow-up complete (runner exit 0): 90 of 90 cells, 0 failed attempts, 10 Ollama restarts
