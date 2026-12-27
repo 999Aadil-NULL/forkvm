@@ -294,3 +294,113 @@ TS 281 tokens/s (median; spawns and test runs included), IR-1 long cells 177–7
 
 Add ≈ 5 % for Ollama restarts between cells (24 in the 10 h RQ3 run). So **about 3–6 h, ≈ 4.5 h central**, using the
 `platform = "wsl2-nested-ts-persist"` config of ADR-018 (separate output directory).
+
+## 7. Post-hoc follow-up: tree search with `persist` (ADR-018), **not pre-registered** (2026-12-27)
+
+This section is **post-hoc**. Tree search was changed after its RQ3 results were seen (§6) and rerun alone. The IR-N cells
+are the original RQ3 cells: they were not rerun. The analysis is the frozen script `python/agent/rq3_followup.py`,
+committed with tag `harness-v2.3` before any follow-up cell ran. It was run once:
+`scripts/agent.sh rq3_followup results/wsl2-nested/rq3 results/wsl2-nested-ts-persist/rq3`. Outputs are
+`results/wsl2-nested-ts-persist/rq3/followup_*.csv` and `followup_checks.txt`; raw data is in `raw.tar.xz`. Rows marked
+"original" are §2.2 reproduced by the same code; the values are identical.
+
+**Run.** 90 of 90 cells with `params.persist = true`, 0 failed attempts, 0 cells over budget, 0 LLM cache. Ollama was
+restarted 10 times between cells by the memory guard. The run took 15:28–18:34 UTC (≈ 3.1 h; the estimate in §6.1 was
+3–6 h). The setup was otherwise identical to RQ3: same tasks, seeds, budgets, model, S_max and T_max (ADR-018 item 1).
+
+**Limits compared (ADR-018).** B and T_max are per whole run for both methods. S_max = 60 counts every request of an IR
+rollout but only the requests on tree search's kept path. So the cap can stop IR-1 where it cannot stop tree search. The
+cap stopped IR-1 in **0 / 6 / 9** cells at 50k / 100k / 200k, and IR-4 and IR-8 in 0 cells. The main comparisons are
+therefore TS-persist vs IR-4 and IR-8 at all budgets. The comparison with IR-1 is clean only at 50k; at 100k and 200k it
+is **confounded in favour of tree search**.
+
+### 7.1 Resolved rate (task-mean, 95 % bootstrap CI over tasks)
+
+| method | 50k | 100k | 200k |
+|---|---|---|---|
+| IR-1 | .57 [.30, .83] | .63 [.37, .87] | .60 [.33, .87] |
+| IR-4 | .60 [.33, .87] | .67 [.37, .90] | .70 [.43, .93] |
+| IR-8 | .57 [.27, .87] | .70 [.43, .93] | .77 [.50, 1.00] |
+| TS, original (v2.2) | .50 [.23, .77] | .57 [.27, .87] | .57 [.27, .87] |
+| **TS-persist** | .53 [.23, .83] | .60 [.30, .87] | .63 [.37, .87] |
+| TS-persist, sensitivity A | .53 [.23, .83] | .57 [.27, .87] | .60 [.33, .87] |
+
+### 7.2 Paired difference TS − IR-N (per-task mean over seeds; percentile bootstrap over tasks, 10 000 resamples)
+
+Each entry is the difference with its 95 % CI, followed by cells won by tree search / by IR / tied (of 30).
+
+| B | vs | original TS (pre-registered) | **TS-persist (post-hoc)** | TS-persist, sensitivity A | status |
+|---|---|---|---|---|---|
+| 50k | IR-1 | −.07 [−.17, .00] 0/2/28 | −.03 [−.10, .00] 1/2/27 | −.03 [−.10, .00] 1/2/27 | IR-1 never capped: valid |
+| 50k | IR-4 | −.10 [−.20, .00] 0/3/27 | −.07 [−.17, .00] 0/2/28 | −.07 [−.17, .00] 0/2/28 | main |
+| 50k | IR-8 | −.07 [−.17, .00] 1/3/26 | −.03 [−.10, .00] 0/1/29 | −.03 [−.10, .00] 0/1/29 | main |
+| 100k | IR-1 | −.07 [−.17, .00] 1/3/26 | −.03 [−.10, .00] 2/3/25 | −.07 [−.17, .00] 1/3/26 | confounded in favour of TS |
+| 100k | IR-4 | −.10 [−.23, .00] 0/3/27 | −.07 [−.17, .00] 1/3/26 | −.10 [−.23, .00] 0/3/27 | main |
+| 100k | IR-8 | −.13 [−.27, .00] 0/4/26 | −.10 [−.20, .00] 1/4/25 | −.13 [−.27, .00] 0/4/26 | main |
+| 200k | IR-1 | −.03 [−.10, .00] 0/1/29 | +.03 [.00, +.10] 2/1/27 | .00 [.00, .00] 1/1/28 | confounded in favour of TS |
+| 200k | IR-4 | −.13 [−.27, .00] 0/4/26 | −.07 [−.17, .00] 1/3/26 | −.10 [−.23, .00] 1/4/25 | main |
+| 200k | IR-8 | −.20 [−.43, .00] 0/6/24 | −.13 [−.30, .00] 0/4/26 | −.17 [−.40, .00] 0/5/25 | main |
+
+**Every CI includes 0: no difference between tree search and any IR-N was detected, for either version of tree search,
+at any budget.** The point estimates for TS-persist are 0.03–0.07 closer to IR than those of the original tree search. In
+the main comparisons they are still ≤ 0 everywhere, and no CI excludes 0. With 30 tasks, of which only 2–3 separate the
+methods per budget, the experiment can detect only large differences (§3).
+
+- *Status column.* The frozen script leaves the status column empty for the sensitivity-A rows against IR-1. Those rows
+  are subject to the same cap confound as the TS-persist rows (the IR-1 cells are the same), so they are labelled here by
+  hand. No number was changed.
+- *200k vs IR-1, sensitivity A, CI [.00, .00].* The two cells that differ are both on tz-merge-with (one seed each way),
+  so that task's mean is 0 and every task ties. This is a real result, not a computation error.
+- *Which tasks separate.* Against IR-N, only mi-windowed-step, sc-bisect-key and tz-merge-with differ in any cell.
+  Against the original tree search, persist gained cells on ct-lru-get (50k s1), sc-bisect-key (100k s0, 200k s0),
+  mi-windowed-step (200k s0) and tz-merge-with (50k s2, 200k s1). It lost 2 cells, tz-merge-with 50k s0 and 200k s0. In
+  those, the original search found a resolving candidate within 3 expansions, while the persist search found none and
+  ran to B. The cause was not investigated (no further analysis was planned); model sampling differs between the two
+  runs.
+
+### 7.3 Stop reasons, budget used, depth
+
+| B | stop: solved / budget / tmax / frontier | mean B used (max) | tree level of deepest node 0 / 1 / ≥ 2 | requests: mean / median / max | time-limited cells |
+|---|---|---|---|---|---|
+| 50k | 19 / 11 / 0 / 0 | 0.45 (0.996) | 10 / 20 / 0 | 19.0 / 9.5 / 42 | 0 |
+| 100k | 21 / 9 / 0 / 0 | 0.37 (0.995) | 9 / 21 / 0 | 28.6 / 8 / 79 | 0 |
+| 200k | 22 / 7 / 1 / 0 | 0.30 (0.997) | 7 / 23 / 0 | 43.3 / 8 / 156 | 1 |
+
+In the original run all 90 TS cells stopped on `frontier` and used 0.07–0.27 of B on average. With persist, **no cell
+stops on `frontier`**. Cells that do not find a candidate run to B (27 cells, ≥ 0.99 of B) or to T_max (1 cell:
+sc-delitem-slice 200k s1). Cells that do find one stop as soon as they find it. The unsolved cells are on four tasks:
+mi-windowed-step 8, sc-delitem-slice 9, sc-bisect-key 7, tz-merge-with 4. No search went below tree level 1: every kept
+child is a child of the root, so none built on another kept edit. Level 0 means no edit was kept: in all 26 such cells no
+proposal gained on the visible tests (gain-only rule, ADR-015), no candidate was found, and the search ran to B or T_max.
+The other 2 unsolved cells (sc-delitem-slice 50k s0, 200k s0) kept edits at level 1 but found no candidate.
+
+- *Requests per cell and time-limited cells, all methods* (`followup_costs.csv`). Mean requests at 50k / 100k / 200k:
+  - IR-1: 16 / 21 / 23
+  - IR-4: 28 / 42 / 64
+  - IR-8: 33 / 51 / 82
+  - TS original: 14 / 14 / 14
+  - TS-persist: 19 / 29 / 43
+- *Time-limited cells:* IR-8 1 (200k), TS-persist 1 (200k), all others 0. Request-cap stops: IR-1 0 / 6 / 9, all others 0.
+- *Solved but not resolved.* tz-partition-all stops `solved` in all 9 cells, but its candidate fails the hidden tests.
+  Visible tests pass and hidden ones don't: this is selection on visible tests, not a search failure.
+
+### 7.4 Sensitivity A (a cell counts as solved only if the selected candidate's kept path has ≤ 60 requests)
+
+- *Exactness.* A is exact in **90 of 90 cells**, because no search left tree level 1 (ADR-018: exact at one level,
+  approximate deeper).
+- *Effect.* It changes 2 cells, sc-bisect-key s0 at 100k and at 200k, where the selected path had 67 requests. These are
+  the only TS-persist cells whose selected path exceeds 60 requests.
+- *Conclusion.* The A rows in §7.2 are within 0.04 of the persist rows. Every A CI also includes 0, so the conclusion
+  does not depend on how the 60-request cap is read.
+
+### 7.5 What this follow-up shows
+
+- *Mechanism fixed.* The fix ADR-018 targeted happened: tree search no longer stops early on `frontier`. It now spends
+  the budget when it does not find a candidate.
+- *Outcome.* The resolved rates moved toward IR by 0.03–0.07, and still no difference between tree search and IR-N was
+  detected at any budget.
+- *Why tree search may not help here.* Searches never went past tree level 1: every kept edit and every solving edit came directly from
+  the root. On these tasks, tree search therefore behaves like sampling several first edits from the same state. That is the
+  case in which branching from a kept edit is never used.
+- *Limit.* This was decided after the original results were seen, and should be reported as a follow-up next to §2,
+  not in place of it. No further search changes or reruns follow (ADR-018 decision).

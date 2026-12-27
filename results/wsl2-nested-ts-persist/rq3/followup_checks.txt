@@ -1,0 +1,6 @@
+follow-up cells: 90 of 90; missing []
+follow-up cells without params.persist = true: 0 []
+follow-up cells over budget: 0 []
+IR-1 cells stopped by the request cap (S_max) at B=50000: 0
+IR-1 cells stopped by the request cap (S_max) at B=100000: 6
+IR-1 cells stopped by the request cap (S_max) at B=200000: 9

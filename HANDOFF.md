@@ -516,7 +516,7 @@ restart (`check_env.sh`: 3 FAIL, all data-fs); analysis does not need it.
 
 **RQ3 run record** (`scripts/rq3_autosave.sh` adds an entry here when the runner exits)
 - **RQ3 complete** (2026-12-21T20:02:16Z, written by `scripts/rq3_autosave.sh`): 360 of 360 cells done, 0 missing; 0 failed cell attempts (`failures.jsonl`); 24 Ollama restarts between cells; runner exit code 0. Raw data, status and memory log are in `results/wsl2-nested/rq3/`. **Analysis not run.**
-- **RQ3 TS-persist follow-up complete** (2026-12-27T18:33:55Z, written by `scripts/rq3_autosave.sh`): 90 of 90 cells done, 0 missing; 0 failed cell attempts (`failures.jsonl`); 10 Ollama restarts between cells; runner exit code 0. Raw data, status and memory log are in `results/wsl2-nested-ts-persist/rq3/`. **Analysis not run.**
+- **RQ3 TS-persist follow-up complete** (2026-12-27T18:33:55Z, written by `scripts/rq3_autosave.sh`): 90 of 90 cells done, 0 missing; 0 failed cell attempts (`failures.jsonl`); 10 Ollama restarts between cells; runner exit code 0. Raw data, status and memory log are in `results/wsl2-nested-ts-persist/rq3/`. Frozen analysis run once (session 19): RQ3_ANALYSIS.md §7.
 <!-- rq3-run-record -->
 
 **Token counting in RQ3 (confirmed 2026-12-21).** RQ3 charges the budget B with the endpoint's own `usage` numbers: `prompt_tokens +
@@ -575,14 +575,15 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
 2. ~~**RQ3 analysis**~~ done (session 19, pilot): `results/wsl2-nested/RQ3_ANALYSIS.md`. Regenerate: `scripts/agent.sh analyze
    results/wsl2-nested/rq3`, `scripts/agent.sh rq3_report results/wsl2-nested/rq3`, `.venv/bin/python scripts/plot.py rq3
    results/wsl2-nested/rq3` (PNGs are gitignored).
-3. **ADR-018 follow-up (approved 2026-12-27, option B + sensitivity A; frozen at tag `harness-v2.3`).** 90 TS cells with
+3. ~~**ADR-018 follow-up**~~ done (90/90, `40ae1d2`; analysis RQ3_ANALYSIS.md §7: every TS-persist − IR-N CI includes 0;
+   no cell stops on `frontier`; no search left tree level 1). Record of how it was run: 90 TS cells with
    `ts.persist`, config `configs/rq3-ts-persist.toml`, output `results/wsl2-nested-ts-persist/rq3/`, run by
    `scripts/rq3_autosave.sh` (`RQ3_LABEL="RQ3 TS-persist follow-up"`). When all 90 exist: `scripts/agent.sh rq3_followup
    results/wsl2-nested/rq3 results/wsl2-nested-ts-persist/rq3` (frozen analysis), add it beside the original in RQ3_ANALYSIS.md.
    No further search changes or reruns after this run, whatever the result. Resume if stopped:
    `RQ3_CONFIG=configs/rq3-ts-persist.toml RQ3_OUT=results/wsl2-nested-ts-persist/rq3 RQ3_LABEL="RQ3 TS-persist follow-up"
    RQ3_SINCE=<launch time> setsid nohup scripts/rq3_autosave.sh > ~/forkvm-autosave-ts.log 2>&1 < /dev/null &`
-4. **RQ3a**: after Aadil defines it (question, cells, budget). Not started. The analysis suggests questions (TS never searched
+4. **RQ3a**: defined by ADR-019 (branch `rq3a-adr`, merged next). Started session 19 after the follow-up was pushed. The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
 5. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only. Not started.
