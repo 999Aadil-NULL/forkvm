@@ -20,6 +20,21 @@ pub struct Opts {
     pub verify_scan: bool,
     /// `--reps` was given (subcommands with another default keep theirs otherwise).
     pub reps_given: bool,
+    /// rq3a: trace names (`--traces D1,L1`).
+    pub traces: Option<Vec<String>>,
+    /// rq3a: branch points to run (default: all of a trace's points).
+    pub points: Option<Vec<usize>>,
+    /// rq3a: directory of pass-1 scripts (default `$FORKVM_DATA/rq3a/traces`).
+    pub scripts: Option<PathBuf>,
+    /// rq3a: one extra repetition per mechanism with planted faults.
+    pub plant: bool,
+    /// rq3a: measured repetitions of (a2) and of (a).
+    pub reps_a2: usize,
+    pub reps_a: usize,
+    /// rq3a: index of this full run (ADR-019: two runs of b, c, a3).
+    pub run: u32,
+    /// Output file stem (default: the subcommand name).
+    pub name: Option<String>,
     pub argv: Vec<String>,
 }
 
@@ -37,6 +52,14 @@ impl Opts {
             dirty: None,
             verify_scan: false,
             reps_given: false,
+            traces: None,
+            points: None,
+            scripts: None,
+            plant: false,
+            reps_a2: 10,
+            reps_a: 3,
+            run: 1,
+            name: None,
             argv: std::env::args().collect(),
         };
         let mut reps_given = false;
@@ -55,6 +78,27 @@ impl Opts {
                 "--warmup" => o.warmup = val()?.parse().map_err(|e| format!("--warmup: {e}"))?,
                 "--quick" => o.quick = true,
                 "--verify-scan" => o.verify_scan = true,
+                "--traces" => o.traces = Some(val()?.split(',').map(str::to_string).collect()),
+                "--points" => {
+                    o.points = Some(
+                        val()?
+                            .split(',')
+                            .map(|s| s.parse().map_err(|e| format!("--points: {e}")))
+                            .collect::<Result<_, _>>()?,
+                    )
+                }
+                "--scripts" => o.scripts = Some(PathBuf::from(val()?)),
+                "--plant" => o.plant = true,
+                "--reps-a2" => o.reps_a2 = val()?.parse().map_err(|e| format!("--reps-a2: {e}"))?,
+                "--reps-a" => o.reps_a = val()?.parse().map_err(|e| format!("--reps-a: {e}"))?,
+                "--run" => o.run = val()?.parse().map_err(|e| format!("--run: {e}"))?,
+                "--name" => {
+                    let n = val()?;
+                    if n.is_empty() || n.contains('/') {
+                        return Err("--name must be a plain file stem".into());
+                    }
+                    o.name = Some(n)
+                }
                 "--variants" => o.variants = Some(val()?.split(',').map(str::to_string).collect()),
                 "--dirty" => {
                     o.dirty = Some(

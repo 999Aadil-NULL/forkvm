@@ -16,6 +16,7 @@ mod harness;
 mod http_orch;
 mod rq1;
 mod rq2;
+mod rq3a;
 
 use std::process::ExitCode;
 
@@ -28,6 +29,7 @@ subcommands:
   rq1-density  clones that fit a fixed RAM budget (SPEC RQ1)
   rq2-depth    fork cost and fault service vs chain depth, five schemes (SPEC RQ2)
   baselines    cold boot, naive full-copy clone, ForkVM spawns, Docker, Docker+CRIU (SPEC RQ1)
+  rq3a         branch replayed RQ3 trajectories 4 ways with five mechanisms (ADR-019; not in `all`)
   all          every subcommand above, in that order (with --quick: the M6 acceptance run)
 
 common options:
@@ -40,7 +42,17 @@ common options:
   --quick            5 measured repetitions, reduced sweep
   --variants a,b     variants to interleave (subcommand specific)
   --dirty 0,16,...   dirty sizes in MiB (ckpt-stall)
-  --verify-scan      run both extent scanners on every ingest; fail on a difference";
+  --verify-scan      run both extent scanners on every ingest; fail on a difference
+
+rq3a options:
+  --traces D1,L1     traces (pass-1 scripts from `scripts/agent.sh replay export`; required)
+  --points 1,5       branch points (default: all of each trace's)
+  --scripts DIR      script directory (default $FORKVM_DATA/rq3a/traces)
+  --variants a2,a3,a,b,c   mechanisms (default all five)
+  --reps N / --reps-a2 N / --reps-a N   measured repetitions: b, c, a3 / a2 / a (default 30 / 10 / 3)
+  --run N            index of this full run (ADR-019: two runs of b, c, a3)
+  --plant            one extra repetition per mechanism with planted faults (must be detected)
+  --name STEM        output file stem (default rq3a)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -62,6 +74,7 @@ fn main() -> ExitCode {
         "rq1-density" => rq1::density(&opts),
         "rq2-depth" => rq2::run(&opts),
         "baselines" => baselines::run(&opts),
+        "rq3a" => rq3a::run(&opts),
         "all" => all(&opts),
         "-h" | "--help" | "help" => {
             println!("{USAGE}");

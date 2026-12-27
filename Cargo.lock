@@ -89,6 +89,7 @@ name = "forkvm-bench"
 version = "0.1.0"
 dependencies = [
  "forkvm-pager",
+ "forkvm-proto",
  "forkvm-vmm",
  "libc",
  "serde_json",
