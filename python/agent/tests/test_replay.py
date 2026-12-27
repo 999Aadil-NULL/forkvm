@@ -167,4 +167,22 @@ def test_points_follow_adr_019() -> None:
     assert P.points_of(24) == [1, 5, 10, 20, 24]
     assert P.points_of(60) == [1, 5, 10, 20, 30, 60]
     assert P.points_of(32) == [1, 5, 10, 20, 30, 32]
-    assert sum(len(P.points_of(n)) for n in (24, 21, 21, 60, 32)) == 27
+    # amendment 1: D1, D3, D4, L1, L2
+    assert sum(len(P.points_of(n)) for n in (24, 21, 13, 60, 32)) == 26
+    assert set(P.TRACES) == {"D1", "D3", "D4", "L1", "L2"}
+
+
+def test_only_the_accepted_difference_is_tolerated(recorded: tuple[P.Trace, T.Task, Path]) -> None:
+    """ADR-019 amendment 1: D3 may differ from its log in exactly one stated attempt."""
+    trace, task, tmp = recorded
+    a0 = trace.attempts[0]
+    trace.attempts[0] = {**a0, "outcome": "kept"}  # the log now disagrees with what replay will do
+    verdict, _ = replay(trace, task, tmp / "r1")
+    assert not verdict["reproduced"] and len(verdict["differences"]) == 1
+    diff = verdict["differences"][0]
+    trace.spec = P.TraceSpec("toy-add", 1, 100_000, 0, 0, accepted=(diff,))
+    verdict, _ = replay(trace, task, tmp / "r2")
+    assert verdict["reproduced"] and verdict["accepted_differences"] == [diff]
+    trace.spec = P.TraceSpec("toy-add", 1, 100_000, 0, 0, accepted=(diff + " ",))
+    verdict, _ = replay(trace, task, tmp / "r3")
+    assert not verdict["reproduced"]

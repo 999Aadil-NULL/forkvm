@@ -55,13 +55,15 @@ DEFAULT_TIMEOUT_MS = 120_000
 
 @dataclass(frozen=True)
 class TraceSpec:
-    """One RQ3 rollout, as frozen in ADR-019 (accepted trace set)."""
+    """One RQ3 rollout, as frozen in ADR-019 (accepted trace set, amendment 1)."""
 
     task: str
     n: int
     budget: int
     seed: int
     rollout: int
+    #: Differences from the log that ADR-019 accepts for this trace (exact text of :func:`compare`).
+    accepted: tuple[str, ...] = ()
 
     @property
     def pattern(self) -> str:
@@ -70,8 +72,20 @@ class TraceSpec:
 
 TRACES: dict[str, TraceSpec] = {
     "D1": TraceSpec("tl-unicode-escape", 8, 200_000, 0, 4),
-    "D2": TraceSpec("sc-delitem-slice", 4, 100_000, 2, 3),
-    "D3": TraceSpec("sc-delitem-slice", 8, 200_000, 2, 3),
+    # D2 (sc-delitem-slice IR-4 100k s2 r3) dropped by amendment 1: a cut edit reply makes the harness
+    # send a retry the log lacks.
+    "D3": TraceSpec(
+        "sc-delitem-slice",
+        8,
+        200_000,
+        2,
+        3,
+        accepted=(
+            "attempt 4: replay (4, 'rejected', None, None, 'SortedList.__delitem__'), "
+            "log (4, 'reverted', 127, 4, 'SortedList.__delitem__')",
+        ),
+    ),
+    "D4": TraceSpec("tl-unicode-escape", 8, 100_000, 0, 4),
     "L1": TraceSpec("mi-windowed-step", 1, 200_000, 1, 0),
     "L2": TraceSpec("tz-merge-with", 4, 200_000, 0, 2),
 }
@@ -402,6 +416,10 @@ def replay_rollout(trace: Trace, client: RecordingClient, task: T.Task, node: st
     finally:
         client.on_destroy = None
     verdict = compare(trace, rec.records)
+    accepted = [d for d in verdict["differences"] if d in trace.spec.accepted]
+    verdict["accepted_differences"] = accepted
+    verdict["differences"] = [d for d in verdict["differences"] if d not in trace.spec.accepted]
+    verdict["reproduced"] = not verdict["differences"]
     verdict["served"] = llm.served
     if llm.served != n_steps:
         verdict["reproduced"] = False
