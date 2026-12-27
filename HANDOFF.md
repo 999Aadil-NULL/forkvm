@@ -574,12 +574,13 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
 2. ~~**RQ3 analysis**~~ done (session 19, pilot): `results/wsl2-nested/RQ3_ANALYSIS.md`. Regenerate: `scripts/agent.sh analyze
    results/wsl2-nested/rq3`, `scripts/agent.sh rq3_report results/wsl2-nested/rq3`, `.venv/bin/python scripts/plot.py rq3
    results/wsl2-nested/rq3` (PNGs are gitignored).
-3. **Decide on the ADR-018 follow-up (Aadil).** Diagnosis of TS's short searches: `RQ3_ANALYSIS.md` §6 (configuration interaction:
-   ADR-012 (2) retirement at k_max × ADR-015 (25) gain-only children × 7/10 tasks with one failing visible test; not a code bug).
-   ADR-018 (draft) + `ts.persist` implemented (default off = v2.2), dev set 3/3 solved in 1 expansion, mock unsolved search runs to B
-   (§6.1). Rerun of the 90 TS cells only, as a labelled post-hoc follow-up: ≈ 3–6 h. Not started; no eval task was run.
-   Config to create if approved: copy `configs/rq3.toml` with `platform = "wsl2-nested-ts-persist"`, `methods = ["TS"]`,
-   `[ts] persist = true`. Not tagged yet (tag `harness-v2.3` when approved).
+3. **ADR-018 follow-up (approved 2026-12-27, option B + sensitivity A; frozen at tag `harness-v2.3`).** 90 TS cells with
+   `ts.persist`, config `configs/rq3-ts-persist.toml`, output `results/wsl2-nested-ts-persist/rq3/`, run by
+   `scripts/rq3_autosave.sh` (`RQ3_LABEL="RQ3 TS-persist follow-up"`). When all 90 exist: `scripts/agent.sh rq3_followup
+   results/wsl2-nested/rq3 results/wsl2-nested-ts-persist/rq3` (frozen analysis), add it beside the original in RQ3_ANALYSIS.md.
+   No further search changes or reruns after this run, whatever the result. Resume if stopped:
+   `RQ3_CONFIG=configs/rq3-ts-persist.toml RQ3_OUT=results/wsl2-nested-ts-persist/rq3 RQ3_LABEL="RQ3 TS-persist follow-up"
+   RQ3_SINCE=<launch time> setsid nohup scripts/rq3_autosave.sh > ~/forkvm-autosave-ts.log 2>&1 < /dev/null &`
 4. **RQ3a**: after Aadil defines it (question, cells, budget). Not started. The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.

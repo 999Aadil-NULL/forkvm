@@ -843,6 +843,8 @@ class TNode:
     visible: tuple[int, int] = (0, 0)
     patch: str = ""
     dropped: bool = False
+    used: int = 0  # requests charged while proposing from this node (failed attempts included)
+    path_requests: int = 0  # ADR-018 sensitivity: requests on the path incl. failed attempts at ancestors
 
 
 class SearchV2:
@@ -880,6 +882,7 @@ class SearchV2:
         self.frontier_left = 0
         self._lock = threading.Lock()
         self._seed = s.seed * 1_000_000
+        self._path_at: dict[int, int] = {}  # id(edit) -> path requests when it was proposed
 
     @property
     def spent(self) -> int:
@@ -922,6 +925,7 @@ class SearchV2:
         finally:
             self.client.destroy_env(env)
         root = self._new(None, self.asker.requests, card)
+        root.path_requests = self.asker.requests
         root.node = self.root_node
         root.value = root.V = _value(vis.passed, vis.failed)
         root.visible = (vis.passed, vis.failed)
@@ -972,6 +976,8 @@ class SearchV2:
 
     def _propose(self, s: TNode, k: int) -> tuple[list[tuple[Fn, str, Edit, int]], bool]:
         out: list[tuple[Fn, str, Edit, int]] = []
+        start = self.asker.requests
+        used0 = s.used
         for _ in range(k):
             s.proposed += 1
             try:
@@ -999,8 +1005,10 @@ class SearchV2:
                     extra={"node": s.sid},
                 )
             except Stop as st:
+                s.used = used0 + self.asker.requests - start
                 self.stop = st.reason
                 return out, True
+            s.used = used0 + self.asker.requests - start  # every request from s so far, failed ones too
             line = f"{fn.qualname}: {_short(hyp)} ->"
             if e is None:
                 self.n["rejected"] += 1
@@ -1012,6 +1020,8 @@ class SearchV2:
                 continue
             s.tried.add(ekey)
             out.append((fn, hyp, e, 1 + used))
+            self._path_at[id(e)] = s.path_requests + s.used
+        s.used = used0 + self.asker.requests - start
         return out, False
 
     def _expand(self, s: TNode, props: list[tuple[Fn, str, Edit, int]]) -> list[TNode]:
@@ -1087,6 +1097,7 @@ class SearchV2:
         node = self.client.checkpoint(env)
         child = self._new(s, s.depth + reqs, card)  # only once nothing can crash any more
         child.node, child.patch = node, patch
+        child.path_requests = self._path_at.get(id(e), 0)
         child.value = child.V = _value(vis.passed, vis.failed)
         child.visible = (vis.passed, vis.failed)
         child.candidate = child.submitted = vis.failed == 0
@@ -1100,6 +1111,7 @@ class SearchV2:
                 "visible_passed": vis.passed,
                 "visible_failed": vis.failed,
                 "candidate": child.candidate,
+                "path_requests": child.path_requests,
                 "function": fn.qualname,
                 "hypothesis": hyp,
             }
@@ -1216,6 +1228,7 @@ def run_method_ts(
                 "depth": n.depth,
                 "value": n.value,
                 "submitted": n.submitted,
+                "path_requests": n.path_requests,
                 "resolved": graded.get(n.sid),
                 "patch": n.patch[:20000],
             }
@@ -1224,6 +1237,7 @@ def run_method_ts(
         "type": "result",
         "selected_node": chosen.sid,
         "selected_depth": chosen.depth,
+        "selected_path_requests": chosen.path_requests,
         "resolved": graded[chosen.sid],
         "oracle_any": any(graded.values()),
         "resolved_by_candidate": graded,

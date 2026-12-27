@@ -1,0 +1,17 @@
+# ADR-018 post-hoc follow-up (not pre-registered): tree search with ts.persist on all 90 TS cells
+# of RQ3, compared with the original RQ3 IR-N cells. Frozen with tag harness-v2.3; no further
+# search changes or reruns after this run, whatever the result (ADR-018 "Frozen plan").
+# Run: scripts/agent.sh rq3 --config configs/rq3-ts-persist.toml --no-analyze
+platform = "wsl2-nested-ts-persist" # results/wsl2-nested-ts-persist/rq3/ (separate from RQ3)
+tasks = "all"
+methods = ["TS"]
+budgets = [50000, 100000, 200000]   # as RQ3
+seeds = [0, 1, 2]                   # as RQ3
+steps = 60                          # S_max per kept path (ADR-018: retries are sibling attempts)
+harness = "v2"                      # code tag harness-v2.3 (= v2.2 + ADR-018 behind ts.persist)
+tmax_s = 900                        # as RQ3
+temperature = 0.7                   # v1 only
+
+[ts]
+parallel = 4                        # as RQ3
+persist = true                      # ADR-018

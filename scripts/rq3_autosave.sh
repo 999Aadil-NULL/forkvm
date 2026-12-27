@@ -20,6 +20,7 @@ STATUS="${FORKVM_STATUS:-$HOME/forkvm-experiments.status}"
 LOG="${RQ3_LOG:-$HOME/forkvm-exp-rq3.log}"
 SINCE="${RQ3_SINCE:-2026-12-21T09:47}" # start of the RQ3 chain; earlier status lines are not RQ3
 SAVE_EVERY_S="${SAVE_EVERY_S:-7200}"
+LABEL="${RQ3_LABEL:-RQ3}" # e.g. "RQ3 TS-persist follow-up" (ADR-018)
 POLL_S="${POLL_S:-20}"
 MAX_BYTES=5000000 # raw data over 5 MB is not committed
 export GIT_TERMINAL_PROMPT=0
@@ -88,7 +89,7 @@ PY
 
 # shellcheck source=llm_env.sh
 source scripts/llm_env.sh
-say "rq3 start (autosave, no analysis; log $LOG)"
+say "$LABEL start (autosave, no analysis; config $CONFIG; log $LOG)"
 if [ -n "${RQ3_CMD:-}" ]; then
   bash -c "$RQ3_CMD" >> "$LOG" 2>&1 & # tests only
 else
@@ -101,7 +102,7 @@ while kill -0 "$runner" 2> /dev/null; do
   if [ $(($(date +%s) - last)) -ge "$SAVE_EVERY_S" ]; then
     last="$(date +%s)"
     read -r left total < <(grid_left)
-    collect finished && save "RQ3 raw snapshot, $((total - left)) of $total cells" \
+    collect finished && save "$LABEL raw snapshot, $((total - left)) of $total cells" \
       "M9: run in progress; raw records, status and memory log only. No analysis."
   fi
   sleep "$POLL_S"
@@ -114,11 +115,11 @@ fails=0
 [ -f "$OUT/failures.jsonl" ] && fails="$(wc -l < "$OUT/failures.jsonl")"
 restarts="$(awk -v s="$SINCE" '$1 >= s' "$STATUS" | grep -c 'ollama restarted between cells')"
 if [ "$left" = 0 ]; then state=complete; else state="STOPPED EARLY, resume it"; fi
-say "rq3 $state (runner exit $rc): $((total - left)) of $total cells, $fails failed attempts, $restarts Ollama restarts"
-record "- **RQ3 $state** ($(now), written by \`scripts/rq3_autosave.sh\`): $((total - left)) of $total cells done, $left missing; $fails failed cell attempts (\`failures.jsonl\`); $restarts Ollama restarts between cells; runner exit code $rc. Raw data, status and memory log are in \`$OUT/\`. **Analysis not run.**"
+say "$LABEL $state (runner exit $rc): $((total - left)) of $total cells, $fails failed attempts, $restarts Ollama restarts"
+record "- **$LABEL $state** ($(now), written by \`scripts/rq3_autosave.sh\`): $((total - left)) of $total cells done, $left missing; $fails failed cell attempts (\`failures.jsonl\`); $restarts Ollama restarts between cells; runner exit code $rc. Raw data, status and memory log are in \`$OUT/\`. **Analysis not run.**"
 collect all
 for _ in 1 2 3 4 5; do
-  save "RQ3 ${state%%,*}: $((total - left)) of $total cells" \
+  save "$LABEL ${state%%,*}: $((total - left)) of $total cells" \
     "M9: raw records, status, memory log and HANDOFF run record. No analysis." HANDOFF.md && break
   sleep "${RETRY_S:-300}"
 done

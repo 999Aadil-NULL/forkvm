@@ -706,6 +706,8 @@ def test_ts_persist_keeps_expanding_until_solved(setup: tuple[LocalClient, T.Tas
     r = _ts(client, task, ScriptLLM(_no_gain_then_fix(7)), out, 200_000, persist=True)
     assert r["resolved"] and r["reasons"] == ["solved"] and r["no_gain"] == 7 and r["candidates"] == 1
     assert r["expansions"] > 3  # 3 + 2 + 1, then one proposal per expansion
+    # ADR-018 sensitivity field: localize + 8 (hypothesize, edit) pairs at the root, failed ones included
+    assert r["selected_path_requests"] == 1 + 8 * 2 and r["selected_depth"] == 1 + 2
     rows = _rows(out)
     assert r["tokens"] == sum(
         x["prompt_tokens"] + x["completion_tokens"] for x in rows if x["type"] == "step"
@@ -773,6 +775,8 @@ def test_ts_persist_reaches_depth_two_on_partial_progress(tmp_path: Path, ast_tm
     final = [k for k in kids if k["candidate"]]
     assert final and final[0]["parent"] in {k["node"] for k in partial}
     assert r["max_depth"] > max(k["depth"] for k in partial)
+    parent = next(k for k in partial if k["node"] == final[0]["parent"])
+    assert final[0]["path_requests"] > parent["path_requests"] >= parent["depth"]
     assert r["resolved"] and r["reasons"] == ["solved"]
     assert client.envs == {} and set(client.nodes) == {"task-node"}
 
