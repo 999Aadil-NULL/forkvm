@@ -6,7 +6,8 @@
     "n": 1,
     "budget": 200000,
     "seed": 1,
-    "rollout": 0
+    "rollout": 0,
+    "accepted": []
   },
   "log": "results/wsl2-nested/rq3/raw/ir1-mi-windowed-step-B200000-s1-20261221T151415Z.jsonl",
   "task": "mi-windowed-step",
@@ -125,6 +126,7 @@
     "reproduced": true,
     "differences": [],
     "kept_attempts": [],
+    "accepted_differences": [],
     "served": 60
   }
 }

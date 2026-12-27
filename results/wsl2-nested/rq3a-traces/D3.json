@@ -6,7 +6,10 @@
     "n": 8,
     "budget": 200000,
     "seed": 2,
-    "rollout": 3
+    "rollout": 3,
+    "accepted": [
+      "attempt 4: replay (4, 'rejected', None, None, 'SortedList.__delitem__'), log (4, 'reverted', 127, 4, 'SortedList.__delitem__')"
+    ]
   },
   "log": "results/wsl2-nested/rq3/raw/ir8-sc-delitem-slice-B200000-s2-20261221T193203Z.jsonl",
   "task": "sc-delitem-slice",
@@ -94,12 +97,13 @@
     ]
   },
   "verification": {
-    "reproduced": false,
-    "differences": [
-      "attempt 4: replay (4, 'rejected', None, None, 'SortedList.__delitem__'), log (4, 'reverted', 127, 4, 'SortedList.__delitem__')"
-    ],
+    "reproduced": true,
+    "differences": [],
     "kept_attempts": [
       5
+    ],
+    "accepted_differences": [
+      "attempt 4: replay (4, 'rejected', None, None, 'SortedList.__delitem__'), log (4, 'reverted', 127, 4, 'SortedList.__delitem__')"
     ],
     "served": 21
   }

@@ -1,0 +1,89 @@
+{
+  "format": "forkvm-rq3a-script/1",
+  "trace": "D4",
+  "spec": {
+    "task": "tl-unicode-escape",
+    "n": 8,
+    "budget": 100000,
+    "seed": 0,
+    "rollout": 4,
+    "accepted": []
+  },
+  "log": "results/wsl2-nested/rq3/raw/ir8-tl-unicode-escape-B100000-s0-20261221T111853Z.jsonl",
+  "task": "tl-unicode-escape",
+  "workdir": "/work/tomli",
+  "image": "tierA",
+  "steps": 13,
+  "points": [
+    1,
+    5,
+    10,
+    13
+  ],
+  "ops": {
+    "setup": 4,
+    "steps": 45,
+    "probe": 2
+  },
+  "ops_per_step": [
+    9,
+    1,
+    9,
+    1,
+    0,
+    0,
+    1,
+    6,
+    1,
+    6,
+    1,
+    6,
+    4
+  ],
+  "blob_bytes": 93738,
+  "lifecycle": [
+    [
+      "create_env",
+      "setup"
+    ],
+    [
+      "checkpoint",
+      "setup"
+    ],
+    [
+      "destroy_env",
+      "setup"
+    ],
+    [
+      "spawn x1",
+      "steps"
+    ],
+    [
+      "checkpoint",
+      "steps"
+    ],
+    [
+      "checkpoint",
+      "steps"
+    ],
+    [
+      "destroy_env",
+      "steps"
+    ]
+  ],
+  "log_check": {
+    "requests": 13,
+    "cut_replies": [],
+    "replayable": true,
+    "why_not": []
+  },
+  "verification": {
+    "reproduced": true,
+    "differences": [],
+    "kept_attempts": [
+      1
+    ],
+    "accepted_differences": [],
+    "served": 13
+  }
+}

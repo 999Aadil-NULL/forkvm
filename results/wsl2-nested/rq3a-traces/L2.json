@@ -6,7 +6,8 @@
     "n": 4,
     "budget": 200000,
     "seed": 0,
-    "rollout": 2
+    "rollout": 2,
+    "accepted": []
   },
   "log": "results/wsl2-nested/rq3/raw/ir4-tz-merge-with-B200000-s0-20261221T125447Z.jsonl",
   "task": "tz-merge-with",
@@ -99,6 +100,7 @@
     "kept_attempts": [
       13
     ],
+    "accepted_differences": [],
     "served": 32
   }
 }
