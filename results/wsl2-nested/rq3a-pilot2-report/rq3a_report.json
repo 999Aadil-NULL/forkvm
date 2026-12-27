@@ -1,0 +1,430 @@
+{
+ "latency": [
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 299.284,
+   "ci_lo": 281.729,
+   "ci_hi": 316.839,
+   "min_ms": 281.729,
+   "max_ms": 316.839,
+   "stall_median_ms": 96.69550000000001
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 4544.0585,
+   "ci_lo": 4533.205,
+   "ci_hi": 4554.912,
+   "min_ms": 4533.205,
+   "max_ms": 4554.912,
+   "stall_median_ms": 4241.409
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 541.409,
+   "ci_lo": 491.454,
+   "ci_hi": 591.364,
+   "min_ms": 491.454,
+   "max_ms": 591.364,
+   "stall_median_ms": 186.802
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 210.494,
+   "ci_lo": 202.043,
+   "ci_hi": 218.945,
+   "min_ms": 202.043,
+   "max_ms": 218.945,
+   "stall_median_ms": 55.984
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 3836.4075000000003,
+   "ci_lo": 3418.461,
+   "ci_hi": 4254.354,
+   "min_ms": 3418.461,
+   "max_ms": 4254.354,
+   "stall_median_ms": 3581.734
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 467.2675,
+   "ci_lo": 387.153,
+   "ci_hi": 547.382,
+   "min_ms": 387.153,
+   "max_ms": 547.382,
+   "stall_median_ms": 157.031
+  }
+ ],
+ "contrasts": [
+  {
+   "trace": "L1",
+   "point": 10,
+   "contrast": "c / b",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.06586270841363508,
+     "ci_lo": 0.06185168890200293,
+     "ci_hi": 0.06989293446910078
+    }
+   ],
+   "verdict": "not called different (needs two runs)"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "contrast": "c / a3",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.5527872643417453,
+     "ci_lo": 0.47640539498515294,
+     "ci_hi": 0.6446971639258201
+    }
+   ],
+   "verdict": "not called different (needs two runs)"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "contrast": "c / b",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.05486747692991425,
+     "ci_lo": 0.04749087640567757,
+     "ci_hi": 0.06404782737026984
+    }
+   ],
+   "verdict": "not called different (needs two runs)"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "contrast": "c / a3",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.45047858025649123,
+     "ci_lo": 0.36910786251648764,
+     "ci_hi": 0.5655257740479861
+    }
+   ],
+   "verdict": "not called different (needs two runs)"
+  }
+ ],
+ "costs": [
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "branch_bytes": 7575552.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 8592.0,
+   "rss_kib": 10910.0,
+   "mem_drop_kib": 59346.0,
+   "pss_after_kib": 118088.0,
+   "rss_after_kib": 120406.0,
+   "mem_drop_after_kib": 546738.0,
+   "child_ready_ms": 118.602
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "branch_bytes": 536895488.0,
+   "child_disk_excl_bytes": 200704.0,
+   "pss_kib": 10953.5,
+   "rss_kib": 35408.0,
+   "mem_drop_kib": 515746.0,
+   "pss_after_kib": 88424.0,
+   "rss_after_kib": 143892.0,
+   "mem_drop_after_kib": 708208.0,
+   "child_ready_ms": 74.4065
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "branch_bytes": 1024000.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 21679.0,
+   "rss_kib": 56850.0,
+   "mem_drop_kib": 101484.0,
+   "pss_after_kib": 105812.0,
+   "rss_after_kib": 154554.0,
+   "mem_drop_after_kib": 434940.0,
+   "child_ready_ms": 541.409
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "branch_bytes": 7643136.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 8688.0,
+   "rss_kib": 11008.0,
+   "mem_drop_kib": 63704.0,
+   "pss_after_kib": 117448.0,
+   "rss_after_kib": 119768.0,
+   "mem_drop_after_kib": 543592.0,
+   "child_ready_ms": 97.027
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "branch_bytes": 536895488.0,
+   "child_disk_excl_bytes": 206848.0,
+   "pss_kib": 10962.0,
+   "rss_kib": 35540.0,
+   "mem_drop_kib": 499112.0,
+   "pss_after_kib": 89556.0,
+   "rss_after_kib": 145128.0,
+   "mem_drop_after_kib": 739060.0,
+   "child_ready_ms": 97.1835
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "branch_bytes": 1024000.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 21712.5,
+   "rss_kib": 57080.0,
+   "mem_drop_kib": 75832.0,
+   "pss_after_kib": 108926.5,
+   "rss_after_kib": 157852.0,
+   "mem_drop_after_kib": 457672.0,
+   "child_ready_ms": 467.2675
+  }
+ ],
+ "fidelity": [
+  {
+   "mechanism": "c",
+   "children": 16,
+   "work_eq": 16,
+   "ignored_eq": 16,
+   "status_eq": 16,
+   "index_eq": 16,
+   "tmp_eq": 16,
+   "sentinel_alive": 16,
+   "sentinel_pid_eq": 16,
+   "sentinel_counter_eq": 16,
+   "sentinel_buf_eq": 16,
+   "procs_eq": 16,
+   "next_obs_eq": 16,
+   "next_files_eq": 16,
+   "boot_id_eq": 16,
+   "rng_eq": 0
+  },
+  {
+   "mechanism": "b",
+   "children": 16,
+   "work_eq": 16,
+   "ignored_eq": 16,
+   "status_eq": 16,
+   "index_eq": 16,
+   "tmp_eq": 16,
+   "sentinel_alive": 16,
+   "sentinel_pid_eq": 16,
+   "sentinel_counter_eq": 16,
+   "sentinel_buf_eq": 16,
+   "procs_eq": 16,
+   "next_obs_eq": 16,
+   "next_files_eq": 16,
+   "boot_id_eq": 16,
+   "rng_eq": 0
+  },
+  {
+   "mechanism": "a3",
+   "children": 16,
+   "work_eq": 16,
+   "ignored_eq": 16,
+   "status_eq": 16,
+   "index_eq": 16,
+   "tmp_eq": 16,
+   "sentinel_alive": 0,
+   "sentinel_pid_eq": 0,
+   "sentinel_counter_eq": 0,
+   "sentinel_buf_eq": 0,
+   "procs_eq": 0,
+   "next_obs_eq": 16,
+   "next_files_eq": 16,
+   "boot_id_eq": 16,
+   "rng_eq": 0
+  }
+ ],
+ "planted": [
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  }
+ ],
+ "planted_ok": true,
+ "errors": 0
+}

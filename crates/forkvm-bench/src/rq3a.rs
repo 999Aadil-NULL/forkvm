@@ -6,8 +6,10 @@
 //! - `a3`: 4 × spawn from the base node, then the parent's repo directory and
 //!   `/tmp` are copied in (tar in the parent → host → unpack in each child);
 //! - `a`: 4 cold boots of the task image, each runs the task-node setup and replays 1..t;
-//! - `b`: Full snapshot of the parent (`SnapshotMode::AlwaysFull`), a full copy
-//!   of the memory file per child (`cp --reflink=never`), File-backed load;
+//! - `b`: one Full snapshot of the parent (`SnapshotMode::AlwaysFull`) shared
+//!   by all 4 children: File-backed load (`MAP_PRIVATE` over the one memory
+//!   file, shared page cache) and reflinked disks, as RQ1's `full-file`
+//!   (ADR-019 amendment 2; was a full memory copy per child);
 //! - `c`: ForkVM fork (`Env::fork`: Diff checkpoint + 4 spawns, default backend).
 //!
 //! Every repetition starts from a parent spawned from a node saved at the
@@ -38,7 +40,6 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::AtomicU32;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -820,44 +821,21 @@ fn mech_b(ctx: &mut Ctx, parent: &mut Env) -> io::Result<Branched> {
     ctx.snapshot_mode = SnapshotMode::Auto;
     let node = node?;
     let ctx: &Ctx = ctx;
-    let flat = match node.flat_mem.clone() {
-        Some(f) => f,
-        None => {
-            let _ = node.drop_node(ctx);
-            return Err(io::Error::other("full checkpoint without a flat memory file"));
-        }
-    };
-    let copies: Vec<PathBuf> = (0..FANOUT)
-        .map(|_| forkvm_vmm::util::new_id().map(|id| ctx.data.join("layers").join(format!("rq3a-full-{id}.mem"))))
-        .collect::<io::Result<_>>()?;
-    let r = parallel(ctx, FANOUT, |i| {
+    if node.flat_mem.is_none() {
+        let _ = node.drop_node(ctx);
+        return Err(io::Error::other("full checkpoint without a flat memory file"));
+    }
+    // ADR-019 amendment 2: the 4 children share the one Full snapshot (File
+    // backend maps it MAP_PRIVATE; each child's disk is a reflink copy).
+    let r = parallel(ctx, FANOUT, |_| {
         let ts = Instant::now();
-        let st = Command::new("cp").arg("--reflink=never").arg(&flat).arg(&copies[i]).status()?;
-        if !st.success() {
-            return Err(io::Error::other("cp --reflink=never failed"));
-        }
-        let view = Node {
-            id: node.id.clone(),
-            top_layer: node.top_layer,
-            table: node.table.clone(),
-            flat_mem: Some(copies[i].clone()),
-            parent: None,
-            config: node.config.clone(),
-            fault_trace: None,
-            depth: node.depth,
-            timings: Default::default(),
-            spawns: AtomicU32::new(0),
-        };
-        let env = view.spawn(ctx, MemBackend::File)?;
+        let env = node.spawn(ctx, MemBackend::File)?;
         let ct = ChildTimes { spawn: ts.elapsed(), ready: ts.elapsed(), ..Default::default() };
         Ok((env, ct))
     });
     let (kids, times) = match r {
         Ok(x) => x,
         Err(e) => {
-            for c in &copies {
-                let _ = fs::remove_file(c);
-            }
             let _ = node.drop_node(ctx);
             return Err(e);
         }
@@ -866,9 +844,9 @@ fn mech_b(ctx: &mut Ctx, parent: &mut Env) -> io::Result<Branched> {
         k.ping()?;
     }
     let total = t0.elapsed();
-    let bytes = node.timings.bytes_written + copies.iter().map(|c| allocated(c)).sum::<u64>();
+    let bytes = node.timings.bytes_written;
     let stall = node.timings.parent_stall;
-    Ok(Branched { kids, times, stall, total, bytes, nodes: vec![node], files: copies })
+    Ok(Branched { kids, times, stall, total, bytes, nodes: vec![node], files: vec![] })
 }
 
 fn mech_c(ctx: &Ctx, parent: &mut Env) -> io::Result<Branched> {
@@ -926,6 +904,10 @@ pub struct ChildRow {
     pub times: ChildTimes,
     pub pss_kib: u64,
     pub rss_kib: u64,
+    /// PSS / RSS again after the child has run the next step (lazy loading:
+    /// a Uffd child holds only the pages it has touched).
+    pub pss_after_kib: u64,
+    pub rss_after_kib: u64,
     pub excl_bytes: u64,
     pub fid: Fidelity,
 }
@@ -936,6 +918,7 @@ pub struct RepResult {
     pub bytes: u64,
     pub mem_before_kib: u64,
     pub mem_drop_kib: i64,
+    pub mem_drop_after_kib: i64,
     pub children: Vec<ChildRow>,
     pub planted_file: Option<String>,
 }
@@ -983,6 +966,11 @@ pub fn one_rep(
                     .collect()
             });
             let mut outs = outs.into_iter().collect::<io::Result<Vec<_>>>()?;
+            // second memory reading: parent and children have all run the next step
+            std::thread::sleep(Duration::from_millis(200));
+            let mem_after_next = harness::mem_available_kib();
+            let mem_next: Vec<(u64, u64)> =
+                b.kids.iter().map(|k| (harness::smaps_kib(k.pid, "Pss:"), harness::smaps_kib(k.pid, "Rss:"))).collect();
             let (p_obs, p_files) = outs.remove(0);
             let mut children = vec![];
             for (i, k) in b.kids.iter().enumerate() {
@@ -994,6 +982,8 @@ pub fn one_rep(
                     times: b.times[i],
                     pss_kib: mem[i].0,
                     rss_kib: mem[i].1,
+                    pss_after_kib: mem_next[i].0,
+                    rss_after_kib: mem_next[i].1,
                     excl_bytes: excl,
                     fid,
                 });
@@ -1004,6 +994,7 @@ pub fn one_rep(
                 bytes: b.bytes,
                 mem_before_kib: mem_before,
                 mem_drop_kib: mem_before as i64 - mem_after as i64,
+                mem_drop_after_kib: mem_before as i64 - mem_after_next as i64,
                 children,
                 planted_file,
             })
@@ -1048,6 +1039,9 @@ const HEADER: &[&str] = &[
     "rss_kib",
     "mem_available_before_kib",
     "mem_drop_kib",
+    "pss_after_kib",
+    "rss_after_kib",
+    "mem_drop_after_kib",
     "work_eq",
     "ignored_eq",
     "status_eq",
@@ -1258,6 +1252,9 @@ pub fn run(opts: &Opts) -> io::Result<()> {
                                     c.rss_kib.to_string(),
                                     rr.mem_before_kib.to_string(),
                                     rr.mem_drop_kib.to_string(),
+                                    c.pss_after_kib.to_string(),
+                                    c.rss_after_kib.to_string(),
+                                    rr.mem_drop_after_kib.to_string(),
                                 ]);
                                 for k in CHECKS {
                                     row.push(c.fid.get(k).map_or(String::new(), |b| u8::from(b).to_string()));
@@ -1488,6 +1485,14 @@ mod tests {
                 assert!(r.total > Duration::ZERO);
                 if *m == "c" || *m == "b" {
                     assert!(r.bytes > 0 && r.stall > Duration::ZERO);
+                }
+                for c in &r.children {
+                    assert!(c.pss_after_kib > 0 && c.rss_after_kib > 0, "{m}: PSS after the next step not read");
+                }
+                if *m == "b" {
+                    // amendment 2: one shared Full snapshot, not a memory copy per child
+                    let one = u64::from(pnode.config.mem_mib) << 20;
+                    assert!(r.bytes <= one + one / 4, "b wrote {} bytes, more than one memory image", r.bytes);
                 }
             }
             for m in MECHANISMS {

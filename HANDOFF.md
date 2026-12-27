@@ -2,7 +2,7 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-27, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`); RQ3 analysis done (pilot); ADR-018 follow-up analysed (§7); RQ3a (ADR-019) stopped after the pilot (estimate > 9 h)**; see "Next exact step")
+## Current state (2026-12-27, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`); RQ3 analysis done (pilot); ADR-018 follow-up analysed (§7); RQ3a (ADR-019 + amendments 1–2) full run running**; see "Next exact step")
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. ADR-014 (API model) stopped at its fit check (Groq free tier). Then ADR-015: harness v2 (phase machine + state card, IR and TS), dev set `tasks-dev/`, tag `harness-v2` ("Harness v2 iterations"). Remaining: a new calibration on the frozen 10 with v2 (Aadil decides), RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
@@ -583,20 +583,20 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    No further search changes or reruns after this run, whatever the result. Resume if stopped:
    `RQ3_CONFIG=configs/rq3-ts-persist.toml RQ3_OUT=results/wsl2-nested-ts-persist/rq3 RQ3_LABEL="RQ3 TS-persist follow-up"
    RQ3_SINCE=<launch time> setsid nohup scripts/rq3_autosave.sh > ~/forkvm-autosave-ts.log 2>&1 < /dev/null &`
-4. **RQ3a (ADR-019 + amendment 1) — STOPPED after the pilot: full-run estimate 18.9 h > 9 h limit; waiting for Aadil.**
-   Amendment 1 (`0751210`): traces D1, D3 (one accepted difference: attempt 4 replays `rejected`, log `reverted`), D4
-   (tl-unicode-escape IR-8 100k s0 r4), L1, L2; 26 branch points. Double export: all 5 reproduce and both exports are
-   byte-identical (`f4369a1`, `results/wsl2-nested/rq3a-traces/VERIFY.md`). Pilot (L1, points 10 and 30, every mechanism,
-   warmup 1, reps 2, reps-a2 2, reps-a 1, `--plant`): `results/wsl2-nested/rq3a-pilot-20261227T193305Z.*`, report
-   `results/wsl2-nested/rq3a-pilot-report/`. 13.5 min, 0 error rows, no leaked VMs/processes, planted faults detected for every
-   mechanism, (b) and (c) 16/16 on every fidelity check (rng_eq 0 by design). Launch conditions: errors/leaks PASS, planted PASS,
-   b/c fidelity PASS, **estimate FAIL**. Estimate from pilot wall time per repetition (c ≈ 9 s, a3 ≈ 8 s, b ≈ 21 s, a2 ≈ 5.7 s +
-   1.5 s/step, a ≈ 9 s + 1.3 s/step on L1, per-step cost scaled by each trace's pass-1 time): b, c, a3 × 33 reps × 2 runs × 26
-   points alone ≈ 14.5–17.9 h; total ≈ 18.9 h. Full run **not launched**. `scripts/rq3a_run.sh` (two runs + 2-hourly autosave +
-   HANDOFF record at a `<!-- rq3a-run-record -->` marker, which is not yet in this file) is committed but has not been run.
-   Options for Aadil (each is an ADR-019 amendment, to be made before any full-run data): (A) accept ≈ 19 h; (B) fewer measured
-   reps for b/c/a3 (3 + 10 per run, same estimate model ≈ 8.7 h; 3 + 12 ≈ 9.7 h); (C) fewer branch points (e.g. drop step 1 and the middle points); (D) run 2
-   only for c and b. The analysis suggests questions (TS never searched
+4. **RQ3a (ADR-019 + amendments 1–2) — full run launched in the background** (`scripts/rq3a_run.sh`, status
+   `~/forkvm-rq3a.status`, log `~/forkvm-rq3a.log`; commits/pushes `results/wsl2-nested/rq3a/{raw.tar.xz,status.txt}` every 2 h and
+   at the end writes a record at the marker below). Pilot 1 (`rq3a-pilot-20261227T193305Z`, estimate 18.9 h) → Aadil chose 3 + 10
+   reps and a check of (b). Cause of the slow (b): every child got its own `cp --reflink=never` copy of the 512 MiB memory file
+   (4 × 512 MiB written at once, per-child spawn 7.0–8.5 s) plus the 512 MiB snapshot = 2 560 MiB. Amendment 2: (b) = one Full
+   snapshot shared by the 4 children (File/`MAP_PRIVATE`, reflinked disks, as RQ1 `full-file`; stronger baseline), memory read again
+   after the next step (`pss_after_kib`, `rss_after_kib`, `mem_drop_after_kib`), 10 measured reps. Storage check
+   (`results/storage-check/`, not RQ1/RQ2 data): s-full depth 1 now 1 885 ms median (687–3 787, n 10) vs 513/766 ms published;
+   s-table-pf 159 vs 143/148 ms → full-image writes ≈ 2.5× slower since the move to D:. Pilot 2 (b, c, a3; `rq3a-pilot2-20261227T232642Z`,
+   report `results/wsl2-nested/rq3a-pilot2-report/`): 0 errors, nothing leaked, planted faults detected, b/c 16/16 on every
+   fidelity check; estimate **7.0 h** (≤ 7.8 h). When the run is done: `scripts/agent.sh rq3a_report results/wsl2-nested/rq3a
+   <run1.csv> <run2.csv>` (or `PYTHONPATH=python/forkvm_sdk:python python3 -m agent.rq3a_report …`), results doc, commit, push.
+   If it stopped: the status file says where; rerunning the script starts over (no resume).
+   <!-- rq3a-run-record --> The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
 5. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only. Not started.
@@ -779,6 +779,11 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-27, session 19 (cont., RQ3a amendment 2 and launch):** (b) cause found (per-child memory copies); storage check
+  (full-image writes ≈ 2.5× slower since the D: move); ADR-019 amendment 2; `forkvm-bench rq3a` (b) shared snapshot + memory after
+  the next step, KVM test ×3 (123/140/146 s); `rq3a_report` shows both readings; `rq3a_run.sh` dry-run against a local bare remote
+  (autosave, end record, push OK); pilot 2 passed; full run launched. Cargo 55 passed / 1 ignored. Python 91 passed / 14 skipped in
+  3 of 4 runs; 1 run had 1 failure that did not recur and was not captured (unidentified flake, to look at).
 - **2026-12-27, session 19 (cont., RQ3a amendment 1 and pilot):** ADR-019 amendment 1 (`0751210`); double export identical for
   D1, D3, D4, L1, L2 (`f4369a1`); pilot passed every launch condition except the time estimate (18.9 h > 9 h) → stopped before the
   full run. New `agent.rq3a_report` (pilot report) and `scripts/rq3a_run.sh` (not run). Orchestrator and Ollama not running.

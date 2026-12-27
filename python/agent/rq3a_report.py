@@ -98,7 +98,7 @@ def per_rep(rows: list[dict[str, str]], col: str) -> dict[tuple[str, int, str, s
 def per_child(rows: list[dict[str, str]], col: str) -> dict[Cell, np.ndarray]:
     out: dict[Cell, list[float]] = defaultdict(list)
     for r in rows:
-        if r[col] != "":
+        if r.get(col, "") != "":
             out[(r["trace"], int(r["point"]), r["mechanism"])].append(float(r[col]))
     return {k: np.array(v) for k, v in out.items()}
 
@@ -168,7 +168,17 @@ def contrasts(rows: list[dict[str, str]]) -> list[dict[str, Any]]:
 
 
 def costs(rows: list[dict[str, str]]) -> list[dict[str, Any]]:
-    cols = ("branch_bytes", "child_disk_excl_bytes", "pss_kib", "rss_kib", "mem_drop_kib", "child_ready_ms")
+    cols = (
+        "branch_bytes",
+        "child_disk_excl_bytes",
+        "pss_kib",
+        "rss_kib",
+        "mem_drop_kib",
+        "pss_after_kib",
+        "rss_after_kib",
+        "mem_drop_after_kib",
+        "child_ready_ms",
+    )
     med = {c: per_child(rows, c) for c in cols}
     keys = sorted({k for m in med.values() for k in m}, key=lambda k: (k[0], k[1], mech_order(k[2])))
     out = []
@@ -280,9 +290,13 @@ def report(paths: list[Path]) -> tuple[str, dict[str, Any]]:
     L.append("### Cost per child (medians)")
     L.append("")
     L.append(
-        "| trace | point | mechanism | branch bytes (MiB) | child disk writes (MiB) | PSS (MiB) | RSS (MiB) | MemAvailable drop (MiB) |"  # noqa: E501 - one markdown table row
+        "Memory is read 200 ms after all 4 children answer (ready) and again 200 ms after parent and children have run the next step (after next)."  # noqa: E501 - one markdown line
     )
-    L.append("|---|---|---|---|---|---|---|---|")
+    L.append("")
+    L.append(
+        "| trace | point | mechanism | branch bytes (MiB) | child disk writes (MiB) | PSS ready (MiB) | PSS after next (MiB) | RSS ready (MiB) | RSS after next (MiB) | MemAvailable drop ready (MiB) | MemAvailable drop after next (MiB) |"  # noqa: E501 - one markdown table row
+    )
+    L.append("|---|---|---|---|---|---|---|---|---|---|---|")
     mib = 1 << 20
     for r in cost:
 
@@ -291,7 +305,10 @@ def report(paths: list[Path]) -> tuple[str, dict[str, Any]]:
 
         L.append(
             f"| {r['trace']} | {r['point']} | {r['mechanism']} | {b(r['branch_bytes'], mib)} | "
-            f"{b(r['child_disk_excl_bytes'], mib)} | {b(r['pss_kib'], 1024)} | {b(r['rss_kib'], 1024)} | {b(r['mem_drop_kib'], 1024)} |"  # noqa: E501 - one markdown table row
+            f"{b(r['child_disk_excl_bytes'], mib)} | "
+            f"{b(r['pss_kib'], 1024)} | {b(r['pss_after_kib'], 1024)} | "
+            f"{b(r['rss_kib'], 1024)} | {b(r['rss_after_kib'], 1024)} | "
+            f"{b(r['mem_drop_kib'], 1024)} | {b(r['mem_drop_after_kib'], 1024)} |"
         )
     L.append("")
     L.append("### Fidelity: children matching their parent, per check (measured, non-planted)")

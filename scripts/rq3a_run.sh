@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# RQ3a full run (ADR-019, amendment 1) with autosave. No analysis.
+# RQ3a full run (ADR-019, amendments 1-2) with autosave. No analysis.
 #
 #   setsid nohup scripts/rq3a_run.sh > ~/forkvm-rq3a-autosave.log 2>&1 < /dev/null &
 #
 # Run 1: all five mechanisms (a2, a3, a, b, c), all traces and branch points,
-#        (b), (c), (a3) 3 warm-up + 30, (a2) 3 + 10, (a) 3 repetitions.
-# Run 2: (b), (c), (a3) again, 3 + 30 (ADR-019: two separate full runs).
+#        (b), (c), (a3) 3 warm-up + 10, (a2) 3 + 10, (a) 3 repetitions.
+# Run 2: (b), (c), (a3) again, 3 + 10 (ADR-019: two separate full runs).
 # Needs the data fs mounted, the pass-1 scripts in $FORKVM_DATA/rq3a/traces, no
 # orchestrator or other bench on the machine. Every $SAVE_EVERY_S (default 2 h)
 # commits and pushes results/wsl2-nested/rq3a/{raw.tar.xz,status.txt}; at the end
@@ -31,7 +31,7 @@ bench() { # bench <run> <name> [extra args]
   local run="$1" name="$2"
   shift 2
   sg kvm -c "$BENCH rq3a --host-label wsl2-nested --image tierA --out $RAW --traces $TRACES \
-    --warmup 3 --reps 30 --reps-a2 10 --reps-a 3 --run $run --name $name $*" >> "$LOG" 2>&1
+    --warmup 3 --reps 10 --reps-a2 10 --reps-a 3 --run $run --name $name $*" >> "$LOG" 2>&1
 }
 
 collect() {
