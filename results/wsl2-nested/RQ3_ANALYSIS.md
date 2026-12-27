@@ -181,3 +181,68 @@ In 3 tasks the ranking also included other functions (e.g. `Cache.get` next to `
    not exact replicates.
 5. **Unadjusted multiplicity:** 9 paired comparisons, no correction pre-registered.
 6. **Nested virtualization** (`wsl2-nested`) affects wall times, not resolved rates; wall times are host-specific.
+
+## 6. Diagnosis: why tree search used only 7–27 % of B (post-hoc, 2026-12-27)
+
+Written after the analysis above, from code, git history and the RQ3/dev raw records. No eval task was run. Nothing above
+is changed by it; the pre-registered result stays as reported.
+
+**What ended the search.** `SearchV2.run` (`python/agent/harness.py`, harness v2.2) loops `while frontier`. A node leaves the
+frontier when it is *fully widened*: `if s.proposed >= self.p.k_max: frontier.remove(s)` (ADR-012 (2)); `k_max = 6`, `k0 = 3`,
+`alpha = 0.5` (`tree_search.Params`, ARCHITECTURE §9 defaults; RQ3 set no `ts` overrides). Widening gives the root
+3, then 2 (ceil(3·√2) = 5), then 1 (ceil(3·√3) = 6) proposals, so the root is retired after exactly **3 expansions / 6
+proposals** (observed: 3 expansions in 90/90 cells). Children enter the frontier only if they are **not** candidates
+(`frontier += [c for c in children if not c.candidate]`); a candidate (all visible tests pass) is never expanded. With no
+non-candidate child, the frontier is empty after the root's sixth proposal and the search returns with stop reason
+`frontier`. Requests per cell = 1 localize + ≤ 6 × (hypothesize + edit, + 1 edit retry) = 11–19 (observed median 13); a
+duplicate hypothesis still uses up one of the 6 proposals (median 2 per cell). The token budget B never enters this
+condition, which is why TS tokens are flat across 50k/100k/200k.
+
+**What happens to edits that do not improve the visible tests.** Since ADR-015 amendment 2 (25) (`harness-v2.1`, commit
+`595e892`), an applied edit becomes a child only if it *gains* on the visible tests (`accepts`: more passed, or fewer failed
+with no fewer passed). Otherwise no child is created, no node is checkpointed, and only a history line ("no gain,
+discarded") is added to the parent's card, so later proposals from the same parent see it. Rejected edits (bad SEARCH
+block, compile error) and capped test runs are handled the same way. IR uses the same rule (revert + history line), but
+an IR trajectory then simply asks again from the same state until S_max = 60 requests, B/N, T_max or a full visible pass.
+TS asks again from the same state only until the node's 6 proposals are used up.
+
+**Why the v2 dev check made 84 requests and RQ3 cells 11–19.** The dev TS check (`results/harness-dev/ts-check/`,
+dev-mi-unique-everseen, B 100k) ran on tag `harness-v2` (`dd818e9`), **before** amendment 2. Then every applied edit
+became a child valued by its visible-test fraction: 18 children, **10 of them non-candidates** with value 0.977 (128/131
+passing, *below* the root's 130/131), which entered the frontier and were expanded in turn: 16 expansions, depth 11, stop
+`budget` (97 779 of 100 000 tokens). The dev task starts with 1 failing visible test, like 7 of the 10 eval tasks, so the
+task is not the difference. Amendment 2 removed exactly those non-gain children (to stop TS reaching states IR could never
+keep). Its consequence for the frontier was not measured: iterations 2 (v2.1) and 3 (v2.2) re-ran only IR-1 on the dev
+set (`results/harness-dev/iter2-v2.1/`, `iter3-v2.2/`: IR-1 files only), and the TS unit tests use `k_max = 3` toy
+searches that solve at the root. So: **not a code regression** (the code does what ADR-012 (2) and ADR-015 (25) say), but
+a **rule change whose interaction with ADR-012's retirement rule was never re-validated for TS**.
+
+**Can visible tests show partial progress (depth > 1)?** Under the gain rule, a non-candidate child needs an edit that
+fixes some but not all failing visible tests (or passes more without failing more). Visible counts at the task node
+(RQ3 `reproduce` records) and what RQ3 observed:
+
+| task | visible passed / failed at start | depth > 1 possible under the gain rule | partial progress observed in RQ3 |
+|---|---|---|---|
+| ct-lru-get | 15 / 1 | no | — |
+| ct-ttl-expire | 18 / 1 | no | — |
+| mi-chunked-strict | 535 / 1 | no | — |
+| mi-windowed-step | 534 / 2 | yes (in principle) | none kept (TS: 5 discarded edits had fewer failures but also fewer passes) |
+| sc-bisect-key | 121 / 1 | no | — |
+| sc-delitem-slice | 127 / 4 | yes | IR kept 3 partial edits |
+| tl-tz-offset | 9 / 1 | no | — |
+| tl-unicode-escape | 8 / 2 | yes | IR kept 2 partial edits |
+| tz-merge-with | 45 / 1 | no | — |
+| tz-partition-all | 50 / 1 | no | — |
+
+"No" means one failing visible test: any kept edit makes it pass, so the child is a candidate and is never expanded.
+Depth > 1 is therefore impossible on 7 tasks and possible on 3. That does not make the search short by itself: a search
+whose nodes stay in the frontier keeps proposing from the root (as an IR trajectory keeps retrying) until a candidate, the
+budget, T_max or the depth cap.
+
+**Classification.** **Configuration (a design-rule interaction), not a code bug,** with a task limitation that makes it
+bite. ADR-012 (2) retires a node after k_max = 6 proposals; that was harmless while every proposal made a child (§9 as
+written, and v2 before amendment 2), because children kept the frontier non-empty. ADR-015 (25) made no-gain proposals
+childless; on tasks with one failing visible test (7 of 10) every kept child is a candidate, so the frontier held only the
+root and emptied after 6 proposals. The process gap is that TS was not re-run on the dev set after amendment 2.
+Consequence for RQ3: the arms did not differ "only in search" as ADR-015 (25) intended; TS had a hard cap of 6 proposals
+per node that IR-N trajectories did not have.
