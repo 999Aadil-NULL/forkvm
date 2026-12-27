@@ -1,0 +1,519 @@
+{"disagreeing_actions":0,"kind":"parent_replay","trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 26c45e3f1c018aa52d65ec73c81131772319f8b3462a6fe7f95207c349520589","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 20aed2364098bace child a39b96ea9c115d1e","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child ac5ce3990dc68b1a51805dcda160dac80724f7266cca8c1a7b86d956f88711c2","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 20aed2364098bace child 059dbbe49d40d8e1","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 4ebdc4c456188ff45a6d6907f99faeb2257485614a418c02f7c2966f9fb0ae1e","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 20aed2364098bace child d9fb7b27c4346fb5","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 57824ada085051fa1f2e5e057f9455bba6b1ed13da5ad8b8ebcc3cf8bfea6af2","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 20aed2364098bace child dadf246414862287","mechanism":"a2","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":0,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":0,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"procs_eq","child":0,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 88ad8a139d63733b child 4d55c75a8150f260","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 88ad8a139d63733b child 328415a38c7e2e52","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":2,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":2,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"procs_eq","child":2,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 88ad8a139d63733b child 758d695cef4e9d06","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":3,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":3,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"procs_eq","child":3,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 88ad8a139d63733b child 26918786ce1d1e21","mechanism":"a3","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"index_eq","child":0,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"206f69ab2c93c69aa730cd22ddefcab23d32334395f9ee1fef9860c21e7b157b\"]","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent 723 child 722","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 88a30f10dd545ed9d8954c8c4625e06e1130ff945e732e809f7034fe112e173c","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":0,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child f0df401b-28e7-46f4-a6e6-5629d62b458d","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 07713257216f2a09 child 144755a6f4d43209","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"index_eq","child":1,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"063711441e44b2300170b00c70aa0a40e6823e8edcd43863d04e5db97b231450\"]","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child e421a9ccc2b9b1eaa32dbaf9a12e854f59b89c400ab9a49a7952550ff18a1094","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":1,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child bfe5211c-c43b-4d80-a104-15baeb2faec3","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 07713257216f2a09 child 59140c4d65a6448b","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"index_eq","child":2,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"9034975426e88bb086809a280c968e98a5fc025ea31d299761a3ebf5e240a560\"]","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent 723 child 722","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 8a7fc107805c3795c362215d93eee1f15b20802967906d4aaa09f8878716a697","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":2,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 7c8a1648-0be7-47f6-968b-73658609876e","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 07713257216f2a09 child f76b8be50609db5c","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"index_eq","child":3,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"150c196c43962e016ff8db456279452d55ce3c810cf56703793d32bf28f4e4bb\"]","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent 723 child 724","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 56b3d51c51551d01404e9f166fee933cd8584e5cc1287e1f3a220ec710e7275d","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":3,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 0d110c6b-ecbc-43a2-b026-4b32facb1531","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 07713257216f2a09 child 2664eb91cbcb53d7","mechanism":"a","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent e73514d676b7a5a0 child cf2743255e323709","mechanism":"b","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent e73514d676b7a5a0 child 4f5e4dfe41db0cdb","mechanism":"b","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent e73514d676b7a5a0 child 34b2a83b13b84cf2","mechanism":"b","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent e73514d676b7a5a0 child e1f7aac6ca730ed2","mechanism":"b","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent dac1eb5d3657de8e child 16d1d920f789a645","mechanism":"c","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent dac1eb5d3657de8e child 698a881ce406940c","mechanism":"c","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent dac1eb5d3657de8e child be201fcee24c6e31","mechanism":"c","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent dac1eb5d3657de8e child 6a99030f6cd51a24","mechanism":"c","planted":false,"point":10,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child e9c17a4bb7921fc8973c4af76f1c5de6da9bd45efdcd008d0f84f0505b2117b2","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 0042071cc0a26dc3 child 6ec19a9cdf837730","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 5a4696468f1635e9c8c5aecacfd7b5faea472b7fe851e7e68d04ad92d439deeb","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 0042071cc0a26dc3 child 6b4fa9c325129234","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child cc5556d2d9f8d8b0b050e877c28236a45beea7f95af7d3c2d7eb84620665682f","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 0042071cc0a26dc3 child a81a5f2a80f731e0","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 5b7cef737eafba01ba01fb62ee2e71ba9cb3d0051b37324bd575e552453de8bf","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 0042071cc0a26dc3 child ad8ba1e41fa35d6e","mechanism":"a2","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":0,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":0,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"procs_eq","child":0,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent d032d20a4c722581 child 3fdcdfa0237f0e07","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent d032d20a4c722581 child 8813248bf263d9ee","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":2,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":2,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"procs_eq","child":2,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent d032d20a4c722581 child 21ebf2240094c9ef","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":3,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":3,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"procs_eq","child":3,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent d032d20a4c722581 child 51a5539e06ae86b7","mechanism":"a3","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent a0e0df620a6f0431 child 51adb3308ab790e9","mechanism":"b","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent a0e0df620a6f0431 child a9075376ae0b500a","mechanism":"b","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent a0e0df620a6f0431 child 97d6b3bda7fc0e17","mechanism":"b","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent a0e0df620a6f0431 child bfefef3526ff9360","mechanism":"b","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 4807dc104f25e6f8 child ab25515840bba6c3","mechanism":"c","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 4807dc104f25e6f8 child fc5cdfab40a65fa7","mechanism":"c","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 4807dc104f25e6f8 child dda70e60073f5520","mechanism":"c","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 4807dc104f25e6f8 child 7ce3a8deff8a4f1a","mechanism":"c","planted":false,"point":10,"rep":"1","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child f8b594297cebcb0690674f366c51e3058b833e8624be00240af1498c21e56627","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent bf7f5f4cb9f5db3e child f7710c45daf2ef93","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 31244680739be22c17b2f0ef728f91df419f41a88cae229682de8dc01663141b","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent bf7f5f4cb9f5db3e child 196b7baf13959edc","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 60f338bb6fe7a89426eaa451b5e4b9041dd335bc0a6e23a6fb9e035e41c47003","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent bf7f5f4cb9f5db3e child 71bc38d0d5d27dda","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child fab3dff81dc549eb8b78c196925936fffe75aa31d5d3735fc522aa2260ddfebd","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent bf7f5f4cb9f5db3e child 7cb2ee7eff0f8498","mechanism":"a2","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":0,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":0,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"procs_eq","child":0,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent fda106c6535269d2 child ffc12984a3636ab5","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent fda106c6535269d2 child 3924baab3c248546","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":2,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":2,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"procs_eq","child":2,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent fda106c6535269d2 child fe1e21945a721317","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":3,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":3,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"procs_eq","child":3,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent fda106c6535269d2 child c7c20ea7087c7e64","mechanism":"a3","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 2c7fdb581b2092e7 child 22fd5897a1cdb6b6","mechanism":"b","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 2c7fdb581b2092e7 child 396ca565496622a1","mechanism":"b","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 2c7fdb581b2092e7 child 45c6ad5864b52fc6","mechanism":"b","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 2c7fdb581b2092e7 child 957147497b507b3c","mechanism":"b","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 3bf548e1aa4e491a child fd87f3d12d424aae","mechanism":"c","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 3bf548e1aa4e491a child e95d9612b8d60848","mechanism":"c","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 3bf548e1aa4e491a child 2fc3eb6ac910986b","mechanism":"c","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 3bf548e1aa4e491a child e859103724505442","mechanism":"c","planted":false,"point":10,"rep":"2","run":1,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child f4b832b959d70ac128dab3173fd11d2cc2dba0287ff31bcfbd968ff9bff2d248","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 52afc748b80f775c child 700f0c3108368a27","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"10\") child None","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 52afc748b80f775c child 86030b1bec8cbd18","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 94a9443bbff5e8bb422b38571a283b8194f34baeeac30da9dbb13b03a699a03b","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 52afc748b80f775c child d78527f562c22c30","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 33471f8d3aae44abf6190d88f36ac15c24fbfcbb3a1584827e25b589cc92ef63","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 52afc748b80f775c child 5e31e4839ae0e2ff","mechanism":"a2","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"a2","point":10,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":0,"detail":"no answer from the sentinel","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":0,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":0,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 798ecd8d26241632 child 5786c8316b583b90","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 798ecd8d26241632 child c0e272b95b37eb8b","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":2,"detail":"no answer from the sentinel","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":2,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":2,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 798ecd8d26241632 child 30f3d783606cd1de","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":3,"detail":"no answer from the sentinel","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":3,"detail":"parent Some(\"10\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":3,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 798ecd8d26241632 child e10abe6c6a7c9118","mechanism":"a3","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"a3","point":10,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"index_eq","child":0,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"1869d6aed46289ec9c0bd319eac6aec31ddb81a3a168a21fd033370e08fff942\"]","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent 723 child 722","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child c97cb968f9c26828d4da5063e33e12b88b09f87ccf97399fad94b20559147186","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":0,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 4e23f40f-35f9-4bdb-8156-3dad96e578bd","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent ee4af8f2cbeb2cd6 child d76e9309aa53bde8","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"index_eq","child":1,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"b236bdff03a77bcd2b6f4079d4d78a6dc75f4802048b067fa161adb3aae7d77b\"]","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"10\") child None","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":1,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child d61924d3-c401-4078-91ae-9a171e377dd8","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent ee4af8f2cbeb2cd6 child 9f761b585650be97","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"index_eq","child":2,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"305eb818006e808f05e64166cd3e66e6c28f5fdb13dad173bf298f52d4ec5e33\"]","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent 723 child 722","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 454fa0cee6022fd5fa12e6a6c33c02f29dcc41cc9ab9cfca6a0893d40317534e","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":2,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 62e34da1-8f70-44c8-b4f3-b6ab3d993d67","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent ee4af8f2cbeb2cd6 child 36d6a062cbc55493","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"index_eq","child":3,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"9553f08aa84fa1a578d18244cf2ca22a7575521a64f924923815597c59b0ae72\"]","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent 723 child 722","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 3d3a42ccfbf51c60c748b58c333fa3905c6e7d7eda071c3ea53341686d4fe7a4","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":3,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 60eebd31-5edf-4b12-8967-134275aae3c2","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent ee4af8f2cbeb2cd6 child ccbc21fa4cf6af9d","mechanism":"a","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"a","point":10,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 12f28fff28d5b47f child b7d2673d8e34bccc","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"10\") child None","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 12f28fff28d5b47f child 06456f17a6c20452","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 12f28fff28d5b47f child 055d6d3f6851879f","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 12f28fff28d5b47f child 61d44af7b592c45d","mechanism":"b","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"b","point":10,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent be497c47e3306a29 child 068b0b6b536f43a6","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"10\") child None","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent be497c47e3306a29 child 62f89a88e6238525","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent be497c47e3306a29 child 77760cabc8290fc7","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent be497c47e3306a29 child 6a569daf35d8a40b","mechanism":"c","planted":true,"point":10,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"c","point":10,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 30274dba1341fa4ed85b9dca3b8f426e343f8aec2bf369f966511450768b7a4c","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent edc4de77c49b9146 child 4cf5c4521e9a62a8","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 183eb0bfe63783979f83f4a5346b4371542432c814d7dbe8404d20f7265b4561","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent edc4de77c49b9146 child 25e7bc3f55ac0434","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child c14466390fcfe4d4df844bcfcf034884be9d68f8748eb9b3adae2012f0c061bd","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent edc4de77c49b9146 child d69c3171b011a559","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 8fffb4cbf62b4a8724f00678d3f57142d68029ffbb668bb5fff2867a9d765d3a","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent edc4de77c49b9146 child aafaaff84cbb193b","mechanism":"a2","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":0,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":0,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"procs_eq","child":0,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 20ebbdb6ed3265fb child 9de6895718743a7d","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 20ebbdb6ed3265fb child 9ee7eb86a952b11d","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":2,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":2,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"procs_eq","child":2,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 20ebbdb6ed3265fb child 1af7a3d9c4decdaf","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":3,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":3,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"procs_eq","child":3,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 20ebbdb6ed3265fb child 3fae8c31b683eb65","mechanism":"a3","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"index_eq","child":0,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"851f76686597c2960a35657b7c83e6a680759e3f0604bf1bbff19af071ba767d\"]","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 19f6d355db3d13df9979f5854db071e8a826775a27029d709d55b4af48354f99","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":0,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 809cf800-506a-40ea-9b03-e40bb3f6e978","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 319a6d91a71d028c child 2824fbdddae49246","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"index_eq","child":1,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"2ce79cb32f3bda0af328b93a3700b0bbd775a6ce3bcae8ecaea7511be46fcfab\"]","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent 723 child 721","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 552f85d1c9d4fdd1c591098f6f18296f4cb74f7611851cc29ae02f1baeced344","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":1,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 0496326c-9b57-4fcd-a6fb-cf26be7750f6","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 319a6d91a71d028c child df8b12dcb494ff6a","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"index_eq","child":2,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"76b546023628f723b342ec6330a4ef61f27d970dda288efb6c4fd9006ae609ee\"]","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 3201369cf2a4b5348159772f832d92211c83200f354d474b5adb2bebc61a0de9","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":2,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child cbed510e-e6ec-4ed0-8afe-43b4b458faf6","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 319a6d91a71d028c child c0ccee71755aa4f2","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"index_eq","child":3,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"19ce826da02943047fb186c3bd46049e3e5d515deca91d57f4a6562e25e84c26\"]","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 7c118b326f187d267524823ef93d8b5c7924e357f984f7c20e23414e0f6b8fc3","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":3,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child b42cda5b-4966-42bf-b8a5-4679b9cf4bb5","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 319a6d91a71d028c child fc7aadb4c5d4a990","mechanism":"a","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent a0578cd1eb85cb63 child bb2255606a9b0542","mechanism":"b","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent a0578cd1eb85cb63 child 9b6fff45260c14ca","mechanism":"b","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent a0578cd1eb85cb63 child 6a469078495dad11","mechanism":"b","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent a0578cd1eb85cb63 child 86dabeebdc91a7c3","mechanism":"b","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 33afefacfb264791 child f36b93a7c96bdbb0","mechanism":"c","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 33afefacfb264791 child 2500a6015adb2283","mechanism":"c","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 33afefacfb264791 child 47b3578298fc3b62","mechanism":"c","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 33afefacfb264791 child 05d02afb249057c6","mechanism":"c","planted":false,"point":30,"rep":"0","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 6920c35fe9326637673a2e4744f816162ba2ba5ab1dd9d6c92760b7ab7f325ea","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 4f3fba4a0737aba9 child f37b1fe57c5c609e","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 3de256e2812132a4b67ed1ca43e8550f1253712d85b3a0f3332c84c2b23e9ac0","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 4f3fba4a0737aba9 child 54e0fa5328687393","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 6bb78e15d24d615a150c8c6d19220314d58485a434cd129bea842fb139591e31","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 4f3fba4a0737aba9 child 63f5bf0ad7cc10ad","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 473612f93225e2b42216571caad45e6074f07f687df3501650c11d29b1869479","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 4f3fba4a0737aba9 child 3eeff73047d60aa0","mechanism":"a2","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":0,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":0,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"procs_eq","child":0,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 11f951455b8f3f6b child c2b3add7e85fb58a","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 11f951455b8f3f6b child afd8b04a6bc57291","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":2,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":2,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"procs_eq","child":2,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 11f951455b8f3f6b child 446703ddaf1b437e","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":3,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":3,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"procs_eq","child":3,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 11f951455b8f3f6b child e90d96094d5ba2c9","mechanism":"a3","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 023d168a0ced1fd8 child 71a1a6450e579fc5","mechanism":"b","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 023d168a0ced1fd8 child 50fac4bd5480d8e5","mechanism":"b","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 023d168a0ced1fd8 child c5d58df6d3df626d","mechanism":"b","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 023d168a0ced1fd8 child b3d98964979ea87f","mechanism":"b","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 2897a0afcf466013 child b5a6cd57c04819c6","mechanism":"c","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 2897a0afcf466013 child bc327bef3017ab34","mechanism":"c","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 2897a0afcf466013 child a48bd7f66de4176b","mechanism":"c","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 2897a0afcf466013 child b306ebd22813ef4e","mechanism":"c","planted":false,"point":30,"rep":"1","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 45575cf97414df7d248472a9320ef5d776d6792c1f724d8fa62000b8c7b4db58","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 8d688d19d0371276 child 7b8d0553d5be2701","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child bdc480232bf733cf8fd35f00dc4929e953dfaec79f69804d2acea3612541545e","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 8d688d19d0371276 child 67fdf129fe342ce4","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child db051e362e5da307284689fd70b4ae3c0ab97c67d6b8fd0fb1ce4ccfaec987b4","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 8d688d19d0371276 child 74d952969f21c871","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 09f9d40f302ca7c129dba9dda9eb194bb122b67e39ee5a81b2748d175d096556","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 8d688d19d0371276 child 9ec15e1298de8dbc","mechanism":"a2","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":0,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":0,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"procs_eq","child":0,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 153e95712b293553 child 2a78a4d0d0d7078f","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 153e95712b293553 child 89fcca5ce4688a24","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":2,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":2,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"procs_eq","child":2,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 153e95712b293553 child 7e58367e97173e44","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":3,"detail":"no answer from the sentinel","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":3,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"procs_eq","child":3,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 153e95712b293553 child 97167c34c1be4260","mechanism":"a3","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent d39f23788c04c51d child c76de3675be73a13","mechanism":"b","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent d39f23788c04c51d child 7d899994db602cfc","mechanism":"b","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent d39f23788c04c51d child 37b67fe05a5b9557","mechanism":"b","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent d39f23788c04c51d child 82f6b5b11c5fe1eb","mechanism":"b","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 535172805cee000a child d558385c1662439d","mechanism":"c","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 535172805cee000a child ac89f50b9b65bd83","mechanism":"c","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 535172805cee000a child ccf7fe0c656a668d","mechanism":"c","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 535172805cee000a child 0270bfae5a90b1af","mechanism":"c","planted":false,"point":30,"rep":"2","run":1,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child e39886994e3324bec6cfe4764c66c9811b1049b080d1d32f8ec14978a1500fb5","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 0a5f4ec1bbfa9a9c child 748cd0e235b75e98","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"30\") child None","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 0a5f4ec1bbfa9a9c child b01f2755fab02d10","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 1d80c2042d7ef65467265bb9217dd9d8233ebffed4fd514edced60791bb96692","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 0a5f4ec1bbfa9a9c child e8484c6b50c18646","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child da7fcdc6af57ff4c9c8bf1b154eee5000b516b60536b3cbdc74cd8662750fbe5","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 0a5f4ec1bbfa9a9c child fb80fe3155609f9f","mechanism":"a2","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"a2","point":30,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":0,"detail":"no answer from the sentinel","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":0,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":0,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 3d7320c5dec2941a child da40e88621bc8d6c","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 3d7320c5dec2941a child 6be310b662c743fe","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":2,"detail":"no answer from the sentinel","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":2,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":2,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 3d7320c5dec2941a child 67253bdbab676b99","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":3,"detail":"no answer from the sentinel","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent Some(\"723\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":3,"detail":"parent Some(\"30\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":3,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 3d7320c5dec2941a child cd497088a2e2a8cb","mechanism":"a3","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"a3","point":30,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":0,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"index_eq","child":0,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"6bb6f35dc38d7473ac225d730ed900d86f4d2309573444e24c83c34c50fb5385\"]","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":0,"detail":"parent 723 child 722","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":0,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 1caab081f6b85ddcd5a84c44aebeb9f522cf8ae7e1f30205f10124302a3ffc17","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":0,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child ee03d4dc-ea8b-4102-a70c-321e49b0dcde","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 8968468fa364401e child 19bb355dd21fd684","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":1,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"index_eq","child":1,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"cdb1103d59aff534944ed1550332b565b2c10148b9b8b311572c78a18a03c558\"]","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"30\") child None","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":1,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 0c1440b6-b678-41ae-966d-ae17d7a58fb2","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 8968468fa364401e child a59cb1aa348e6c25","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":2,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"index_eq","child":2,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"9925067be258005829cb3cf278a15a108a7026fa6338c7ea7ba13bd2bc237e42\"]","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":2,"detail":"parent 723 child 722","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":2,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 6aa03ddc18fd7ecc13aa4c86f10ad30d7be5a20cc3ade2305a7a9b29a0e98efa","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":2,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child 45759af3-dde9-4a84-8c20-afe8d4ddc48c","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 8968468fa364401e child d64ac97fac34fece","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"ignored_eq","child":3,"detail":"~more_itertools/__pycache__/more.cpython-312.pyc","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"index_eq","child":3,"detail":"parent [\"588c5fe5b70224d8c0ef5905fdb4d9b06600e0e89c719260594d560c972deff0\"] child [\"05c99b2caf64d27913baa1d154086d66ba9e73aa6a73e5fd11de3fa593f830c6\"]","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":3,"detail":"parent 723 child 722","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":3,"detail":"parent 4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26 child 5a588230f0263c061c48a259e46f63e3f4118989ca6d7d20e99be12b7e37e7e6","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"boot_id_eq","child":3,"detail":"parent c147bc04-0921-49b4-b549-43d810fc24dc child bc2286f0-2139-4317-9bc3-f4ede8d2709c","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 8968468fa364401e child 9baf7e5eaf434532","mechanism":"a","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"a","point":30,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent f27cfe4873431976 child 11cade4d2271461b","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"30\") child None","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent f27cfe4873431976 child 5db545f447487be6","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent f27cfe4873431976 child ce6699d4e87d041a","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent f27cfe4873431976 child 11b52da2a3c9afa1","mechanism":"b","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"b","point":30,"trace":"L1"}
+{"check":"work_eq","child":0,"detail":"~docs/conf.py","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"status_eq","child":0,"detail":"parent [\" M more_itertools/more.py\"] child [\" M docs/conf.py\", \" M more_itertools/more.py\"]","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":0,"detail":"parent 4e2553442b129041 child 47db0d5abfd8e401","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"next_files_eq","child":0,"detail":"~docs/conf.py","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_alive","child":1,"detail":"no answer from the sentinel","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_pid_eq","child":1,"detail":"parent Some(\"723\") child None","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_counter_eq","child":1,"detail":"parent Some(\"30\") child None","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"sentinel_buf_eq","child":1,"detail":"parent Some(\"4358d63b1ec752a68dfe93afc605e81f240e94948cadccd051e02ee7366a2d26\") child None","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"procs_eq","child":1,"detail":"only in parent [\"python3 /run/rq3a/sentinel.py \"]; only in child []","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":1,"detail":"parent 4e2553442b129041 child d857480ab36d11df","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":2,"detail":"parent 4e2553442b129041 child dfd47341cca1024d","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"check":"rng_eq","child":3,"detail":"parent 4e2553442b129041 child 6caaf21c97e27e59","mechanism":"c","planted":true,"point":30,"rep":"plant","run":1,"trace":"L1"}
+{"changed_file_child0":"docs/conf.py","killed_sentinel_child":1,"kind":"planted","mechanism":"c","point":30,"trace":"L1"}

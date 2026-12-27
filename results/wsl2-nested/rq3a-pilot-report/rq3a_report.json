@@ -1,0 +1,696 @@
+{
+ "latency": [
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 317.978,
+   "ci_lo": 268.355,
+   "ci_hi": 367.601,
+   "min_ms": 268.355,
+   "max_ms": 367.601,
+   "stall_median_ms": 117.32249999999999
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 11879.1905,
+   "ci_lo": 9230.27,
+   "ci_hi": 14528.111,
+   "min_ms": 9230.27,
+   "max_ms": 14528.111,
+   "stall_median_ms": 2384.1400000000003
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 512.186,
+   "ci_lo": 481.932,
+   "ci_hi": 542.44,
+   "min_ms": 481.932,
+   "max_ms": 542.44,
+   "stall_median_ms": 170.1
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a2",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 15107.075,
+   "ci_lo": null,
+   "ci_hi": null,
+   "min_ms": 14862.191,
+   "max_ms": 15351.959,
+   "stall_median_ms": 0.0
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a",
+   "run": "1",
+   "reps": 1,
+   "median_ms": 19028.73,
+   "ci_lo": null,
+   "ci_hi": null,
+   "min_ms": 19028.73,
+   "max_ms": 19028.73,
+   "stall_median_ms": 0.0
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 287.5555,
+   "ci_lo": 248.224,
+   "ci_hi": 326.887,
+   "min_ms": 248.224,
+   "max_ms": 326.887,
+   "stall_median_ms": 122.077
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 10269.2765,
+   "ci_lo": 9208.774,
+   "ci_hi": 11329.779,
+   "min_ms": 9208.774,
+   "max_ms": 11329.779,
+   "stall_median_ms": 2864.62
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 560.937,
+   "ci_lo": 503.564,
+   "ci_hi": 618.31,
+   "min_ms": 503.564,
+   "max_ms": 618.31,
+   "stall_median_ms": 193.7875
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a2",
+   "run": "1",
+   "reps": 2,
+   "median_ms": 44176.9405,
+   "ci_lo": null,
+   "ci_hi": null,
+   "min_ms": 42042.587,
+   "max_ms": 46311.294,
+   "stall_median_ms": 0.0
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a",
+   "run": "1",
+   "reps": 1,
+   "median_ms": 41944.465,
+   "ci_lo": null,
+   "ci_hi": null,
+   "min_ms": 41944.465,
+   "max_ms": 41944.465,
+   "stall_median_ms": 0.0
+  }
+ ],
+ "contrasts": [
+  {
+   "trace": "L1",
+   "point": 10,
+   "contrast": "c / b",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.026767648856207835,
+     "ci_lo": 0.018471431007100646,
+     "ci_hi": 0.039825595567626944
+    }
+   ],
+   "verdict": "not called different (needs two runs)"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "contrast": "c / a3",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.6208252470782099,
+     "ci_lo": 0.49471830985915494,
+     "ci_hi": 0.7627652863889511
+    }
+   ],
+   "verdict": "not called different (needs two runs)"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "contrast": "c / a2",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.02104828366841364,
+     "ci_lo": null,
+     "ci_hi": null
+    }
+   ],
+   "verdict": "descriptive"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "contrast": "c / a",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.016710416302086372,
+     "ci_lo": null,
+     "ci_hi": null
+    }
+   ],
+   "verdict": "descriptive"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "contrast": "c / b",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.028001534480058064,
+     "ci_lo": 0.021908988692542014,
+     "ci_hi": 0.035497341991452935
+    }
+   ],
+   "verdict": "not called different (needs two runs)"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "contrast": "c / a3",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.5126342173898316,
+     "ci_lo": 0.40145558053403635,
+     "ci_hi": 0.6491468810320038
+    }
+   ],
+   "verdict": "not called different (needs two runs)"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "contrast": "c / a2",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.00650917643334762,
+     "ci_lo": null,
+     "ci_hi": null
+    }
+   ],
+   "verdict": "descriptive"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "contrast": "c / a",
+   "runs": [
+    {
+     "run": "1",
+     "ratio": 0.006855624454859539,
+     "ci_lo": null,
+     "ci_hi": null
+    }
+   ],
+   "verdict": "descriptive"
+  }
+ ],
+ "costs": [
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "branch_bytes": 7516160.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 8836.0,
+   "rss_kib": 11156.0,
+   "mem_drop_kib": 82460.0,
+   "child_ready_ms": 130.668
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "branch_bytes": 2684379136.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 34514.0,
+   "rss_kib": 36834.0,
+   "mem_drop_kib": 434496.0,
+   "child_ready_ms": 9427.136999999999
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "branch_bytes": 1024000.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 21444.0,
+   "rss_kib": 56490.0,
+   "mem_drop_kib": 115550.0,
+   "child_ready_ms": 512.186
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a2",
+   "branch_bytes": 0.0,
+   "child_disk_excl_bytes": 30937088.0,
+   "pss_kib": 399617.0,
+   "rss_kib": 469094.0,
+   "mem_drop_kib": 1558158.0,
+   "child_ready_ms": 15085.312000000002
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a",
+   "branch_bytes": 0.0,
+   "child_disk_excl_bytes": 32589824.0,
+   "pss_kib": 521031.0,
+   "rss_kib": 523248.0,
+   "mem_drop_kib": 2055368.0,
+   "child_ready_ms": 18975.746
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "branch_bytes": 8751104.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 8574.0,
+   "rss_kib": 10894.0,
+   "mem_drop_kib": 69614.0,
+   "child_ready_ms": 107.298
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "branch_bytes": 2684379136.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 34442.0,
+   "rss_kib": 36762.0,
+   "mem_drop_kib": 582034.0,
+   "child_ready_ms": 7188.5105
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "branch_bytes": 1024000.0,
+   "child_disk_excl_bytes": 0.0,
+   "pss_kib": 21518.5,
+   "rss_kib": 56654.0,
+   "mem_drop_kib": 105218.0,
+   "child_ready_ms": 560.937
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a2",
+   "branch_bytes": 0.0,
+   "child_disk_excl_bytes": 31735808.0,
+   "pss_kib": 400314.5,
+   "rss_kib": 469868.0,
+   "mem_drop_kib": 1456326.0,
+   "child_ready_ms": 44076.239499999996
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a",
+   "branch_bytes": 0.0,
+   "child_disk_excl_bytes": 33824768.0,
+   "pss_kib": 520105.0,
+   "rss_kib": 522322.0,
+   "mem_drop_kib": 2026564.0,
+   "child_ready_ms": 41894.27250000001
+  }
+ ],
+ "fidelity": [
+  {
+   "mechanism": "c",
+   "children": 16,
+   "work_eq": 16,
+   "ignored_eq": 16,
+   "status_eq": 16,
+   "index_eq": 16,
+   "tmp_eq": 16,
+   "sentinel_alive": 16,
+   "sentinel_pid_eq": 16,
+   "sentinel_counter_eq": 16,
+   "sentinel_buf_eq": 16,
+   "procs_eq": 16,
+   "next_obs_eq": 16,
+   "next_files_eq": 16,
+   "boot_id_eq": 16,
+   "rng_eq": 0
+  },
+  {
+   "mechanism": "b",
+   "children": 16,
+   "work_eq": 16,
+   "ignored_eq": 16,
+   "status_eq": 16,
+   "index_eq": 16,
+   "tmp_eq": 16,
+   "sentinel_alive": 16,
+   "sentinel_pid_eq": 16,
+   "sentinel_counter_eq": 16,
+   "sentinel_buf_eq": 16,
+   "procs_eq": 16,
+   "next_obs_eq": 16,
+   "next_files_eq": 16,
+   "boot_id_eq": 16,
+   "rng_eq": 0
+  },
+  {
+   "mechanism": "a3",
+   "children": 16,
+   "work_eq": 16,
+   "ignored_eq": 16,
+   "status_eq": 16,
+   "index_eq": 16,
+   "tmp_eq": 16,
+   "sentinel_alive": 0,
+   "sentinel_pid_eq": 0,
+   "sentinel_counter_eq": 0,
+   "sentinel_buf_eq": 0,
+   "procs_eq": 0,
+   "next_obs_eq": 16,
+   "next_files_eq": 16,
+   "boot_id_eq": 16,
+   "rng_eq": 0
+  },
+  {
+   "mechanism": "a2",
+   "children": 16,
+   "work_eq": 16,
+   "ignored_eq": 0,
+   "status_eq": 16,
+   "index_eq": 16,
+   "tmp_eq": 16,
+   "sentinel_alive": 16,
+   "sentinel_pid_eq": 16,
+   "sentinel_counter_eq": 16,
+   "sentinel_buf_eq": 0,
+   "procs_eq": 16,
+   "next_obs_eq": 16,
+   "next_files_eq": 16,
+   "boot_id_eq": 16,
+   "rng_eq": 0
+  },
+  {
+   "mechanism": "a",
+   "children": 8,
+   "work_eq": 8,
+   "ignored_eq": 0,
+   "status_eq": 8,
+   "index_eq": 0,
+   "tmp_eq": 8,
+   "sentinel_alive": 8,
+   "sentinel_pid_eq": 4,
+   "sentinel_counter_eq": 8,
+   "sentinel_buf_eq": 0,
+   "procs_eq": 8,
+   "next_obs_eq": 8,
+   "next_files_eq": 8,
+   "boot_id_eq": 0,
+   "rng_eq": 0
+  }
+ ],
+ "planted": [
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a2",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a2",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a2",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a3",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "a",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "b",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 10,
+   "mechanism": "c",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a2",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a2",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a2",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a3",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "a",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "b",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "child": 0,
+   "work_eq": "0",
+   "sentinel_alive": "1"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "child": 1,
+   "work_eq": "1",
+   "sentinel_alive": "0"
+  },
+  {
+   "trace": "L1",
+   "point": 30,
+   "mechanism": "c",
+   "child": 2,
+   "work_eq": "1",
+   "sentinel_alive": "1"
+  }
+ ],
+ "planted_ok": true,
+ "errors": 0
+}
