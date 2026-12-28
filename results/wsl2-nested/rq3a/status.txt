@@ -31,3 +31,22 @@
 2026-12-28T05:38:57Z point complete: run 2 D1 t=10
 2026-12-28T05:41:24Z point complete: run 2 D1 t=20
 2026-12-28T05:44:47Z point complete: run 2 D1 t=24
+2026-12-28T05:45:51Z pushed 8d372a1 RQ3a raw snapshot, 6588 child rows
+2026-12-28T05:47:47Z point complete: run 2 D3 t=1
+2026-12-28T05:51:40Z point complete: run 2 D3 t=5
+2026-12-28T05:54:34Z point complete: run 2 D3 t=10
+2026-12-28T05:57:59Z point complete: run 2 D3 t=20
+2026-12-28T06:01:51Z point complete: run 2 D3 t=21
+2026-12-28T06:04:46Z point complete: run 2 D4 t=1
+2026-12-28T06:07:40Z point complete: run 2 D4 t=5
+2026-12-28T06:10:06Z point complete: run 2 D4 t=10
+2026-12-28T06:14:28Z point complete: run 2 D4 t=13
+2026-12-28T06:16:53Z point complete: run 2 L1 t=1
+2026-12-28T06:19:49Z point complete: run 2 L1 t=5
+2026-12-28T06:23:41Z point complete: run 2 L1 t=10
+2026-12-28T06:28:32Z point complete: run 2 L1 t=20
+2026-12-28T06:33:24Z point complete: run 2 L1 t=30
+2026-12-28T06:37:16Z point complete: run 2 L1 t=60
+2026-12-28T06:40:11Z point complete: run 2 L2 t=1
+2026-12-28T06:42:37Z point complete: run 2 L2 t=5
+2026-12-28T06:45:03Z point complete: run 2 L2 t=10
