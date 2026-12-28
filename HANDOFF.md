@@ -591,7 +591,7 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    snapshot shared by the 4 children (File/`MAP_PRIVATE`, reflinked disks, as RQ1 `full-file`; stronger baseline), memory read again
    after the next step (`pss_after_kib`, `rss_after_kib`, `mem_drop_after_kib`), 10 measured reps. Storage check
    (`results/storage-check/`, not RQ1/RQ2 data): s-full depth 1 now 1 885 ms median (687–3 787, n 10) vs 513/766 ms published;
-   s-table-pf 159 vs 143/148 ms → full-image writes ≈ 2.5× slower since the move to D:. Pilot 2 (b, c, a3; `rq3a-pilot2-20261227T232642Z`,
+   s-table-pf 159 vs 143/148 ms → full-image writes looked ≈ 2.5× slower since the move to D: (**unconfirmed**, see the power log below). Pilot 2 (b, c, a3; `rq3a-pilot2-20261227T232642Z`,
    report `results/wsl2-nested/rq3a-pilot2-report/`): 0 errors, nothing leaked, planted faults detected, b/c 16/16 on every
    fidelity check; estimate **7.0 h** (≤ 7.8 h). When the run is done: `scripts/agent.sh rq3a_report results/wsl2-nested/rq3a
    <run1.csv> <run2.csv>` (or `PYTHONPATH=python/forkvm_sdk:python python3 -m agent.rq3a_report …`), results doc, commit, push.
@@ -614,6 +614,13 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    measured changes): one status line per completed point, autosave every hour, `sync` after status lines and commits, push with a
    300 s timeout. Analysis: `PYTHONPATH=python/forkvm_sdk:python python3 -m agent.rq3a_report --invalid results/wsl2-nested/rq3a/invalid.json
    results/wsl2-nested/rq3a <run1 partial csv> <part1 csv> <part2 csv> <run2 csv>`.
+   **Power log (Aadil, 2026-12-28):** Windows Modern Standby (idle timeout) spells overnight, IST 00:27–00:40, 01:16–01:27,
+   01:42–04:55, short spells 04:55–05:16, 05:16–06:49 and from 06:49 until the restart; a keep-awake script now runs. Consequences:
+   run 1's D1 points 1 and 5 of the partial CSV (05:09–05:23 IST) are **invalid because of the power log, not their values**
+   (`invalid.json`; raw kept) and are redone in full after the resumed run (`RQ3A_RUN1_SEGMENTS="D1:1,5" RQ3A_SKIP_RUN2=1 RQ3A_PART0=2
+   RQ3A_STATUS=~/forkvm-rq3a-redo.status RQ3A_LOG=~/forkvm-rq3a-redo.log`, name `rq3a-run1-part3`). Pilot 2 (04:56–05:01 IST) timings are **affected**; the storage check (01:34–01:40 IST, between spells) is
+   **unconfirmed** ("slower since the move to D:" not established, also in ADR-019 amendment 2) and is repeated with the laptop
+   awake after the redo. The resumed run started 02:44:59 UTC = 08:14 IST, with the keep-awake script running.
    <!-- rq3a-run-record --> The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
@@ -803,7 +810,7 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
   (empty objects of an unpushed autosave), partial raw data committed (`acba809`), interrupted point marked invalid, runner gets
   point-level resume, per-point status lines, hourly autosave; resumed.
 - **2026-12-27, session 19 (cont., RQ3a amendment 2 and launch):** (b) cause found (per-child memory copies); storage check
-  (full-image writes ≈ 2.5× slower since the D: move); ADR-019 amendment 2; `forkvm-bench rq3a` (b) shared snapshot + memory after
+  (full-image writes looked ≈ 2.5× slower since the D: move; unconfirmed, power log); ADR-019 amendment 2; `forkvm-bench rq3a` (b) shared snapshot + memory after
   the next step, KVM test ×3 (123/140/146 s); `rq3a_report` shows both readings; `rq3a_run.sh` dry-run against a local bare remote
   (autosave, end record, push OK); pilot 2 passed; full run launched. Cargo 55 passed / 1 ignored. Python 91 passed / 14 skipped in
   3 of 4 runs; 1 run had 1 failure that did not recur and was not captured (unidentified flake, to look at).

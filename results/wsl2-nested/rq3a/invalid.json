@@ -1,4 +1,8 @@
 [
+ {"csv": "rq3a-run1-20261227T233911Z.csv", "trace": "D1", "point": 1,
+  "reason": "measured during Windows Modern Standby spells (power log, IST 04:55-05:16 and from 05:16; run start 05:09 IST); invalid because of the power log, not its values; redone in full after the resumed run"},
+ {"csv": "rq3a-run1-20261227T233911Z.csv", "trace": "D1", "point": 5,
+  "reason": "measured during Windows Modern Standby spells (power log, IST 04:55-05:16 and from 05:16); invalid because of the power log, not its values; redone in full after the resumed run"},
  {"csv": "rq3a-run1-20261227T233911Z.csv", "trace": "D1", "point": 10,
   "reason": "interrupted: host sleep and WSL restart (2026-12-28 02:34 UTC) during this point (2 of 13 rounds written for a2/a3, 1 for a/b/c); redone in full in the resumed run 1"}
 ]

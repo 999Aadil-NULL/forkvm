@@ -8,7 +8,9 @@
 # Run 2: (b), (c), (a3) again, 3 + 10 (ADR-019: two separate full runs).
 # Resume after an interruption (bench order is trace by trace, point by point, so a
 # point is the unit): RQ3A_RUN1_SEGMENTS="D1:10,20,24 D3,D4,L1,L2:" runs run 1 as
-# separate bench calls (traces:points, empty points = all), RQ3A_SKIP_RUN1=1 skips it.
+# separate bench calls (traces:points, empty points = all), RQ3A_SKIP_RUN1=1 skips it,
+# RQ3A_SKIP_RUN2=1 skips run 2 (e.g. to redo invalid run-1 points afterwards);
+# RQ3A_PART0=N numbers the segments from N+1 (rq3a-run1-part<N+1>, ...).
 # A status line is written for every completed point (from the bench log).
 # Needs the data fs mounted, the pass-1 scripts in $FORKVM_DATA/rq3a/traces, no
 # orchestrator or other bench on the machine. Every $SAVE_EVERY_S (default 2 h)
@@ -25,6 +27,7 @@ LOG="${RQ3A_LOG:-$HOME/forkvm-rq3a.log}"
 SAVE_EVERY_S="${SAVE_EVERY_S:-3600}"
 RUN1_SEGMENTS="${RQ3A_RUN1_SEGMENTS:-$TRACES:}"
 SKIP_RUN1="${RQ3A_SKIP_RUN1:-0}"
+SKIP_RUN2="${RQ3A_SKIP_RUN2:-0}"
 POLL_S="${POLL_S:-30}"
 MAX_BYTES=5000000
 BENCH="${RQ3A_BENCH:-target/release/forkvm-bench}"
@@ -119,12 +122,14 @@ say "RQ3a full run start (traces $TRACES; log $LOG)"
       i=$((i + 1))
       tr="${seg%%:*}" pts="${seg#*:}"
       name=rq3a-run1
-      [ "$RUN1_SEGMENTS" = "$TRACES:" ] || name="rq3a-run1-part$i"
+      [ "$RUN1_SEGMENTS" = "$TRACES:" ] || name="rq3a-run1-part$((i + ${RQ3A_PART0:-0}))"
       bench 1 "$name" "$tr" ${pts:+--points $pts} || { say "run1 FAILED (segment $seg)"; exit 1; }
     done
     say "run1 ok"
   fi
-  bench 2 rq3a-run2 "$TRACES" --variants b,c,a3 && say "run2 ok" || { say "run2 FAILED"; exit 1; }
+  if [ "$SKIP_RUN2" != 1 ]; then
+    bench 2 rq3a-run2 "$TRACES" --variants b,c,a3 && say "run2 ok" || { say "run2 FAILED"; exit 1; }
+  fi
 ) &
 runner=$!
 last="$(date +%s)"
