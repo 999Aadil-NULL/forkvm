@@ -596,6 +596,24 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    fidelity check; estimate **7.0 h** (≤ 7.8 h). When the run is done: `scripts/agent.sh rq3a_report results/wsl2-nested/rq3a
    <run1.csv> <run2.csv>` (or `PYTHONPATH=python/forkvm_sdk:python python3 -m agent.rq3a_report …`), results doc, commit, push.
    If it stopped: the status file says where; rerunning the script starts over (no resume).
+   **Interruption 1 (2026-12-28):** the host slept/WSL restarted (uptime from 02:34 UTC) and killed the run. Run 1 had completed
+   D1 points 1 and 5 (all mechanisms, 13/13/13/13/3 rounds); D1 point 10 was cut off (2 rounds of a2/a3, 1 of a/b/c). Bench log and CSV
+   agree (last row = last log line, D1 t=10 a3 rep 1, at the run's minute 14); the CSV's mtime is 01:22 UTC, so WSL's wall clock
+   and the run's clock disagree across the sleep. Round 10 of D1 t=5 ran at load1 4.1 (others 2.0–3.5) and ≈ 2× slower in every
+   mechanism: kept (no row is removed after the fact), disclosed. Raw data kept unchanged (`results/wsl2-nested/rq3a/raw-run1-partial.tar.xz`,
+   `acba809`; copies in `~/forkvm-data/rq3a/backup/` and `~/forkvm-recovery-20261228T023857Z/`); D1 t=10 of that CSV is listed in
+   `results/wsl2-nested/rq3a/invalid.json` and left out by `agent.rq3a_report --invalid` (new, 2 tests ×3). **Why no autosave line:**
+   the 2 h save fired only at 02:32 UTC by WSL's wall clock, 2 min before the restart; it committed locally (`4771fdb`) but the
+   restart lost every write not yet on disk: its 7 git objects were empty files (HEAD unreadable), `raw.tar.xz`/`status.txt` were 0
+   bytes, the status file kept only its first line and the push never ran. Repair: empty objects moved to the recovery folder,
+   `master` reset to `1c7d105` (= origin), index rebuilt, `git fsck` clean. The crashed run's envs/nodes/layers (≈ 6 GB) moved to
+   `~/forkvm-data/bench-crashed-20261228/` (VM state, not data; can be deleted). **Resumed at point level** with the same binary
+   (`target/release/forkvm-bench` sha256 a5aabe1e…, built 2026-12-27 20:10 UTC from `1672994`; no change under `crates/` since),
+   same plan and order: `RQ3A_RUN1_SEGMENTS="D1:10,20,24 D3,D4,L1,L2:"` (run 1 = `rq3a-run1-part1`, `-part2` + the D1 points 1, 5
+   of the partial CSV), then run 2 in full. The resumed D1 segment rebuilds D1's base and parent nodes. Runner changes (nothing
+   measured changes): one status line per completed point, autosave every hour, `sync` after status lines and commits, push with a
+   300 s timeout. Analysis: `PYTHONPATH=python/forkvm_sdk:python python3 -m agent.rq3a_report --invalid results/wsl2-nested/rq3a/invalid.json
+   results/wsl2-nested/rq3a <run1 partial csv> <part1 csv> <part2 csv> <run2 csv>`.
    <!-- rq3a-run-record --> The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
@@ -735,6 +753,8 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Known gaps and gotchas
 
+- **Host sleep kills runs and loses unflushed writes** (2026-12-28): WSL restarted after the lid closed; files written in the last minutes were empty after the restart, including git objects of an unpushed commit. Lid action on AC is now "do nothing" (Aadil). `scripts/rq3a_run.sh` syncs after status lines and commits.
+
 - **Flattening (D5) as implemented:** `Node::prepare_flat` materialises the chain into a *new FULL base layer* (`layers/<new id>.mem`), `Node::adopt_flat` swaps the node's `top_layer` to it (depth 1, `flat_mem` set) and releases the node's pin on the old chain. Envs spawned earlier keep the old chain alive through their pins. `Flattener` runs this on a worker thread for `Arc<RwLock<Node>>`. Nobody calls the policy automatically yet: the orchestrator (M5) should call `Flattener::maybe_submit` after forks.
 - `Session::abort` (new, pager) ends a session as failed, which kills Firecracker; `Session::stop` is the clean path used by `Env::destroy` (which kills Firecracker first).
 - `Env::fork` picks the backend with `Node::default_backend()` (File iff the node has a flat file). The first fork of a cold-booted env is Full + File; every later fork is Diff + Uffd until a node is flattened.
@@ -779,6 +799,9 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-28, session 19 (cont., RQ3a interruption):** WSL restart killed the full run at D1 t=10 of run 1; git repaired
+  (empty objects of an unpushed autosave), partial raw data committed (`acba809`), interrupted point marked invalid, runner gets
+  point-level resume, per-point status lines, hourly autosave; resumed.
 - **2026-12-27, session 19 (cont., RQ3a amendment 2 and launch):** (b) cause found (per-child memory copies); storage check
   (full-image writes ≈ 2.5× slower since the D: move); ADR-019 amendment 2; `forkvm-bench rq3a` (b) shared snapshot + memory after
   the next step, KVM test ×3 (123/140/146 s); `rq3a_report` shows both readings; `rq3a_run.sh` dry-run against a local bare remote

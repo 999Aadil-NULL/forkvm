@@ -54,11 +54,32 @@ IDENTITY = ("boot_id_eq", "rng_eq")
 Cell = tuple[str, int, str]  # trace, point, mechanism
 
 
-def load(paths: list[Path]) -> list[dict[str, str]]:
+Invalid = set[tuple[str, str, int]]  # csv file name, trace, point
+
+
+def load_invalid(path: Path | None) -> tuple[Invalid, list[dict[str, Any]]]:
+    """Points declared invalid after the fact (e.g. interrupted by host sleep).
+
+    Raw rows are never deleted; the report leaves these (file, trace, point)
+    cells out and lists them. Format: JSON list of {csv, trace, point, reason}.
+    """
+    if path is None:
+        return set(), []
+    entries = json.loads(path.read_text())
+    return {(e["csv"], e["trace"], int(e["point"])) for e in entries}, entries
+
+
+def is_invalid(inv: Invalid, file: str, trace: str, point: int | str) -> bool:
+    return (file, trace, int(point)) in inv
+
+
+def load(paths: list[Path], inv: Invalid | None = None) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     for p in paths:
         with p.open() as f:
-            rows += list(csv.DictReader(f))
+            rows += [
+                r for r in csv.DictReader(f) if not is_invalid(inv or set(), p.name, r["trace"], r["point"])
+            ]  # noqa: E501
     return rows
 
 
@@ -233,7 +254,7 @@ def planted_ok(p: list[dict[str, Any]]) -> bool:
     )
 
 
-def mismatches(paths: list[Path]) -> Counter[tuple[str, str, str]]:
+def mismatches(paths: list[Path], inv: Invalid | None = None) -> Counter[tuple[str, str, str]]:
     """(mechanism, check, detail with parent/child values cut) for non-planted children."""
     c: Counter[tuple[str, str, str]] = Counter()
     for p in paths:
@@ -244,6 +265,8 @@ def mismatches(paths: list[Path]) -> Counter[tuple[str, str, str]]:
             d = json.loads(ln)
             if "check" not in d or d.get("planted"):
                 continue
+            if is_invalid(inv or set(), p.name, d["trace"], d["point"]):
+                continue
             c[(d["mechanism"], d["check"], str(d["detail"])[:120])] += 1
     return c
 
@@ -252,18 +275,24 @@ def fmt(x: float | None, nd: int = 0) -> str:
     return "–" if x is None else f"{x:,.{nd}f}"
 
 
-def report(paths: list[Path]) -> tuple[str, dict[str, Any]]:
-    rows = load(paths)
+def report(paths: list[Path], invalid: Path | None = None) -> tuple[str, dict[str, Any]]:
+    inv, inv_entries = load_invalid(invalid)
+    rows = load(paths, inv)
     errors = [r for r in rows if r["status"] != "ok"]
     meas = measured(rows)
     lat, con, cost, fid = latency_table(meas), contrasts(meas), costs(meas), fidelity(meas)
     pl = planted(rows)
-    mm = mismatches(paths)
+    mm = mismatches(paths, inv)
     L: list[str] = []
     L.append(
         f"Inputs: {', '.join(p.name for p in paths)}. Rows {len(rows)}, measured child rows {len(meas)}, error rows {len(errors)}."  # noqa: E501 - one markdown table row
     )
     L.append("")
+    for e in inv_entries:
+        L.append(
+            f"Left out (invalid, raw rows kept): {e['csv']} {e['trace']} point {e['point']}: {e['reason']}"
+        )  # noqa: E501
+        L.append("")
     L.append("### Branch latency (ms; branch call until all 4 children answer)")
     L.append("")
     L.append("| trace | point | mechanism | run | reps | median [95% CI] | range | parent stall (median) |")
@@ -368,17 +397,22 @@ def report(paths: list[Path]) -> tuple[str, dict[str, Any]]:
         "planted": pl,
         "planted_ok": planted_ok(pl),
         "errors": len(errors),
+        "invalid": inv_entries,
     }
     return "\n".join(L) + "\n", data
 
 
 def main(argv: list[str]) -> int:
+    invalid = None
+    if len(argv) >= 2 and argv[0] == "--invalid":
+        invalid, argv = Path(argv[1]), argv[2:]
     if len(argv) < 2:
-        print("usage: python -m agent.rq3a_report OUT_DIR RUN.csv [RUN.csv ...]", file=sys.stderr)
+        usage = "usage: python -m agent.rq3a_report [--invalid FILE] OUT_DIR RUN.csv [RUN.csv ...]"
+        print(usage, file=sys.stderr)
         return 2
     out = Path(argv[0])
     out.mkdir(parents=True, exist_ok=True)
-    md, data = report([Path(a) for a in argv[1:]])
+    md, data = report([Path(a) for a in argv[1:]], invalid)
     (out / "rq3a_report.md").write_text(md)
     (out / "rq3a_report.json").write_text(json.dumps(data, indent=1, default=str) + "\n")
     print(md)
