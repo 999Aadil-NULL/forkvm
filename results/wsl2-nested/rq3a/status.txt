@@ -50,3 +50,9 @@
 2026-12-28T06:40:11Z point complete: run 2 L2 t=1
 2026-12-28T06:42:37Z point complete: run 2 L2 t=5
 2026-12-28T06:45:03Z point complete: run 2 L2 t=10
+2026-12-28T06:46:06Z pushed 118fb78 RQ3a raw snapshot, 9408 child rows
+2026-12-28T06:48:02Z point complete: run 2 L2 t=20
+2026-12-28T06:50:27Z point complete: run 2 L2 t=30
+2026-12-28T06:52:52Z run2 ok
+2026-12-28T06:53:23Z point complete: run 2 L2 t=32
+2026-12-28T06:53:23Z RQ3a full run complete: 9804 child rows; firecracker processes left: 0
