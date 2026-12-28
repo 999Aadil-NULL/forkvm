@@ -160,17 +160,3 @@ Design: [`SPEC.md`](SPEC.md), [`ARCHITECTURE.md`](ARCHITECTURE.md) (decisions an
   mid-trajectory costs in such a sandbox.
 - **Tree-search agents** such as LATS (Zhou et al., 2023): search over agent trajectories. ForkVM lets each tree node be a
   full machine state.
-
-## How AI tools were used
-
-- **What the assistant did:** an AI coding assistant wrote most of the code, tests, scripts and initial drafts of the
-  documents.
-- **What the author did:** directed the work, reviewed it and made the decisions. That covers the design (decisions D1–D9
-  and every ADR), the research questions, the experiment plans and analysis plans (fixed before the data), and every
-  amendment and accept/reject call. Those decisions are recorded in `ARCHITECTURE.md` and `HANDOFF.md`.
-- **Guards on the numbers:** each one comes from a harness run committed under `results/`, with its source listed in
-  `docs/CLAIMS.md`.
-  - Acceptance tests are run three times before a milestone counts as done.
-  - Measurements that could be compromised were marked invalid and redone, never edited. Examples: host sleep, standby
-    spells, aborted runs.
-- **The model in RQ3** (`qwen2.5-coder:7b`, run locally) is the subject of the experiment, not a development tool.
