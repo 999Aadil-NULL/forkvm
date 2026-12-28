@@ -36,6 +36,7 @@ clean tree at `5a7b2f1`. Fork = checkpoint (+ rebase) + spawn of one child.
 | R2.1 | Layered-snapshot fork cost stays flat with depth | s-table-pf p50 **148 ms** at d=1, **140 ms** at d=32 (p99 262 / 222) | as above | fault-time quantiles are log2-bucket upper bounds, not exact |
 | R2.2 | Full-snapshot fork (s-full) | p50 **766 ms** at d=1 (p99 1 540), **839 ms** at d=32 (p99 1 946) | as above | see "s-full figure" below |
 | R2.3 | Bytes written per fork | **33.5 MiB** (layered schemes) vs **512 MiB** (s-full) at d=32, ≈ 15× fewer | median, d=32 | depends on the 16 MiB dirtied per level |
+| R2.5 | Page-fault service time | median fault in the **≤ 16 µs** bucket (s-walk, s-table) and **≤ 32 µs** (s-table-pf) at d=32; p99 ≤ 64 µs and ≤ 8 192 µs | median of per-run bucket bounds | log2 buckets, not exact values |
 | R2.4 | First exec after fork | s-table-pf **55 ms** vs s-full **125 ms** p50 at d=32 | | prefetch moves fault time off the critical path; s-table-pf's remaining faults have a larger p99 bucket (≤ 8 192 µs) |
 
 ### The s-full figure: 766 ms, not 513 ms or "≈ 840–880 ms"
@@ -79,6 +80,7 @@ Source `results/wsl2-nested/RQ3A_ANALYSIS.md` and `results/wsl2-nested/rq3a/rq3a
 | A.5 | Fidelity | (c) and (b) children match the parent on every check in 2 080/2 080 children (b: 1 process-list miss, a transient `sort`); (a3) keeps files but no live process (0/2 080 sentinel) | non-planted children | the sentinel is a proxy for live state; every next-step mismatch is at L2 step 20 in every mechanism (the trace's own nondeterminism) |
 | A.6 | Memory per child grows after the first step for ForkVM | (c) PSS **8.9 → 90.3 MiB** (median over points) from ready to after the next step; (b) **11.1 → 41.6 MiB**; (a3) **31.7 → 64.4 MiB** | 200 ms after ready / after the next step | **trade-off:** lazy loading makes ready-time PSS understate memory; (b) shares page cache via `MAP_PRIVATE` |
 | A.7 | Bytes written per branch | (c) **7–11 MiB**, (b) **512 MiB**, (a3) 0.6–19.5 MiB | | |
+| A.9 | README key figure (L1, run 1, medians) | step 1/10/30/60: (c) 198/209/192/196 ms; (a3) 402/440/426/421; (b) 1 204/1 154/1 162/1 199; (a2) 3 072/11 820/35 623/84 159 | `rq3a_report.json` latency rows, trace L1, run 1 | one trace, one run; other traces in the report |
 | A.8 | Integrity of the run | 0 error rows; 4 points invalid (host standby or reboot) and redone in full; standby check over all 53 valid points: no other overlap | | the laptop slept and rebooted during run 1 (HANDOFF) |
 
 ## Not published
