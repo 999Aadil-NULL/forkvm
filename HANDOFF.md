@@ -649,7 +649,13 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
 <!-- rq3a-run-record --> The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
-5. **M10**: README results, paper, demo, résumé bullets, with numbers from `results/` only. Not started.
+5. **M10 (started 2026-12-28)**: done: RQ3a figures (`scripts/plot.py rq3a`), claims table `docs/CLAIMS.md` (every
+   publishable number with source, conditions, caveat; s-full resolved: 766 ms d=1 / 839 ms d=32 from the only valid RQ2 run, 513 ms
+   was the aborted run), README rewritten (text key figure, results, trade-offs, quick start, limits, related work, AI use),
+   `scripts/demo.sh` (private orchestrator on :7879, data `~/forkvm-data/demo`; 3/3 pass, ≈ 5 s), report outline `docs/REPORT.md`
+   (headings + claim ids + figures; prose is Aadil's to review). **Next exact step:** Aadil reviews README, CLAIMS and the
+   outline; then the report prose, the architecture diagram, citations, résumé bullets (numbers from CLAIMS.md only). Open:
+   README's AI-use section reverses the earlier "no AI traces" choice; confirm wording. Only numbers in CLAIMS.md are published.
 
 ## Overnight runs
 
@@ -831,6 +837,8 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-28, session 19 (cont., M10 start):** RQ3a figures, claims table (s-full figure resolved; RQ3a memory medians
+  and storage-check wording corrected), README, demo (3/3), report outline. No new experiments; no result data changed.
 - **2026-12-28, session 19 (cont., RQ3a done):** resumed run, redo of D1 1, 5 and 10, awake storage check finished
   (07:12 UTC); standby check over every point (no new overlap); analysis + `RQ3A_ANALYSIS.md`; ADR-019 storage check resolved
   (not slower). Nothing running.

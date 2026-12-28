@@ -21,7 +21,7 @@ Status legend: ✅ done · 🟡 partly done · ⬜ not started
 | M7 | Task suite + independent-rollout baseline | LABOR | 🟡 (planned; HANDOFF "M7 plan") |
 | M8 | Tree-search agent | LABOR (algorithm fixed in ARCHITECTURE §9) | ⬜ |
 | M9 | RQ3 experiments | LABOR | ⬜ |
-| M10 | Write-up, README, demo | LABOR | ⬜ |
+| M10 | Write-up, README, demo | LABOR | 🟡 |
 
 ---
 
