@@ -63,10 +63,11 @@ dearest on D3 (larger tree to tar).
 | (a) | 213–510 | 214–510 | 216–512 | 845–1 985 → 872–2 063 |
 
 Ranges are over (trace, point) medians. As amendment 2 expected, (c)'s PSS at ready understates what a working child holds:
-it rises ≈ 4–10× after one step (median 9 → 92 MiB), as the pager installs pages privately. (b)'s children map one shared file `MAP_PRIVATE`,
+it rises ≈ 4–10× after one step (median 8.9 → 90.3 MiB), as the pager installs pages privately. (b)'s children map one shared file `MAP_PRIVATE`,
 so its PSS splits shared page cache and stays lower, but (b) writes and caches the full 512 MiB image per branch (MemAvailable
-drop ≈ 0.5 GiB at ready). After one step (c)'s per-child PSS is higher than (b)'s or (a3)'s (medians 92, 43, 66 MiB), RSS is similar (95, 103,
-112 MiB), and the host-wide drop is lower for (c) than for (b) (medians 422 vs 593 MiB).
+drop ≈ 0.5 GiB at ready). After one step (c)'s per-child PSS is higher than (b)'s or (a3)'s (medians 90.3, 41.6, 64.4 MiB), RSS is similar (92.6,
+100.9, 109.2 MiB), and the host-wide drop is lower for (c) than for (b) (medians 412 vs 579 MiB). *(Medians corrected
+2026-12-28: first written from KiB values divided by 1 000.)*
 
 ## 5. Fidelity (measured children, non-planted)
 
@@ -88,9 +89,11 @@ drop ≈ 0.5 GiB at ready). After one step (c)'s per-child PSS is higher than (b
 ## 6. Side result: storage check repeated with the laptop awake
 
 `rq2-depth --quick --variants s-full,s-table-pf`, 5 runs, depth 1, 10 measured (`results/storage-check-awake/`, 2026-12-28
-07:03–07:06 UTC, no standby spell): s-full fork **542 ms median (454–802)**, s-table-pf **139 ms (109–293)**, against 513/766 and
-143/148 ms in the published RQ2 runs. The earlier check (1 885 ms, `results/storage-check/`) is not reproduced: storage is **not**
-slower since the move to D:.
+07:03–07:06 UTC, no standby spell): s-full fork **542 ms median (454–802)**, s-table-pf **139 ms (109–293)**, The earlier check's
+1 885 ms (`results/storage-check/`, taken during a night of standby spells) is not reproduced. *Corrected 2026-12-28:* this was
+first compared with "513/766 ms published"; 513 ms comes from an aborted run and only 766 ms (full run, depth 32 chains) is
+published, which is not a like-for-like baseline for a `--quick` run. November `--quick` runs gave 412–438 ms (n=6), so a
+smaller difference can be neither established nor excluded (`docs/CLAIMS.md`, "The s-full figure").
 
 ## 7. Limits
 

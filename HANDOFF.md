@@ -590,7 +590,7 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    snapshot shared by the 4 children (File/`MAP_PRIVATE`, reflinked disks, as RQ1 `full-file`; stronger baseline), memory read again
    after the next step (`pss_after_kib`, `rss_after_kib`, `mem_drop_after_kib`), 10 measured reps. Storage check
    (`results/storage-check/`, not RQ1/RQ2 data): s-full depth 1 now 1 885 ms median (687–3 787, n 10) vs 513/766 ms published;
-   s-table-pf 159 vs 143/148 ms → full-image writes looked ≈ 2.5× slower since the move to D: (**unconfirmed**, see the power log below; **not reproduced** when repeated awake, see the results below). Pilot 2 (b, c, a3; `rq3a-pilot2-20261227T232642Z`,
+   s-table-pf 159 vs 143/148 ms → full-image writes looked ≈ 2.5× slower since the move to D: (**unconfirmed**, see the power log below; **2.5× not reproduced** when repeated awake, see the results below). Pilot 2 (b, c, a3; `rq3a-pilot2-20261227T232642Z`,
    report `results/wsl2-nested/rq3a-pilot2-report/`): 0 errors, nothing leaked, planted faults detected, b/c 16/16 on every
    fidelity check; estimate **7.0 h** (≤ 7.8 h). When the run is done: `scripts/agent.sh rq3a_report results/wsl2-nested/rq3a
    <run1.csv> <run2.csv>` (or `PYTHONPATH=python/forkvm_sdk:python python3 -m agent.rq3a_report …`), results doc, commit, push.
@@ -638,11 +638,12 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    0 problems, 1 overlap (part1 D1 10, already invalid); no spell after 02:46:21 UTC. 26/26 points in both runs. Latency
    (branch → 4 children answer, medians per cell): (c) 178–279 ms, (b) 991–1 280, (a3) 390–1 583, (a2) 1 346–84 159, (a)
    3 083–85 579. **c/b called different at 26/26 points** (ratio 0.148–0.266), **c/a3 at 25/26** (0.113–0.672; not at L2 t=20).
-   Bytes per branch: (c) 7–11 MiB, (b) 512 MiB, (a3) 0.6–19.5 MiB. (c)'s PSS per child 9 → 92 MiB (medians) from ready to after the
+   Bytes per branch: (c) 7–11 MiB, (b) 512 MiB, (a3) 0.6–19.5 MiB. (c)'s PSS per child 8.9 → 90.3 MiB (medians) from ready to after the
    next step. Fidelity: (c) and (b) match on every check (b: 1 process-list miss, a transient `sort`); every next-observation miss is
    at L2 t=20 in every mechanism, cold boot included (the trace's own nondeterminism). Storage check repeated awake
-   (`results/storage-check-awake/`, 07:03–07:06 UTC): s-full 542 ms (454–802), s-table-pf 139 ms (109–293) ≈ published 513/766 and
-   143/148 → **not slower since the move to D:** (ADR-019 amendment 2 updated). Report change (analysis only): an input with no planted
+   (`results/storage-check-awake/`, 07:03–07:06 UTC): s-full 542 ms (454–802), s-table-pf 139 ms (109–293) → the 2.5× slowdown is **not reproduced**. Correction (M10 claims table): "513 ms" came from the
+   aborted run `rq2-depth-20261118T065854Z`; only 766 ms (d=1) is published and neither is a like-for-like baseline for `--quick`;
+   November `--quick` gave 412–438 ms, so a smaller difference is neither established nor excluded (ADR-019 amendment 2 updated). Report change (analysis only): an input with no planted
    rows now says "not run in these inputs" instead of "NOT all detected" (the full run plants nothing, by plan); MemAvailable drop
    labelled host-wide (1 new test ×3).
 <!-- rq3a-run-record --> The analysis suggests questions (TS never searched
