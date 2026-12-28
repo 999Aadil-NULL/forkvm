@@ -621,6 +621,18 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    RQ3A_STATUS=~/forkvm-rq3a-redo.status RQ3A_LOG=~/forkvm-rq3a-redo.log`, name `rq3a-run1-part3`). Pilot 2 (04:56–05:01 IST) timings are **affected**; the storage check (01:34–01:40 IST, between spells) is
    **unconfirmed** ("slower since the move to D:" not established, also in ADR-019 amendment 2) and is repeated with the laptop
    awake after the redo. The resumed run started 02:44:59 UTC = 08:14 IST, with the keep-awake script running.
+   **Standby rule (Aadil, ADR-019 amendment 2):** any point overlapping a logged standby spell is redone, whatever its values;
+   checked with `scripts/agent.sh rq3a_standby` / `python -m agent.rq3a_standby [--apply invalid.json] STATUS… -- CSV…` (reads
+   Kernel-Power 506/507 and Kernel-General 12 through `powershell.exe`; 4 tests ×3). The resumed run's D1 t=10
+   (`rq3a-run1-part1`, 02:44:59–02:50:51 UTC) overlaps 02:46:19–02:46:21 → invalid, redone after chain 1 by
+   `~/forkvm-rq3a-chain2.sh` (`rq3a-run1-part4`, status `~/forkvm-rq3a-redo2.status`). From the System log: the night's last
+   spell began 01:19:44 UTC and never ended; **Windows itself rebooted** at 02:32:58 (Kernel-General 12, Kernel-Power 41: no
+   clean shutdown). Against exact file times: pilot 1 (19:33:05–19:46:00) no overlap (spell from 19:46:07); storage check
+   (20:04:17–20:08:29) no overlap (spells to 19:57:23 and from 20:12:07) but stays unconfirmed until repeated; pilot 2
+   (23:26:42–23:31:22) overlaps 5 short spells; KVM tests 2–3 ran across 20:12–23:25 standby (pass/fail, not timing; passed).
+   Before the analysis the checker runs on every status file and CSV, and any further hits are redone.
+   Chain 1 `~/forkvm-rq3a-chain.sh` (log `~/forkvm-rq3a-chain.log`): resumed run → redo D1 1,5 (`rq3a-run1-part3`) → storage
+   check with the laptop awake (`results/storage-check-awake/`).
    <!-- rq3a-run-record --> The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
