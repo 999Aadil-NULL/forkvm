@@ -37,6 +37,7 @@ clean tree at `5a7b2f1`. Fork = checkpoint (+ rebase) + spawn of one child.
 | R2.2 | Full-snapshot fork (s-full) | p50 **766 ms** at d=1 (p99 1 540), **839 ms** at d=32 (p99 1 946) | as above | see "s-full figure" below |
 | R2.3 | Bytes written per fork | **33.5 MiB** (layered schemes) vs **512 MiB** (s-full) at d=32, ≈ 15× fewer | median, d=32 | depends on the 16 MiB dirtied per level |
 | R2.5 | Page-fault service time | median fault in the **≤ 16 µs** bucket (s-walk, s-table) and **≤ 32 µs** (s-table-pf) at d=32; p99 ≤ 64 µs and ≤ 8 192 µs | median of per-run bucket bounds | log2 buckets, not exact values |
+| R2.6 | Why fork times differ between RQs | RQ1 113 ms (1 idle child); RQ2 148 ms with prefetch, **179 ms** without (s-table, p50 d=1; 1 child, 16 MiB changed per level); RQ3a 178–279 ms (4 children, real agent state, no prefetch) | as in each row's source | different children per fork, memory changed and prefetch; not one comparison |
 | R2.4 | First exec after fork | s-table-pf **55 ms** vs s-full **125 ms** p50 at d=32 | | prefetch moves fault time off the critical path; s-table-pf's remaining faults have a larger p99 bucket (≤ 8 192 µs) |
 
 ### The s-full figure: 766 ms, not 513 ms or "≈ 840–880 ms"
@@ -82,6 +83,14 @@ Source `results/wsl2-nested/RQ3A_ANALYSIS.md` and `results/wsl2-nested/rq3a/rq3a
 | A.7 | Bytes written per branch | (c) **7–11 MiB**, (b) **512 MiB**, (a3) 0.6–19.5 MiB | | |
 | A.9 | README key figure (L1, run 1, medians) | step 1/10/30/60: (c) 198/209/192/196 ms; (a3) 402/440/426/421; (b) 1 204/1 154/1 162/1 199; (a2) 3 072/11 820/35 623/84 159 | `rq3a_report.json` latency rows, trace L1, run 1 | one trace, one run; other traces in the report |
 | A.8 | Integrity of the run | 0 error rows; 4 points invalid (host standby or reboot) and redone in full; standby check over all 53 valid points: no other overlap | | the laptop slept and rebooted during run 1 (HANDOFF) |
+
+## Cited from other papers (not our measurements; never compared with ours)
+
+| paper | numbers cited | where in the paper |
+|---|---|---|
+| DeltaBox (Dong et al., arXiv 2605.22781v3, SIGOPS ATC 2026) | 10.83 ms checkpoint work hidden under inference; mean 1.86 ms rollback (SWE-bench) | abstract |
+| Shale (Liu et al., arXiv 2612.20824v1) | 24.2 ms single-fork readiness; 75.7 ms for 100 concurrent forks; flat 17.3 ms across chained forks | §1 |
+| Returning to Development States (Graviet and Shah, arXiv 2610.13841v1) | retry 17/25 vs snapshot branching 6/25 (5 tasks × 5 seeds, 1M tokens); full snapshot 4/5 vs clean start and git diff 0/5 on a database task | §1, Table 1, Fig. 4 |
 
 ## Not published
 

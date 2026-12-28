@@ -23,7 +23,9 @@ yet. Figures are PNGs regenerated locally and not committed:
 
 ## 3. Design
 - 3.1 Fork = Diff checkpoint + N spawns; the checkpoint order (ADR-004, I8) and the parent stall.
-- 3.2 Layered memory chain and the page server (table lookup, prefetch); fork of a fork.
+- 3.2 Layered memory chain and the page server: table lookup, 16-page read-ahead on a fault; optional prefetch of the
+  pages in a fault trace recorded from an earlier child of the same node (ADR-006; RQ2 s-table-pf only; the orchestrator
+  records no traces); fork of a fork.
 - 3.3 Disks: reflink copies; durability and crash-consistent recovery (ADR-007, ADR-010).
 - 3.4 PostFork: clone identity (env id, clock, RNG reseed).
 - 3.5 Orchestrator and SDK (the nine routes, ARCHITECTURE §8); flatten policy.
@@ -36,6 +38,8 @@ yet. Figures are PNGs regenerated locally and not committed:
   ratio of medians, the "different in both runs" rule).
 - Integrity rules: aborted and standby-affected runs are invalid and redone, never edited (A.8; HANDOFF "Overnight runs").
 - Table: runs used per RQ with their result files (from CLAIMS.md).
+- Why fork times differ between sections (one line, claim R2.6): children per fork (RQ1 1 or 16; RQ3a 4), memory changed
+  before the fork (RQ1 idle; RQ2 16 MiB per level; RQ3a real agent state), prefetch (RQ2 s-table-pf only).
 
 ## 5. RQ1: fork latency, memory and density
 - Claims: R1.1, R1.2, R1.3, R1.4, R1.5, R1.6, R1.7.
@@ -45,7 +49,7 @@ yet. Figures are PNGs regenerated locally and not committed:
 - Trade-off to state: Uffd copies defeat page sharing (R1.5, R1.6).
 
 ## 6. RQ2: fork cost vs tree depth
-- Claims: R2.1, R2.2, R2.3, R2.4, R2.5; the s-full resolution (CLAIMS.md, "The s-full figure").
+- Claims: R2.1, R2.2, R2.3, R2.4, R2.5, R2.6; the s-full resolution (CLAIMS.md, "The s-full figure").
 - Figure: `rq2-depth-20261119T181423Z.png`.
 - Table: the five schemes at d=1 and d=32 (fork p50/p99, bytes written, first exec, fault buckets).
 - Also: parent stall from `ckpt-stall` (only if a row is added to CLAIMS.md first).
@@ -61,7 +65,8 @@ yet. Figures are PNGs regenerated locally and not committed:
 - Claims: R3.1, R3.2, R3.3, R3.4.
 - Figures: `rq3-resolved-vs-budget.png`, `rq3-per-task-heatmap.png`.
 - Tables: paired differences (RQ3_ANALYSIS.md §2.2, §7.2).
-- State: pre-registered vs post-hoc; why the search never left depth 1.
+- State: pre-registered vs post-hoc; the original search stopped early (empty frontier after 3 expansions, 7–27 % of its
+  budget used, never past depth 1; R3.2); the post-hoc corrected rerun (ADR-018) also found no difference (R3.3).
 
 ## 9. Limitations and threats to validity
 - One host, nested virtualization, no bare metal; Docker/CRIU not runnable (R1.7).
@@ -73,6 +78,16 @@ yet. Figures are PNGs regenerated locally and not committed:
 ## 10. Related work
 - Firecracker snapshots, REAP, Catalyzer, SnowFlock, Potemkin, CRIU, agent sandboxes, LATS and tree-search agents (README
   "Related work"; citations to complete).
+- Closest work, with the overlap stated plainly (README "Related work"; numbers cited in CLAIMS.md "Cited from other
+  papers", not compared with ours):
+  - DeltaBox (arXiv 2605.22781, SIGOPS ATC 2026): file + process checkpoint/rollback inside one Firecracker VM, branches
+    share the VM. Same goal; ForkVM forks the whole VM instead.
+  - Shale (arXiv 2612.20824): forkable microVMs with layered storage co-virtualized with memory; chained forks with flat
+    latency. Largest overlap (whole-VM fork, fork of fork, RQ2's question); differs in contribution (storage, density)
+    vs ForkVM's userfaultfd memory chain and real-agent-state measurement.
+  - Returning to Development States (arXiv 2610.13841): search over full sandbox snapshots vs independent retry at a
+    matched budget; retry won on file-centric tasks. Closest to RQ3, with a similar outcome; shows where full state
+    matters (state outside the repository), which Tier A does not exercise.
 
 ## 11. Conclusion
 - Restate A.1/A.2 and R1.1 with their trade-offs (R1.5, A.6) and the RQ3 null result (R3.1).
@@ -80,4 +95,3 @@ yet. Figures are PNGs regenerated locally and not committed:
 ## Appendix
 - A. Reproduction: RUNBOOK.md, analysis commands, raw archives.
 - B. Demo transcript (`scripts/demo.sh`).
-- C. How AI tools were used (README section).

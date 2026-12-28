@@ -651,11 +651,14 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    and any TS parameter change needs an ADR.
 5. **M10 (started 2026-12-28)**: done: RQ3a figures (`scripts/plot.py rq3a`), claims table `docs/CLAIMS.md` (every
    publishable number with source, conditions, caveat; s-full resolved: 766 ms d=1 / 839 ms d=32 from the only valid RQ2 run, 513 ms
-   was the aborted run), README rewritten (text key figure, results, trade-offs, quick start, limits, related work, AI use),
+   was the aborted run), README rewritten (text key figure, results, trade-offs, quick start, limits, related work),
    `scripts/demo.sh` (private orchestrator on :7879, data `~/forkvm-data/demo`; 3/3 pass, ≈ 5 s), report outline `docs/REPORT.md`
    (headings + claim ids + figures; prose is Aadil's to review). **Next exact step:** Aadil reviews README, CLAIMS and the
-   outline; then the report prose, the architecture diagram, citations, résumé bullets (numbers from CLAIMS.md only). Open:
-   README's AI-use section reverses the earlier "no AI traces" choice; confirm wording. Only numbers in CLAIMS.md are published.
+   outline; then the report prose, the architecture diagram, citations, résumé bullets (numbers from CLAIMS.md only). Only numbers in CLAIMS.md are published.
+   Docs fixes (2026-12-28): no AI-use section anywhere (the no-traces rule applies to the whole repo); related work adds
+   DeltaBox, Shale and Returning to Development States (each read in full from arXiv; cited numbers in CLAIMS.md
+   "Cited from other papers"); prefetch described as trace-only (pages recorded from an earlier child; RQ2 s-table-pf only);
+   RQ3 states the early stop (7–27 % of budget) and the post-hoc rerun; one line on why fork times differ (R2.6).
 
 ## Overnight runs
 
@@ -837,6 +840,8 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-28, session 19 (cont., M10 docs fixes):** README/REPORT/CLAIMS: AI-use section removed, three related papers
+  added and checked against their full texts, prefetch wording corrected, RQ3 early stop and rerun stated, fork-time line.
 - **2026-12-28, session 19 (cont., M10 start):** RQ3a figures, claims table (s-full figure resolved; RQ3a memory medians
   and storage-check wording corrected), README, demo (3/3), report outline. No new experiments; no result data changed.
 - **2026-12-28, session 19 (cont., RQ3a done):** resumed run, redo of D1 1, 5 and 10, awake storage check finished
