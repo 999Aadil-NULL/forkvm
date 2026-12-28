@@ -7,7 +7,7 @@ Runs on 2026-12-28 with one binary (`forkvm-bench` sha256 a5aabe1e…, built fro
 
 Reproduce (no VM): `PYTHONPATH=python/forkvm_sdk:python python3 -m agent.rq3a_report --invalid results/wsl2-nested/rq3a/invalid.json
 results/wsl2-nested/rq3a <the six CSVs below>` after extracting `results/wsl2-nested/rq3a/raw.tar.xz`. Full tables:
-[`rq3a/rq3a_report.md`](rq3a/rq3a_report.md) (+ `.json`). Figures not made yet.
+[`rq3a/rq3a_report.md`](rq3a/rq3a_report.md) (+ `.json`). Figures (PNGs, not committed): `.venv/bin/python scripts/plot.py rq3a results/wsl2-nested/rq3a` → `rq3a-latency-vs-step.png`, `rq3a-memory-per-child.png`.
 
 ## 1. Integrity
 

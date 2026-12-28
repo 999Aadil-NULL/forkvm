@@ -71,3 +71,26 @@ def test_rq3_figures(tmp_path: Path) -> None:
     assert plot.main(["rq3", str(root)]) == 0
     for name in ("rq3-resolved-vs-budget.png", "rq3-per-task-heatmap.png"):
         assert (root / name).stat().st_size > 1000
+
+
+def test_rq3a_figures_render(tmp_path: Path) -> None:
+    pytest.importorskip("matplotlib")
+    import json
+
+    lat, costs = [], []
+    for t in ("D1", "L1"):
+        for p in (1, 5):
+            for m in plot.RQ3A_MECHS:
+                for run in ("1", "2") if m in ("c", "b", "a3") else ("1",):
+                    ci = (90.0, 120.0) if m in ("c", "b", "a3") else (None, None)
+                    lat.append({"trace": t, "point": p, "mechanism": m, "run": run, "median_ms": 100.0 + p,
+                                "ci_lo": ci[0], "ci_hi": ci[1]})  # fmt: skip
+                costs.append(
+                    {"trace": t, "point": p, "mechanism": m, "pss_kib": 1024.0, "pss_after_kib": 2048.0}
+                )
+    root = tmp_path / "rq3a"
+    root.mkdir()
+    (root / "rq3a_report.json").write_text(json.dumps({"latency": lat, "costs": costs}))
+    assert plot.main(["rq3a", str(root)]) == 0
+    assert (root / "rq3a-latency-vs-step.png").stat().st_size > 0
+    assert (root / "rq3a-memory-per-child.png").stat().st_size > 0

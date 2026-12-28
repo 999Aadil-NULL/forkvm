@@ -4,6 +4,7 @@ Usage:
     python3 scripts/plot.py results/                 # one PNG next to every CSV (needs matplotlib)
     python3 scripts/plot.py summary results/<host>/ckpt-stall.csv
     python3 scripts/plot.py rq3 results/<host>/rq3      # RQ3 figures (after agent.analyze)
+    python3 scripts/plot.py rq3a results/<host>/rq3a    # RQ3a figures (after agent.rq3a_report)
     python3 scripts/plot.py compare results/<host>/ckpt-stall.csv \
         --metric parent_stall_ms --a ingest-in-pause --b resume-first
 
@@ -348,12 +349,112 @@ def cmd_rq3(root: Path) -> int:
     return 0
 
 
+RQ3A_MECHS = ("c", "b", "a3", "a2", "a")
+RQ3A_LABELS = {
+    "c": "(c) ForkVM fork",
+    "b": "(b) shared Full snapshot",
+    "a3": "(a3) base node + file copy",
+    "a2": "(a2) base node + replay",
+    "a": "(a) cold boot + replay",
+}
+
+
+def cmd_rq3a(root: Path) -> int:
+    """Two RQ3a figures from agent.rq3a_report's rq3a_report.json in `root`
+    (invalid points already left out): branch latency vs step per trace for
+    the five mechanisms (log y; median per run, 95 % bootstrap CI where the
+    report has one), and PSS per child at ready and after the next step
+    (median over branch points, whiskers = min..max over points)."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    data = json.loads((root / "rq3a_report.json").read_text())
+    label = f"[{root.parent.name}; 4 children per branch]"
+    lat = data["latency"]
+    traces = sorted({r["trace"] for r in lat}, key=lambda t: (t[0] != "D", t))
+    fig, axes = plt.subplots(1, len(traces), figsize=(3.1 * len(traces), 3.9), sharey=True)
+    for ax, t in zip(axes, traces, strict=True):
+        for i, m in enumerate(RQ3A_MECHS):
+            for run, ls in (("1", "-"), ("2", "--")):
+                rows = sorted(
+                    (r for r in lat if r["trace"] == t and r["mechanism"] == m and r["run"] == run),
+                    key=lambda r: r["point"],
+                )
+                if not rows:
+                    continue
+                x = [r["point"] for r in rows]
+                y = [r["median_ms"] for r in rows]
+                lo = [
+                    y_ - (r["ci_lo"] if r["ci_lo"] is not None else y_) for y_, r in zip(y, rows, strict=True)
+                ]
+                hi = [
+                    (r["ci_hi"] if r["ci_hi"] is not None else y_) - y_ for y_, r in zip(y, rows, strict=True)
+                ]
+                ax.errorbar(
+                    x,
+                    y,
+                    yerr=[lo, hi],
+                    marker="o",
+                    ms=3,
+                    capsize=2,
+                    ls=ls,
+                    color=f"C{i}",
+                    label=RQ3A_LABELS[m] if t == traces[0] and run == "1" else None,
+                )
+        ax.set_yscale("log")
+        ax.set_ylim(bottom=100)
+        ax.set_title(t, fontsize=10)
+        ax.set_xlabel("branch step")
+        ax.grid(True, which="both", alpha=0.3)
+    axes[0].set_ylabel("branch latency, ms (log; median, 95 % CI)")
+    fig.legend(loc="lower center", ncol=5, fontsize=8, frameon=False)
+    fig.suptitle(f"RQ3a branch latency vs step (solid run 1, dashed run 2) {label}", fontsize=10)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    out1 = root / "rq3a-latency-vs-step.png"
+    fig.savefig(out1, dpi=130)
+    plt.close(fig)
+
+    costs = data["costs"]
+    fig, ax = plt.subplots(figsize=(9, 4.4))
+    w = 0.38
+    for j, (col, name) in enumerate((("pss_kib", "ready"), ("pss_after_kib", "after the next step"))):
+        meds, los, his = [], [], []
+        for m in RQ3A_MECHS:
+            v = [r[col] / 1024 for r in costs if r["mechanism"] == m and r[col] is not None]
+            mv = median(v)
+            meds.append(mv)
+            los.append(mv - min(v))
+            his.append(max(v) - mv)
+        xs = [k + (j - 0.5) * w for k in range(len(RQ3A_MECHS))]
+        ax.bar(xs, meds, w, yerr=[los, his], capsize=3, label=f"PSS {name}", color=f"C{j}", alpha=0.85)
+    ax.set_xticks(
+        range(len(RQ3A_MECHS)), [RQ3A_LABELS[m].replace(" ", "\n", 1) for m in RQ3A_MECHS], fontsize=8
+    )
+    ax.set_ylabel("PSS per child, MiB (median over branch points, min..max)")
+    ax.set_title(f"RQ3a memory per child before and after the next step {label}", fontsize=10)
+    ax.grid(True, axis="y", alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    out2 = root / "rq3a-memory-per-child.png"
+    fig.savefig(out2, dpi=130)
+    plt.close(fig)
+    print(f"{out1}\n{out2}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if argv and argv[0] == "rq3":
         if len(argv) != 2:
             print("usage: python3 scripts/plot.py rq3 results/<platform>/rq3", file=sys.stderr)
             return 2
         return cmd_rq3(Path(argv[1]))
+    if argv and argv[0] == "rq3a":
+        if len(argv) != 2:
+            print("usage: python3 scripts/plot.py rq3a results/<platform>/rq3a", file=sys.stderr)
+            return 2
+        return cmd_rq3a(Path(argv[1]))
     if argv and argv[0] not in ("summary", "compare", "-h", "--help"):
         return cmd_render(Path(argv[0]))
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

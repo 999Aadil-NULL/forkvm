@@ -582,7 +582,7 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    No further search changes or reruns after this run, whatever the result. Resume if stopped:
    `RQ3_CONFIG=configs/rq3-ts-persist.toml RQ3_OUT=results/wsl2-nested-ts-persist/rq3 RQ3_LABEL="RQ3 TS-persist follow-up"
    RQ3_SINCE=<launch time> setsid nohup scripts/rq3_autosave.sh > ~/forkvm-autosave-ts.log 2>&1 < /dev/null &`
-4. ~~**RQ3a (ADR-019 + amendments 1–2)**~~ **done (2026-12-28): run complete, analysis in `results/wsl2-nested/RQ3A_ANALYSIS.md`** (results at the end of this item; figures via `scripts/plot.py` not made). Record of how it ran (`scripts/rq3a_run.sh`, status
+4. ~~**RQ3a (ADR-019 + amendments 1–2)**~~ **done (2026-12-28): run complete, analysis in `results/wsl2-nested/RQ3A_ANALYSIS.md`** (results at the end of this item; figures: `.venv/bin/python scripts/plot.py rq3a results/wsl2-nested/rq3a`). Record of how it ran (`scripts/rq3a_run.sh`, status
    `~/forkvm-rq3a.status`, log `~/forkvm-rq3a.log`; commits/pushes `results/wsl2-nested/rq3a/{raw.tar.xz,status.txt}` every 2 h, hourly after interruption 1, and
    at the end writes a record at the marker below). Pilot 1 (`rq3a-pilot-20261227T193305Z`, estimate 18.9 h) → Aadil chose 3 + 10
    reps and a check of (b). Cause of the slow (b): every child got its own `cp --reflink=never` copy of the 512 MiB memory file
