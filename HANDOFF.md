@@ -634,6 +634,7 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    Chain 1 `~/forkvm-rq3a-chain.sh` (log `~/forkvm-rq3a-chain.log`): resumed run → redo D1 1,5 (`rq3a-run1-part3`) → storage
    check with the laptop awake (`results/storage-check-awake/`).
    - **RQ3a full run complete** (2026-12-28T06:53:23Z, written by `scripts/rq3a_run.sh`): 9804 child rows, 0 error rows, 0 Firecracker processes left. Raw rows in `results/wsl2-nested/rq3a/raw.tar.xz`. **Analysis not run.**
+- **RQ3a full run complete** (2026-12-28T07:03:08Z, written by `scripts/rq3a_run.sh`): 10244 child rows, 0 error rows, 0 Firecracker processes left. Raw rows in `results/wsl2-nested/rq3a/raw.tar.xz`. **Analysis not run.**
 <!-- rq3a-run-record --> The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
