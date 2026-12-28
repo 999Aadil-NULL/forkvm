@@ -122,7 +122,7 @@ fork = c.fork(env, 4)                         # 4 copy-on-write clones of the ru
 print([c.sh(e, "cat /root/state").stdout for e in fork.envs])
 ```
 
-Demo (about 1 minute): `scripts/demo.sh`. It starts a VM, starts a live counter process, forks it 4 ways and shows each
+Demo (about 5 s after the build; the very first run also cold-boots the base VM): `bash scripts/demo.sh`. It starts a VM, starts a live counter process, forks it 4 ways and shows each
 child diverge while its copy of the process keeps counting.
 
 Experiments: [`RUNBOOK.md`](RUNBOOK.md) lists every command with expected runtimes. Analyses:
