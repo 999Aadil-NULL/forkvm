@@ -243,6 +243,13 @@ def planted(rows: list[dict[str, str]]) -> list[dict[str, Any]]:
     return out
 
 
+def planted_verdict(p: list[dict[str, Any]]) -> str:
+    """Heading word for the planted-fault table; an input with no planted rows is not a failure."""
+    if not p:
+        return "not run in these inputs"
+    return "all detected" if planted_ok(p) else "NOT all detected"
+
+
 def planted_ok(p: list[dict[str, Any]]) -> bool:
     """Child 0's changed file and child 1's killed sentinel were both detected, everywhere."""
     groups: dict[tuple[str, int, str], dict[int, dict[str, Any]]] = defaultdict(dict)
@@ -319,7 +326,7 @@ def report(paths: list[Path], invalid: Path | None = None) -> tuple[str, dict[st
     L.append("### Cost per child (medians)")
     L.append("")
     L.append(
-        "Memory is read 200 ms after all 4 children answer (ready) and again 200 ms after parent and children have run the next step (after next)."  # noqa: E501 - one markdown line
+        "Memory is read 200 ms after all 4 children answer (ready) and again 200 ms after parent and children have run the next step (after next). PSS and RSS are per child; MemAvailable drop is host-wide for the whole branch (4 children and the parent's next step), from just before the branch call."  # noqa: E501 - one markdown line
     )
     L.append("")
     L.append(
@@ -355,10 +362,12 @@ def report(paths: list[Path], invalid: Path | None = None) -> tuple[str, dict[st
         "Identity columns (`boot_id_eq`, `rng_eq`) record clone identity, not fidelity: PostFork reseeds the RNG by design."  # noqa: E501 - one markdown table row
     )
     L.append("")
-    L.append(
-        f"### Planted faults (child 0: changed tracked file; child 1: killed sentinel): **{'all detected' if planted_ok(pl) else 'NOT all detected'}**"  # noqa: E501 - one markdown table row
-    )
+    verdict = planted_verdict(pl)
+    L.append(f"### Planted faults (child 0: changed tracked file; child 1: killed sentinel): **{verdict}**")
     L.append("")
+    if not pl:
+        L.append("These inputs have no planted rows (the planted-fault check runs in the pilots and tests).")
+        L.append("")
     L.append("| trace | point | mechanism | child 0 work_eq | child 1 sentinel_alive | child 2 work_eq |")
     L.append("|---|---|---|---|---|---|")
     g: dict[tuple[str, int, str], dict[int, dict[str, Any]]] = defaultdict(dict)

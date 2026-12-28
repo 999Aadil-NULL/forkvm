@@ -54,3 +54,16 @@ def test_invalid_entry_only_matches_its_own_file(tmp_path: Path) -> None:
     inv.write_text(json.dumps([{"csv": "a.csv", "trace": "D1", "point": 10, "reason": "r"}]))
     rows = R.load([a, b], R.load_invalid(inv)[0])
     assert sum(r["point"] == "10" for r in rows) == 2 * 3 * 4
+
+
+def test_planted_verdict_empty_is_not_a_failure(tmp_path: Path) -> None:
+    run = write_run(tmp_path, "run1")
+    md, data = R.report([run])
+    assert data["planted"] == [] and "**not run in these inputs**" in md
+    assert "NOT all detected" not in md
+    ok = [
+        {"trace": "D1", "point": 1, "mechanism": "c", "child": 0, "work_eq": "0", "sentinel_alive": "1"},
+        {"trace": "D1", "point": 1, "mechanism": "c", "child": 1, "work_eq": "1", "sentinel_alive": "0"},
+    ]
+    assert R.planted_verdict(ok) == "all detected"
+    assert R.planted_verdict([{**ok[0], "work_eq": "1"}, ok[1]]) == "NOT all detected"

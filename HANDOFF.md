@@ -2,7 +2,7 @@
 
 Update this file at the end of every session and after every milestone.
 
-## Current state (2026-12-27, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`); RQ3 analysis done (pilot); ADR-018 follow-up analysed (§7); RQ3a (ADR-019 + amendments 1–2) full run running**; see "Next exact step")
+## Current state (2026-12-28, session 19: M0–M8 done; harness `harness-v2.2`; **RQ3 run complete, 360/360 cells (`ee65b92`); RQ3 analysis done (pilot); ADR-018 follow-up analysed (§7); RQ3a (ADR-019 + amendments 1–2) run complete and analysed (`results/wsl2-nested/RQ3A_ANALYSIS.md`)**; see "Next exact step")
 
 - **M7 🟡 code complete (sessions 14–15), acceptance not yet:** ADR-011, 10 Tier A tasks + task image + task nodes, `grade.py --selfcheck` (10/10), `llm.py`, `tools.py`, `rollout.py` (IR-N), `calib.py`. Calibration rounds 1–3 done, tasks **frozen** below target (IR-4 1/10); IR-8 memory smoke OK ("Calibration record"). ADR-013 round 4 (2026-12-20): IR-4 **2/10 at 200k, 1/10 at 400k** → stop rule. ADR-014 (API model) stopped at its fit check (Groq free tier). Then ADR-015: harness v2 (phase machine + state card, IR and TS), dev set `tasks-dev/`, tag `harness-v2` ("Harness v2 iterations"). Remaining: a new calibration on the frozen 10 with v2 (Aadil decides), RQ3, IR-1 on ≥ 3 tasks into `results/rq3/ir/`.
 - **M8 ✅ (sessions 15–16):** `tree_search.py` per §9 + ADR-012; fake-LLM acceptance tests and the microVM variant (`test_tree_search_vm.py`, fixed in session 16) pass ×3. See "M8 as built".
@@ -564,7 +564,6 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
 ```
 
 **Open decisions for Aadil**
-- **RQ3a is not defined anywhere in the repo.** Define it (question, cells, budget) before running it.
 - 8k context for RQ3: recorded as accepted because the launch was ordered after the equivalence check showed one flip (IR-1 ct-lru-get). 100k and
   200k were calibrated at 32k, 50k at 8k. State this in the write-up, or recalibrate.
 - Statistical power: in round 5 seven of ten tasks had the same outcome in every 100k/200k cell. Decide how to report RQ3 if no method separates.
@@ -583,19 +582,19 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    No further search changes or reruns after this run, whatever the result. Resume if stopped:
    `RQ3_CONFIG=configs/rq3-ts-persist.toml RQ3_OUT=results/wsl2-nested-ts-persist/rq3 RQ3_LABEL="RQ3 TS-persist follow-up"
    RQ3_SINCE=<launch time> setsid nohup scripts/rq3_autosave.sh > ~/forkvm-autosave-ts.log 2>&1 < /dev/null &`
-4. **RQ3a (ADR-019 + amendments 1–2) — full run launched in the background** (`scripts/rq3a_run.sh`, status
-   `~/forkvm-rq3a.status`, log `~/forkvm-rq3a.log`; commits/pushes `results/wsl2-nested/rq3a/{raw.tar.xz,status.txt}` every 2 h and
+4. ~~**RQ3a (ADR-019 + amendments 1–2)**~~ **done (2026-12-28): run complete, analysis in `results/wsl2-nested/RQ3A_ANALYSIS.md`** (results at the end of this item; figures via `scripts/plot.py` not made). Record of how it ran (`scripts/rq3a_run.sh`, status
+   `~/forkvm-rq3a.status`, log `~/forkvm-rq3a.log`; commits/pushes `results/wsl2-nested/rq3a/{raw.tar.xz,status.txt}` every 2 h, hourly after interruption 1, and
    at the end writes a record at the marker below). Pilot 1 (`rq3a-pilot-20261227T193305Z`, estimate 18.9 h) → Aadil chose 3 + 10
    reps and a check of (b). Cause of the slow (b): every child got its own `cp --reflink=never` copy of the 512 MiB memory file
    (4 × 512 MiB written at once, per-child spawn 7.0–8.5 s) plus the 512 MiB snapshot = 2 560 MiB. Amendment 2: (b) = one Full
    snapshot shared by the 4 children (File/`MAP_PRIVATE`, reflinked disks, as RQ1 `full-file`; stronger baseline), memory read again
    after the next step (`pss_after_kib`, `rss_after_kib`, `mem_drop_after_kib`), 10 measured reps. Storage check
    (`results/storage-check/`, not RQ1/RQ2 data): s-full depth 1 now 1 885 ms median (687–3 787, n 10) vs 513/766 ms published;
-   s-table-pf 159 vs 143/148 ms → full-image writes looked ≈ 2.5× slower since the move to D: (**unconfirmed**, see the power log below). Pilot 2 (b, c, a3; `rq3a-pilot2-20261227T232642Z`,
+   s-table-pf 159 vs 143/148 ms → full-image writes looked ≈ 2.5× slower since the move to D: (**unconfirmed**, see the power log below; **not reproduced** when repeated awake, see the results below). Pilot 2 (b, c, a3; `rq3a-pilot2-20261227T232642Z`,
    report `results/wsl2-nested/rq3a-pilot2-report/`): 0 errors, nothing leaked, planted faults detected, b/c 16/16 on every
    fidelity check; estimate **7.0 h** (≤ 7.8 h). When the run is done: `scripts/agent.sh rq3a_report results/wsl2-nested/rq3a
    <run1.csv> <run2.csv>` (or `PYTHONPATH=python/forkvm_sdk:python python3 -m agent.rq3a_report …`), results doc, commit, push.
-   If it stopped: the status file says where; rerunning the script starts over (no resume).
+   (Point-level resume was added after interruption 1, below.)
    **Interruption 1 (2026-12-28):** the host slept/WSL restarted (uptime from 02:34 UTC) and killed the run. Run 1 had completed
    D1 points 1 and 5 (all mechanisms, 13/13/13/13/3 rounds); D1 point 10 was cut off (2 rounds of a2/a3, 1 of a/b/c). Bench log and CSV
    agree (last row = last log line, D1 t=10 a3 rep 1, at the run's minute 14); the CSV's mtime is 01:22 UTC, so WSL's wall clock
@@ -633,9 +632,19 @@ git add results/wsl2-nested/rq3 && git commit -m "RQ3 raw results" && git push
    Before the analysis the checker runs on every status file and CSV, and any further hits are redone.
    Chain 1 `~/forkvm-rq3a-chain.sh` (log `~/forkvm-rq3a-chain.log`): resumed run → redo D1 1,5 (`rq3a-run1-part3`) → storage
    check with the laptop awake (`results/storage-check-awake/`).
-   - **RQ3a full run complete** (2026-12-28T06:53:23Z, written by `scripts/rq3a_run.sh`): 9804 child rows, 0 error rows, 0 Firecracker processes left. Raw rows in `results/wsl2-nested/rq3a/raw.tar.xz`. **Analysis not run.**
-- **RQ3a full run complete** (2026-12-28T07:03:08Z, written by `scripts/rq3a_run.sh`): 10244 child rows, 0 error rows, 0 Firecracker processes left. Raw rows in `results/wsl2-nested/rq3a/raw.tar.xz`. **Analysis not run.**
-- **RQ3a full run complete** (2026-12-28T07:12:12Z, written by `scripts/rq3a_run.sh`): 10464 child rows, 0 error rows, 0 Firecracker processes left. Raw rows in `results/wsl2-nested/rq3a/raw.tar.xz`. **Analysis not run.**
+   **Results (2026-12-28; `RQ3A_ANALYSIS.md`, tables `results/wsl2-nested/rq3a/rq3a_report.md`):** runner records: main run
+   ended 06:53:23 UTC (9 804 child rows), redo D1 1,5 (`rq3a-run1-part3`) 07:03:08, redo D1 10 (`rq3a-run1-part4`) 07:12:12
+   (10 464 rows in `raw.tar.xz`); 0 error rows, 0 Firecracker left each time. Standby check over all 53 points of the valid CSVs:
+   0 problems, 1 overlap (part1 D1 10, already invalid); no spell after 02:46:21 UTC. 26/26 points in both runs. Latency
+   (branch → 4 children answer, medians per cell): (c) 178–279 ms, (b) 991–1 280, (a3) 390–1 583, (a2) 1 346–84 159, (a)
+   3 083–85 579. **c/b called different at 26/26 points** (ratio 0.148–0.266), **c/a3 at 25/26** (0.113–0.672; not at L2 t=20).
+   Bytes per branch: (c) 7–11 MiB, (b) 512 MiB, (a3) 0.6–19.5 MiB. (c)'s PSS per child 9 → 92 MiB (medians) from ready to after the
+   next step. Fidelity: (c) and (b) match on every check (b: 1 process-list miss, a transient `sort`); every next-observation miss is
+   at L2 t=20 in every mechanism, cold boot included (the trace's own nondeterminism). Storage check repeated awake
+   (`results/storage-check-awake/`, 07:03–07:06 UTC): s-full 542 ms (454–802), s-table-pf 139 ms (109–293) ≈ published 513/766 and
+   143/148 → **not slower since the move to D:** (ADR-019 amendment 2 updated). Report change (analysis only): an input with no planted
+   rows now says "not run in these inputs" instead of "NOT all detected" (the full run plants nothing, by plan); MemAvailable drop
+   labelled host-wide (1 new test ×3).
 <!-- rq3a-run-record --> The analysis suggests questions (TS never searched
    past depth 1; tz-partition-all's visible tests cannot separate correct from wrong patches), but choosing one is Aadil's call
    and any TS parameter change needs an ADR.
@@ -821,6 +830,9 @@ A1, A2, A4, A5, A8, A9, A10 confirmed, A6 refuted and A3 partly refuted in sessi
 
 ## Session log
 
+- **2026-12-28, session 19 (cont., RQ3a done):** resumed run, redo of D1 1, 5 and 10, awake storage check finished
+  (07:12 UTC); standby check over every point (no new overlap); analysis + `RQ3A_ANALYSIS.md`; ADR-019 storage check resolved
+  (not slower). Nothing running.
 - **2026-12-28, session 19 (cont., RQ3a interruption):** WSL restart killed the full run at D1 t=10 of run 1; git repaired
   (empty objects of an unpushed autosave), partial raw data committed (`acba809`), interrupted point marked invalid, runner gets
   point-level resume, per-point status lines, hourly autosave; resumed.
